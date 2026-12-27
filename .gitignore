@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+build*.log
+.work/
+
+# Build outputs (large binaries) — regenerate via ./build.sh
+images/

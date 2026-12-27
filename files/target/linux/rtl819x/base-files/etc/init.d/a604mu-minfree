@@ -1,0 +1,27 @@
+#!/bin/sh /etc/rc.common
+# A604MU: lower vm.min_free_kbytes before the Wi-Fi driver loads.
+#
+# /etc/init.d/boot (S10) runs /sbin/kmodloader, which insmods
+# /etc/modules.d/60-rtl8192cd (rtl8192fe dual radio). The vendor driver's
+# init allocates its RX/TX buffer pools in one burst; with OpenWrt's default
+# min_free_kbytes=8192 (watermark boost puts wm_min near 16MB on this 64MB
+# board) that burst trips the OOM killer — observed 2026-12-22: insmod and
+# netifd killed, no Wi-Fi at all. 4096 verified stable on device.
+#
+# This script runs at S0 (procd's rcS globs /etc/rc.d in byte order, so S0
+# sorts after S00* and before S10boot), before S10boot's kmodloader, so the
+# lowered watermark is already in effect when the driver probes.
+# /etc/init.d/sysctl (S11) re-applies the same value from /etc/sysctl.conf
+# (written on first boot by uci-defaults/08_a604mu_minfree) for the rest of
+# the system.
+
+START=0
+STOP=95
+
+boot() {
+	. /lib/functions.sh
+
+	[ "$(board_name)" = "iptime,a604mu" ] || return 0
+
+	echo 4096 > /proc/sys/vm/min_free_kbytes
+}

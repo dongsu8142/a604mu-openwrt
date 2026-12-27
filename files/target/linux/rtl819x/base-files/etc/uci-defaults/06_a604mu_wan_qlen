@@ -1,0 +1,14 @@
+#!/bin/sh
+
+. /lib/functions.sh
+
+[ "$(board_name)" = "iptime,a604mu" ] || exit 0
+
+uci -q batch <<'EOF'
+set network.wan_dev=device
+set network.wan_dev.name='eth1'
+set network.wan_dev.txqueuelen='64'
+commit network
+EOF
+
+exit 0

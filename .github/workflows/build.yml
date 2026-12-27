@@ -1,0 +1,237 @@
+name: Build & Release OpenWrt (ipTIME A604MU)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    name: Static checks & tests
+    if: >-
+      github.event_name != 'pull_request_review' ||
+      (github.event.review.state == 'approved' &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tagged: ${{ steps.tag_check.outputs.tagged }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+
+      - name: Python syntax checks
+        run: |
+          python3 -m py_compile \
+            apply_a604mu.py \
+            tools/verify_factory_image.py \
+            files/target/linux/rtl819x/image/a604mu-factory.py
+
+      - name: Unit tests (apply_a604mu + netifd helpers)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Shell syntax checks
+        run: |
+          bash -n build.sh
+          sh -n files/target/linux/rtl819x/base-files/lib/netifd/wireless/rtl8192cd.sh
+          sh -n files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
+          sh -n files/target/linux/rtl819x/base-files/etc/board.d/01_leds
+          sh -n files/target/linux/rtl819x/base-files/etc/init.d/a604mu-minfree
+          sh -n files/target/linux/rtl819x/base-files/etc/init.d/a604mu-network-recovery
+          sh -n files/target/linux/rtl819x/base-files/etc/uci-defaults/06_a604mu_wan_qlen
+          sh -n files/target/linux/rtl819x/base-files/etc/uci-defaults/08_a604mu_minfree
+
+      - name: C syntax checks (rtlmib)
+        run: gcc -fsyntax-only -Wall -Wextra files/package/utils/rtlmib/src/rtlmib.c
+
+      - name: Factory image generator & verifier round-trip test
+        run: |
+          python3 - <<'PY'
+          import struct, subprocess, tempfile
+          from pathlib import Path
+
+          with tempfile.TemporaryDirectory() as tmp:
+              inp = Path(tmp) / "input.bin"
+              out = Path(tmp) / "factory.bin"
+              # Minimal dummy input: fake kernel with 1 LZMA header + minimal SquashFS @ 0x2C0000
+              kernel = bytearray(0x200)
+              kernel[0:4] = b"\x01\x02\x03\x04"
+              kernel[0x20:0x25] = b"\x5d\x00\x00\x80\x00"
+              struct.pack_into("<Q", kernel, 0x25, 0x500000)
+              kernel[-1] = 0xFF
+              sqfs = bytearray(0x1000)
+              sqfs[0:4] = b"hsqs"
+              struct.pack_into("<Q", sqfs, 0x28, len(sqfs))
+              inp.write_bytes(bytes(kernel) + b"\x00" * (0x2C0000 - len(kernel)) + bytes(sqfs))
+
+              subprocess.run(
+                  ["python3", "files/target/linux/rtl819x/image/a604mu-factory.py",
+                   "--input", str(inp), "--output", str(out), "--report", str(Path(tmp) / "report.txt")],
+                  check=True,
+              )
+              subprocess.run(["python3", "tools/verify_factory_image.py", str(out)], check=True)
+
+              # Tamper 1 byte in payload and ensure verifier rejects it
+              bad = bytearray(out.read_bytes())
+              bad[0x40058] ^= 0x01
+              out.write_bytes(bytes(bad))
+              res = subprocess.run(["python3", "tools/verify_factory_image.py", str(out)])
+              assert res.returncode != 0, "verifier failed to catch 1-byte tamper"
+              print("Round-trip & tamper detection PASS")
+          PY
+
+      - name: Config & defaults sanity checks
+        run: |
+          grep -q '^CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y$' configs/a604mu.config
+          grep -q '^CONFIG_PACKAGE_kmod-rtl8192fe=y$' configs/a604mu.config
+          grep -q '^CONFIG_PACKAGE_luci-light=y$' configs/a604mu.config
+          ! grep -q '^CONFIG_PACKAGE_kmod-netconsole=y$' configs/a604mu.config
+          grep -q 'ssid=OpenWrt' files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
+          grep -q 'disabled=1' files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
+
+      - name: Check if commit is tagged for release
+        id: tag_check
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git fetch --tags --quiet
+          if git tag --points-at HEAD | grep -q '^v'; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build & verify firmware
+    needs: test
+    if: >-
+      (github.event_name == 'push' && needs.test.outputs.tagged != 'true') ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request_review' &&
+       github.event.review.state == 'approved' &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_review' && github.event.pull_request.head.sha || '' }}
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+
+      - name: Cache OpenWrt downloads (dl/)
+        uses: actions/cache@v6
+        with:
+          path: /tmp/openwrt-dl
+          key: openwrt-dl-${{ hashFiles('build.sh', 'feeds.lock', 'configs/a604mu.config') }}
+          restore-keys: |
+            openwrt-dl-
+
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: /tmp/openwrt-ccache
+          key: openwrt-ccache-${{ hashFiles('build.sh') }}-${{ github.run_id }}
+          restore-keys: |
+            openwrt-ccache-${{ hashFiles('build.sh') }}-
+            openwrt-ccache-
+
+      - name: Build and verify images (native Linux, no Docker)
+        env:
+          OPENWRT_WORK_DIR: /tmp/openwrt-work
+          OPENWRT_DL_DIR: /tmp/openwrt-dl
+          ENABLE_CCACHE: "1"
+          CCACHE_DIR: /tmp/openwrt-ccache
+          CCACHE_MAXSIZE: 2G
+        run: ./build.sh --native $(nproc)
+
+      - name: Upload latest firmware artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: openwrt-a604mu-${{ github.event_name == 'pull_request_review' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+          path: |
+            images/openwrt-a604mu-factory.bin
+            images/openwrt-a604mu-sysupgrade.bin
+            images/SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: openwrt-a604mu-${{ github.ref_name }}
+          path: images
+
+      - name: Publish GitHub Release on tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          OPENWRT_COMMIT=$(sed -n 's/^BASE_COMMIT=//p' build.sh | head -n1)
+          LUCI_COMMIT=$(awk '$1=="luci"{print $2}' feeds.lock)
+          GEN_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
+          {
+            if [ -n "$GEN_NOTES" ]; then
+              printf '%s\n\n---\n\n' "$GEN_NOTES"
+            fi
+            echo "## Build Info"
+            echo ""
+            echo "- **OpenWrt**: \`${OPENWRT_COMMIT}\` (Linux 6.18.68)"
+            echo "- **LuCI**: \`${LUCI_COMMIT}\`"
+            echo "- **Wi-Fi Driver**: \`rtl8192fe 3.8.0\` (2.4G RTL8197FN + 5G RTL8822BE, DL MU-MIMO, flash RF calibration)"
+            echo "- **Defaults**: SSID \`OpenWrt\`, encryption \`none\`, Wi-Fi disabled on first boot (connect via LAN \`192.168.1.1\`)"
+            echo ""
+            echo "### SHA256 Checksums"
+            echo '```'
+            cat images/SHA256SUMS
+            echo '```'
+          } > /tmp/release-notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber \
+              images/openwrt-a604mu-factory.bin \
+              images/openwrt-a604mu-sysupgrade.bin \
+              images/SHA256SUMS
+            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+          else
+            gh release create "$TAG" \
+              --title "ipTIME A604MU OpenWrt ${TAG}" \
+              --notes-file /tmp/release-notes.md \
+              images/openwrt-a604mu-factory.bin \
+              images/openwrt-a604mu-sysupgrade.bin \
+              images/SHA256SUMS
+          fi

@@ -1,0 +1,6 @@
+# Feed commits of the device-verified 2026-12-20 build. build.sh checks these
+# out before `feeds install`, so clean rebuilds stay reproducible. To update:
+# rebuild, verify on device, then rewrite this file from the container:
+#   docker exec a604mu-build sh -c 'cd /work/openwrt && for f in feeds/*/; do [ -d "$f/.git" ] && echo "$(basename $f) $(git -C $f rev-parse HEAD)"; done'
+luci b014e845e02764842b309435002adaea60263940
+packages 9b12a1d210583f7356539ee98be55601422ef684

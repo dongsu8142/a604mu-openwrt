@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-2.0-only OR MIT
+
+/dts-v1/;
+
+#include "rtl8197f.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	model = "ipTIME A604MU";
+	compatible = "iptime,a604mu", "realtek,rtl8197f";
+
+	aliases {
+		led-boot = &led_cpu;
+		led-failsafe = &led_cpu;
+		led-running = &led_cpu;
+		led-upgrade = &led_cpu;
+	};
+
+	memory@0 {
+		device_type = "memory";
+		reg = <0x00000000 0x04000000>;
+	};
+
+	/*
+	 * SoC GPIO, ports A-D bank (PABCD) of the RTL8197F GPIO block at
+	 * 0x18003500: data reg +0x0c, direction reg +0x08 (1 = output).
+	 *
+	 * Stock hwparam GPIO map:
+	 *   cpu_led=15, wl_led 2g=12, 5g=13, wps button=11, reset button=19.
+	 *
+	 * NOTE: A604MU uses RTL8197FN's integrated 5-port 10/100 switch (no
+	 * external RTL8367R), verified from the stock kernel which contains
+	 * zero RTL8367 symbols and writes PITCR=0x0154 (internal FE PHYs).
+	 */
+	gpio: gpio@1800350c {
+		compatible = "brcm,bcm6345-gpio";
+		reg = <0x1800350c 0x4>, <0x18003508 0x4>;
+		reg-names = "dat", "dirout";
+		gpio-controller;
+		#gpio-cells = <2>;
+		ngpios = <32>;
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		led_cpu: cpu {
+			label = "blue:cpu";
+			gpios = <&gpio 15 GPIO_ACTIVE_LOW>;
+			linux,default-trigger = "heartbeat";
+		};
+
+		wlan2g {
+			label = "blue:wlan2g";
+			gpios = <&gpio 12 GPIO_ACTIVE_LOW>;
+		};
+
+		wlan5g {
+			label = "blue:wlan5g";
+			gpios = <&gpio 13 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	/*
+	 * RESET button (GPIO 19) -- verified on the physical device
+	 * 2026-12-20 with a 150-sample sysfs scan: idle High, pressed Low
+	 * (GPIO_ACTIVE_LOW correct).
+	 *
+	 * The stock hwparam map lists a WPS button on GPIO 11, but the same
+	 * scan showed pin 11 stuck Low with zero response to button presses:
+	 * the button is NOT on the SoC GPIO bank (the stock firmware reads it
+	 * through the WLAN driver -- "wlan ioctl get_button_state" in wscd).
+	 * No WPS node is declared. WPS PBC is available in software:
+	 *   ubus call hostapd.wlan0 wps_start
+	 * (uci-defaults/07_a604mu_wps enables the push-button method in
+	 * hostapd.conf; hostapd is built with CONFIG_WPS).
+	 *
+	 * Polled mode: the GPIO block's interrupt wiring is unverified, and
+	 * one button at 100 ms costs nothing.
+	 *
+	 * The node is deliberately NOT named "gpio-keys": the platform bus
+	 * falls back to matching a device to a driver by name, and the
+	 * gpio-button-hotplug non-polled driver is called "gpio-keys". With
+	 * a node named "gpio-keys" it wins the match (it registers first),
+	 * then bails out because this DT has no interrupt controller
+	 * ("failed to get irq") and the button stays dead. A non-colliding
+	 * name lets the polled driver bind via its "gpio-keys-polled"
+	 * compatible. Do not "simplify" this node name back to gpio-keys.
+	 */
+	gpio-keys-polled {
+		compatible = "gpio-keys-polled";
+		#address-cells = <1>;
+		#size-cells = <0>;
+		poll-interval = <100>;
+
+		reset {
+			label = "reset";
+			gpios = <&gpio 19 GPIO_ACTIVE_LOW>;
+			linux,code = <0x198>; /* KEY_RESTART (408) — gpio-button-hotplug maps it to /etc/rc.button/reset */
+		};
+	};
+};
+
+&spi0 {
+	status = "okay";
+
+	flash@0 {
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			bootloader: partition@0 {
+				label = "bootloader";
+				reg = <0x00000000 0x00040000>;
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					macaddr_hwsetting: mac-address@20007 {
+						reg = <0x00020007 0x6>;
+					};
+
+					rtl8822b_calibration: calibration@20013 {
+						reg = <0x00020013 0x640>;
+					};
+
+					rtl8197f_calibration: calibration@20653 {
+						reg = <0x00020653 0x640>;
+					};
+				};
+			};
+
+			partition@40000 {
+				label = "firmware";
+				reg = <0x00040000 0x002c0000>;
+			};
+
+			partition@300000 {
+				label = "rootfs";
+				reg = <0x00300000 0x00500000>;
+			};
+		};
+	};
+};
+
+&eth0 {
+	nvmem-cells = <&macaddr_hwsetting>;
+	nvmem-cell-names = "mac-address";
+	realtek,internal-switch;
+};
+
+&wifi2g {
+	nvmem-cells = <&rtl8197f_calibration>;
+	nvmem-cell-names = "calibration";
+	status = "okay";
+};
+
+&pcie {
+	pcie@0,0 {
+		reg = <0x0000 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+		ranges;
+
+		wifi@0,0 {
+			compatible = "pci10ec,b822";
+			reg = <0x0000 0 0 0 0>;
+			ieee80211-freq-limit = <5000000 6000000>;
+			nvmem-cells = <&rtl8822b_calibration>;
+			nvmem-cell-names = "rtl8197f-calibration";
+		};
+	};
+};
