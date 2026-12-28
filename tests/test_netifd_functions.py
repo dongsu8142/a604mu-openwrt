@@ -93,6 +93,26 @@ class NetifdFunctionsTest(unittest.TestCase):
         self.assertNotIn("wepkey", text)
         self.assertIn("*TKIP*)                  rtl_vif_fail UNSUPPORTED_ENCRYPTION; return 1", text)
 
+    def test_acl_overflow_fails(self):
+        text = SCRIPT.read_text()
+        func = text[text.index("rtl_apply_acl() {"):text.index("rtl_vif_fail() {")]
+        maclist = " ".join(f"00:00:00:00:{i // 256:02x}:{i % 256:02x}" for i in range(129))
+        with tempfile.TemporaryDirectory() as tmp:
+            funcs = Path(tmp) / "funcs.sh"
+            funcs.write_text(
+                "rtl_apply_mib() { echo \"mib $2\"; }\n" + func
+            )
+            result = subprocess.run(
+                ["sh", "-c",
+                 f'. "{funcs}"\nmaclist="{maclist}"\n'
+                 "rtl_apply_acl wlan0 deny || echo failed"],
+                capture_output=True, text=True, check=True,
+            )
+        lines = result.stdout.splitlines()
+        self.assertEqual(lines.count("mib aclnum=0"), 1)
+        self.assertEqual(sum(1 for line in lines if line.startswith("mib acladdr=")), 128)
+        self.assertEqual(lines[-1], "failed")
+
     def test_derived_and_vif_mac(self):
         out = run_sh(
             'rtl_derived_mac 00:e0:4c:81:86:86 1; rtl_derived_mac bad 1 || echo fail; '

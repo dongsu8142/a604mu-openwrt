@@ -237,7 +237,7 @@ rtl_apply_acl() {
 			[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
 			*) continue ;;
 		esac
-		[ "$n" -lt 128 ] || break
+		[ "$n" -lt 128 ] || return 1
 		rtl_apply_mib "$ifname" "acladdr=$mac" || return 1
 		n=$((n + 1))
 	done
