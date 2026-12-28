@@ -154,6 +154,43 @@ def verify_sysupgrade(d: bytes) -> int:
     check("model field @0x0", d[0:8] == EXPECT_MODEL, repr(d[0:8]))
     check("protect2 magic @0x10", u32le(d, 0x10) == PROTECT2_MAGIC, f"{u32le(d, 0x10):#010x}")
     check("kernel marker @0x38", d[0x38:0x40] == b"kernel\x00\x00")
+
+    # Same checksums as the factory image, at base 0x0 (the first 0x40000
+    # bytes were stripped by dd skip=4). Without these, a corrupted kernel
+    # payload passes on magic bytes alone.
+    model = d[0:8]
+    check("rootfs field @0x2C (flash-absolute)", u32le(d, 0x2C) == ROOTFS_OFF,
+          f"{u32le(d, 0x2C):#x}")
+    check_len = u32le(d, 0x30)
+    payload_end = 0x38 + check_len
+    check("checksum range <= file", payload_end <= len(d), f"{payload_end:#x}")
+    if payload_end <= len(d):
+        byte_sum = sum(d[0x38:payload_end]) & 0xFFFFFFFF
+        primary = protect_crc(byte_sum, PROTECT2_SECRET, model)
+        protect2 = protect_crc2(primary, PROTECT2_SECRET, model)
+        check("primary checksum", primary == u32le(d, 0x34),
+              f"computed {primary:#010x} / stored {u32le(d, 0x34):#010x}")
+        check("protect2 checksum", protect2 == u32le(d, 0x14),
+              f"computed {protect2:#010x} / stored {u32le(d, 0x14):#010x}")
+
+    desc_len = u32le(d, 0x40)
+    if desc_len >= 0x10:
+        desc_sum = sum(d[0x48:0x48 + desc_len]) & 0xFFFFFFFF
+        check("kernel descriptor checksum", desc_sum == u32le(d, 0x44),
+              f"{desc_sum:#010x} vs {u32le(d, 0x44):#010x}")
+        check("cr6b signature", d[0x48:0x4C] == b"cr6b")
+        check("cr6b startAddr", int.from_bytes(d[0x4C:0x50], "big") == 0x80A00000,
+              f"{int.from_bytes(d[0x4C:0x50], 'big'):#x}")
+        check("cr6b burnAddr", int.from_bytes(d[0x50:0x54], "big") == FW,
+              f"{int.from_bytes(d[0x50:0x54], 'big'):#x}")
+        check("cr6b len == desc_len-0x10",
+              int.from_bytes(d[0x54:0x58], "big") == desc_len - 0x10)
+        check("cr6b payload <= file", 0x58 + desc_len - 0x10 <= len(d))
+        hits = find_lzma_headers(d, 0x58, 0x58 + desc_len - 0x10)
+        check("LZMA kernel header (exactly 1 in kernel region)", len(hits) == 1,
+              ", ".join(f"{off:#x} usize={usize:#x}" for off, usize in hits) or "none")
+    else:
+        check("kernel descriptor length >= 0x10", False, f"{desc_len:#x}")
     check("squashfs magic @0x2C0000",
           d[SYSUPGRADE_ROOTFS_OFF:SYSUPGRADE_ROOTFS_OFF + 4] == b"hsqs")
 
