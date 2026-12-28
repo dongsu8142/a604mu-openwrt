@@ -432,7 +432,12 @@ new = """\tret = devm_register_netdev(&pdev->dev, ndev);
 \t\t\tdev_info(&pdev->dev,
 \t\t\t\t "internal switch registered as DSA (wan/lan1-lan4)\\n");
 \t\t}
-\t}"""
+\t}
+
+\t/* Only publish for rtl819x_wifi_sta_l2_sync once registration has
+\t * succeeded: every return above frees p via devm, so publishing
+\t * earlier would leave a dangling pointer. */
+\trtl_l2_eth = p;"""
 assert old in eth_text, "rtl_eth_probe register anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
@@ -689,11 +694,9 @@ new = ("static struct rtl_eth *rtl_l2_eth;\n\n"
 assert old in eth_text, "rtl_eth_probe anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
-# assign the global once the table base is mapped
-old = "\tp->tbl = devm_ioremap(&pdev->dev, 0x1b000000, 0x100000);"
-new = old + "\n\trtl_l2_eth = p;"
-assert old in eth_text, "probe tbl anchor not found"
-eth_text = eth_text.replace(old, new, 1)
+# The global is published after devm_register_netdev / DSA registration
+# in the block above, not here: probe returns between the two would free
+# p via devm and leave rtl_l2_eth dangling.
 
 # the sync function + export, just before the platform driver registration
 old = "module_platform_driver(rtl_eth_driver);"
@@ -713,7 +716,11 @@ int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 
 	for (col = 0; col < 4; col++) {
 		u32 index = (row << 2) | col;
-		rtl_tbl_rd(p->tbl, RTL_TBL_ADDR(RTL_TBL_L2, index), old, 8);
+		err = rtl_tbl_rd(p->tbl, RTL_TBL_ADDR(RTL_TBL_L2, index), old, 8);
+		if (err) {
+			spin_unlock_irqrestore(&rtl_l2_lock, flags);
+			return err;
+		}
 		if (old[0] == (((u32)mac[1] << 24) | ((u32)mac[2] << 16) |
 			       ((u32)mac[3] << 8) | mac[4]) &&
 		    (old[1] & 0xff) == mac[0]) {
@@ -744,12 +751,12 @@ int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 		entry[1] = mac[0] | ((u32)BIT(6) << 8) | BIT(18) |
 			   (3u << 19) | BIT(22);
 	}
-	rtl_tbl_wr(p->swcore, RTL_TBL_ADDR(RTL_TBL_L2, (row << 2) | slot),
-		   entry, 8);
+	err = rtl_tbl_wr(p->swcore, RTL_TBL_ADDR(RTL_TBL_L2, (row << 2) | slot),
+			 entry, 8);
 
 	rtl_tlu_start(p->swcore, swtcr0);
 	spin_unlock_irqrestore(&rtl_l2_lock, flags);
-	return 0;
+	return err;
 }
 EXPORT_SYMBOL_GPL(rtl819x_wifi_sta_l2_sync);
 

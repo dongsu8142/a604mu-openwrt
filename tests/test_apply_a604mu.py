@@ -155,6 +155,11 @@ class ApplyA604muTest(unittest.TestCase):
             self.assertIn("rtl_tlu_stop", sync)
             self.assertIn("rtl_tlu_start", sync)
             self.assertIn("if (!p)", sync)
+            # Published only after registration succeeds, and table
+            # errors are returned instead of ignored.
+            self.assertIn("rtl_l2_eth = p;", eth)
+            self.assertIn("err = rtl_tbl_rd(p->tbl", sync)
+            self.assertIn("err = rtl_tbl_wr(p->swcore", sync)
 
             mk = (rtl / "image/Makefile").read_text()
             self.assertIn("define Device/iptime_a604mu", mk)
