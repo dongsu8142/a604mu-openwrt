@@ -55,6 +55,22 @@ class NetifdFunctionsTest(unittest.TestCase):
         out = run_sh('rtl_ack_timeout 100; rtl_ack_timeout 10000; rtl_ack_timeout auto; rtl_ack_timeout ""')
         self.assertEqual(out.splitlines(), ["64", "93", "0", "0"])
 
+    def test_psk_and_pmf(self):
+        # PSK: 8-63 chars ok, 64 hex ok, 64 non-hex / 7 / 65 rejected.
+        out = run_sh(
+            'rtl_psk_ok 12345678 && echo ok1; '
+            'rtl_psk_ok 1234567 || echo bad1; '
+            'rtl_psk_ok 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef && echo ok64; '
+            'rtl_psk_ok 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg || echo bad64; '
+            'rtl_pmf_mode 2 psk 2; rtl_pmf_mode 1 psk 2; '
+            'rtl_pmf_mode 2 psk 1 || echo pmf-fail; rtl_pmf_mode 2 none 2 || echo pmf-fail2; '
+            'rtl_pmf_mode 0 psk 2'
+        )
+        self.assertEqual(
+            out.splitlines(),
+            ["ok1", "bad1", "ok64", "bad64", "2", "1", "pmf-fail", "pmf-fail2", "0"],
+        )
+
     def test_derived_and_vif_mac(self):
         out = run_sh(
             'rtl_derived_mac 00:e0:4c:81:86:86 1; rtl_derived_mac bad 1 || echo fail; '

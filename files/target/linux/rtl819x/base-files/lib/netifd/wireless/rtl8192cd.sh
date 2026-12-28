@@ -128,6 +128,33 @@ rtl_ack_timeout() {
 	echo "$us"
 }
 
+# WPA-PSK validity: passphrase of 8-63 chars, or a 64-digit hex PSK.
+rtl_psk_ok() {
+	[ "${#1}" -ge 8 ] || return 1
+	[ "${#1}" -le 63 ] && return 0
+	[ "${#1}" -eq 64 ] || return 1
+	case "$1" in
+		*[!0-9a-fA-F]*) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
+# PMF mode for (ieee80211w, auth_type, wpa): prints the mode to use.
+# Returns 1 when PMF was requested but the driver only supports it
+# with WPA2-PSK -- never downgrade silently.
+rtl_pmf_mode() {
+	case "$1" in
+		1|2)
+			if [ "$2" = psk ] && [ "$3" = 2 ]; then
+				echo "$1"
+				return 0
+			fi
+			return 1
+			;;
+		*) echo 0; return 0 ;;
+	esac
+}
+
 # Derive per-radio factory MAC from the bootloader Ethernet MAC (mtd0 @ 0x20007):
 # wlan0 = eth MAC, wlan1 = eth MAC + 1 on the last octet.
 rtl_factory_mac() {
@@ -258,7 +285,7 @@ rtl_setup_vif() {
 		psk)
 			# 1=WPA, 2=WPA2, 3=mixed. Station stays blocked until driver 4-way handshake completes.
 			psk_enable="$wpa"; ieee8021x=1; default_port=0
-			[ ${#key} -ge 8 ] || { rtl_vif_fail INVALID_WPA_PSK; return 1; }
+			rtl_psk_ok "$key" || { rtl_vif_fail INVALID_WPA_PSK; return 1; }
 		;;
 		none)
 			psk_enable=0; encmode=0; cipher_mask=0; ieee8021x=0; default_port=1
@@ -301,10 +328,10 @@ rtl_setup_vif() {
 	# 802.11w (Protected Management Frames, PMF): 0 = off, 1 = optional, 2 = required.
 	# The driver (8192cd_psk.c) supports PMF only with WPA2-PSK: mode 1 advertises
 	# AKM PSK + PSK-SHA256 (needs enableSHA256=1); mode 2 advertises PSK-SHA256 only.
-	case "$ieee80211w" in
-		1|2) if [ "$auth_type" = psk ] && [ "$wpa" = 2 ]; then pmf="$ieee80211w"; else pmf=0; fi ;;
-		*)   pmf=0 ;;
-	esac
+	# Fail instead of silently downgrading a requested PMF mode.
+	pmf="$(rtl_pmf_mode "$ieee80211w" "$auth_type" "$wpa")" || {
+		rtl_vif_fail PMF_UNSUPPORTED; return 1
+	}
 
 	# Bring down BEFORE configuring and leave down on error so a half-configured AP
 	# never transmits with a stale key or without encryption.
