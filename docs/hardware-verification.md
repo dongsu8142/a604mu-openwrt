@@ -26,3 +26,4 @@
 ## Future Work
 
 - **DSA FDB/MDB offload**: Static forwarding-database and multicast-database programming is not implemented yet; hardware learning covers the default setup.
+- **Wi-Fi RX NAPI (2.4 GHz + 5 GHz)**: The rtl8192fe Wi-Fi RX path is tasklet-based (`RX_TASKLET` forced on in `8192cd_cfg.h`), so upload saturates the single MIPS core in softirq (measured `sirq 61%`, upload capped at ~25 Mbps on 2.4 GHz, ping 552 ms under upload load on 5 GHz). Convert the Wi-Fi RX path to NAPI polling with GRO, mirroring the wired `rtl8197f_eth.c` driver (`netif_napi_add` + `napi_gro_receive`). The wired Ethernet path already uses NAPI/GRO.

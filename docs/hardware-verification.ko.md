@@ -26,3 +26,4 @@
 ## 추후 과제
 
 - **DSA FDB/MDB 오프로드**: 정적 포워딩 데이터베이스와 멀티캐스트 데이터베이스 프로그래밍은 미구현입니다. 하드웨어 학습으로 기본 설정은 동작합니다.
+- **Wi-Fi RX NAPI (2.4GHz + 5GHz)**: rtl8192fe Wi-Fi 수신 경로는 tasklet 기반입니다(`8192cd_cfg.h`에서 `RX_TASKLET` 강제 활성화). 업로드 시 단일 MIPS 코어가 softirq에 포화되어(실측 `sirq 61%`) 2.4GHz 업로드가 약 25Mbps에 막히고, 5GHz 업로드 부하 시 핑이 552ms까지 오릅니다. 유선 `rtl8197f_eth.c` 드라이버(`netif_napi_add` + `napi_gro_receive`)처럼 Wi-Fi RX 경로를 NAPI 폴링 + GRO로 변환합니다. 유선 이더넷 경로는 이미 NAPI/GRO를 사용합니다.
