@@ -16,6 +16,7 @@
 - **RF 캘리브레이션 (`rtl8192fe/8192cd_osdep.c`)**: 부팅 시 `mtd0` nvmem에서 채널별 TX 파워, `xCap`, 온도 기준값(`Ther`), RFE 타입(2.4 GHz `RFE2`, 5 GHz `RFE5`)을 직접 로드.
 - **5 GHz DL MU-MIMO**: 부팅 시 자동 활성화(`txbf=1`, `txbfer=1`, `txbf_mu=1`, `applyVmatrix=1`). MU 지원 단말 2대 기준 사운딩·BB 페어링(`bitmap=0x0001`)·MU TX 큐 그룹핑 실기기 검증 완료.
 - **2.4 GHz TX AMSDU 가드 (`rtl8192fe/core/8192cd_core_tx.c`)**: RTL8197F에 하드웨어 TX AMSDU가 없으므로 `SUPPORT_TX_SWQ_AMSDU` 경로에 `IS_SUPPORT_TX_AMSDU(priv)` 가드 적용.
+- **A-MPDU / A-MSDU (`rtl8192cd.sh`)**: A-MPDU(`ampdu`)는 HT/VHT 모드에서 기본으로 켜집니다. A-MSDU in A-MPDU(`amsdu`)는 기본으로 꺼져 있습니다. 드라이버가 `ifconfig up` 시 `dot11nAMSDU`를 2로 되돌리므로, 핸들러가 무선 인터페이스 올린 뒤 `amsdu=0`을 설정해 MIPS CPU 부하를 피합니다. 필요하면 `rtlmib <iface> set amsdu=2`로 수동으로 켤 수 있습니다.
 - **64 MiB RAM & 8 MiB Flash**: `a604mu-minfree`가 Wi-Fi 초기화 전 `vm.min_free_kbytes=4096`을 설정해 OOM을 방지하며, `CONFIG_KERNEL_KALLSYMS=n`으로 압축 커널을 2.75 MiB `mtd1` 한도 내로 유지.
 - **RESET 버튼 (`rtl8197f-a604mu.dts`)**: `KEY_RESTART`(`0x198`) 및 노드 이름 `gpio-keys-polled`로 polled 드라이버 정상 바인딩.
 - **연결된 단말 목록 (`iwinfo` WEXT 백엔드)**: `sta_info` 테이블은 끊긴 단말(`state: 405`)을 에이징까지 유지하므로, assoclist 파서는 `state: 401`(연결됨)인 단말만 보고합니다.

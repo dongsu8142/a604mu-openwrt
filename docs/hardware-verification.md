@@ -16,6 +16,7 @@
 - **RF Calibration (`rtl8192fe/8192cd_osdep.c`)**: Loads per-channel TX power, `xCap`, thermal meter, and RFE type (`RFE2` for 2.4 GHz, `RFE5` for 5 GHz) directly from `mtd0` nvmem at boot.
 - **5 GHz DL MU-MIMO**: Enabled at boot (`txbf=1`, `txbfer=1`, `txbf_mu=1`, `applyVmatrix=1`); verified on hardware with 2 MU-capable clients (sounding, BB pairing `bitmap=0x0001`, and MU TX queue grouping).
 - **2.4 GHz TX AMSDU Guard (`rtl8192fe/core/8192cd_core_tx.c`)**: Guards `SUPPORT_TX_SWQ_AMSDU` with `IS_SUPPORT_TX_AMSDU(priv)` because RTL8197F lacks hardware TX AMSDU.
+- **A-MPDU / A-MSDU (`rtl8192cd.sh`)**: A-MPDU (`ampdu`) is on by default for HT/VHT modes. A-MSDU in A-MPDU (`amsdu`) is off by default: the driver resets `dot11nAMSDU` to 2 on `ifconfig up`, so the handler sets `amsdu=0` after bringing the radio up to avoid MIPS CPU overhead. Re-enable manually with `rtlmib <iface> set amsdu=2`.
 - **64 MiB RAM & 8 MiB Flash**: `a604mu-minfree` sets `vm.min_free_kbytes=4096` before Wi-Fi init to prevent OOM; `CONFIG_KERNEL_KALLSYMS=n` keeps the compressed kernel within the 2.75 MiB `mtd1` limit.
 - **RESET Button (`rtl8197f-a604mu.dts`)**: Uses `KEY_RESTART` (`0x198`) and node name `gpio-keys-polled` to bind the polled driver cleanly.
 - **Associated Stations (`iwinfo` WEXT backend)**: The `sta_info` table keeps disconnected stations (`state: 405`) until aging, so the assoclist parser only reports stations with `state: 401` (associated).
