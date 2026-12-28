@@ -245,6 +245,7 @@ rtl_apply_acl() {
 
 rtl_vif_fail() {
 	wireless_setup_vif_failed "$1"
+	rtl_setup_failed=1
 	vif_idx=$((vif_idx + 1))
 }
 
@@ -532,8 +533,13 @@ drv_rtl8192cd_setup() {
 		return 1
 	}
 
+	rtl_setup_failed=0
 	for_each_interface "sta adhoc mesh monitor wds" rtl_unsupported_vif
 	for_each_interface "ap" rtl_setup_vif
+	if [ "$rtl_setup_failed" != 0 ]; then
+		wireless_setup_failed VIF_FAILED
+		return 1
+	fi
 
 	# Disable A-MSDU after ifconfig up (driver open resets dot11nAMSDU to 2)
 	# to avoid MIPS CPU overhead; can be re-enabled via `rtlmib <iface> set amsdu=2`.

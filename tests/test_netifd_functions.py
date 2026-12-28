@@ -71,6 +71,22 @@ class NetifdFunctionsTest(unittest.TestCase):
             ["ok1", "bad1", "ok64", "bad64", "2", "1", "pmf-fail", "pmf-fail2", "0"],
         )
 
+    def test_vif_fail_sets_flag(self):
+        text = SCRIPT.read_text()
+        func = text[text.index("rtl_vif_fail() {"):text.index("rtl_setup_vif() {")]
+        with tempfile.TemporaryDirectory() as tmp:
+            funcs = Path(tmp) / "funcs.sh"
+            funcs.write_text(
+                "wireless_setup_vif_failed() { :; }\n" + func
+            )
+            result = subprocess.run(
+                ["sh", "-c",
+                 f'. "{funcs}"\nvif_idx=0; rtl_setup_failed=0; '
+                 "rtl_vif_fail INVALID_WPA_PSK; echo \"$rtl_setup_failed $vif_idx\""],
+                capture_output=True, text=True, check=True,
+            )
+        self.assertEqual(result.stdout.strip(), "1 1")
+
     def test_derived_and_vif_mac(self):
         out = run_sh(
             'rtl_derived_mac 00:e0:4c:81:86:86 1; rtl_derived_mac bad 1 || echo fail; '
