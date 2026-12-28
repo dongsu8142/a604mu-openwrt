@@ -225,6 +225,7 @@ run_in_build '
 '
 copy_to_build "$PORT_DIR/rtl8192fe" "openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless/rtl8192fe"
 copy_to_build "$PORT_DIR/patches/rtl8192fe/737-wlan-rtl8192fe.patch" "openwrt/target/linux/rtl819x/patches-6.18/737-wlan-rtl8192fe.patch"
+copy_to_build "$PORT_DIR/patches/rtl8192fe/738-wholeframe-clamp.patch" "openwrt/target/linux/rtl819x/patches-6.18/738-wholeframe-clamp.patch"
 copy_to_build "$PORT_DIR/files/target/linux/rtl819x/modules.mk" "openwrt/target/linux/rtl819x/modules.mk"
 run_in_build '
 	set -e
