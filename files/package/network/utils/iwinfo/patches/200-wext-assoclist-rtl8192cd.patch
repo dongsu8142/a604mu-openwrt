@@ -1,6 +1,6 @@
 --- a/iwinfo_wext.c	2026-08-17 21:51:28.716576389 +0300
 +++ b/iwinfo_wext.c	2026-08-17 21:51:28.716772859 +0300
-@@ -318,10 +318,257 @@
+@@ -318,10 +318,260 @@
  	return -1;
  }
  
@@ -145,7 +145,7 @@
 +		   robust than relying on a header such as " 1: stat_info". */
 +		if (!strcmp(key, "hwaddr"))
 +		{
-+			if (have && (cur_state == 0 || cur_state == 401))
++			if (have && (cur_state == 0 || (cur_state & 0x401) == 0x401))
 +			{
 +				if (bl + sizeof(struct iwinfo_assoclist_entry) > IWINFO_BUFSIZE)
 +					break;
@@ -181,7 +181,10 @@
 +		}
 +
 +		if (!strcmp(key, "state"))
-+			sta_state = atoi(val);
++			/* Driver prints state with %x (8192cd_proc.c); associated is
++			   WIFI_AUTH_SUCCESS|WIFI_ASOC_STATE (0x401), plus WIFI_SLEEP_STATE
++			   (0x4) while the station dozes -> 0x405, still associated. */
++			sta_state = (int)strtol(val, NULL, 16);
 +
 +		if (!have)
 +			continue;
@@ -245,7 +248,7 @@
 +		}
 +	}
 +
-+	if (have && (cur_state == 0 || cur_state == 401) &&
++	if (have && (cur_state == 0 || (cur_state & 0x401) == 0x401) &&
 +	    (bl + sizeof(struct iwinfo_assoclist_entry) <= IWINFO_BUFSIZE))
 +	{
 +		e.noise = snr ? (int8_t)(e.signal - snr) : 0;

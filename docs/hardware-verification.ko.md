@@ -19,7 +19,7 @@
 - **A-MPDU / A-MSDU (`rtl8192cd.sh`)**: A-MPDU(`ampdu`)는 HT/VHT 모드에서 기본으로 켜집니다. A-MSDU in A-MPDU(`amsdu`)는 기본으로 꺼져 있습니다. 드라이버가 `ifconfig up` 시 `dot11nAMSDU`를 2로 되돌리므로, 핸들러가 무선 인터페이스 올린 뒤 `amsdu=0`을 설정해 MIPS CPU 부하를 피합니다. 필요하면 `rtlmib <iface> set amsdu=2`로 수동으로 켤 수 있습니다.
 - **64 MiB RAM & 8 MiB Flash**: `a604mu-minfree`가 Wi-Fi 초기화 전 `vm.min_free_kbytes=4096`을 설정해 OOM을 방지하며, `CONFIG_KERNEL_KALLSYMS=n`으로 압축 커널을 2.75 MiB `mtd1` 한도 내로 유지.
 - **RESET 버튼 (`rtl8197f-a604mu.dts`)**: `KEY_RESTART`(`0x198`) 및 노드 이름 `gpio-keys-polled`로 polled 드라이버 정상 바인딩.
-- **연결된 단말 목록 (`iwinfo` WEXT 백엔드)**: `sta_info` 테이블은 끊긴 단말(`state: 405`)을 에이징까지 유지하므로, assoclist 파서는 `state: 401`(연결됨)인 단말만 보고합니다.
+- **연결된 단말 목록 (`iwinfo` WEXT 백엔드)**: `state`는 16진수(`%x`) 비트마스크로 출력됩니다. `401`은 `WIFI_AUTH_SUCCESS|WIFI_ASOC_STATE`이고, `405`는 여기에 `WIFI_SLEEP_STATE`가 더해진 값으로 절전 중인(그러나 여전히 연결된) 단말, 예컨대 유휴 상태의 iPhone입니다. 따라서 assoclist 파서는 `401`과의 동등 비교가 아니라 `(state & 0x401) == 0x401`을 검사합니다. 동등 비교만 쓰면 절전 중인 단말이 목록에서 사라졌습니다.
 - **메모리 압박 (64 MiB)**: 부하 시 `MemAvailable`이 약 5 MiB 수준입니다(Wi-Fi 드라이버 풀 + skb 캐시). 접속 폭주 시 `netifd`가 OOM-kill되고 재시작됩니다. 누수는 확인되지 않았습니다(Slab이 샘플링 동안 일정). 무거운 사용 후에는 재부팅해 주세요.
 - **런타임 주의사항**: 실행 중인 공유기에서 `rmmod rtl8192cd`를 수행하지 마세요(벤더 드라이버 종료 경로 크래시). 드라이버 변경은 `sysupgrade`로 적용합니다.
 

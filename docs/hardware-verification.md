@@ -19,7 +19,7 @@
 - **A-MPDU / A-MSDU (`rtl8192cd.sh`)**: A-MPDU (`ampdu`) is on by default for HT/VHT modes. A-MSDU in A-MPDU (`amsdu`) is off by default: the driver resets `dot11nAMSDU` to 2 on `ifconfig up`, so the handler sets `amsdu=0` after bringing the radio up to avoid MIPS CPU overhead. Re-enable manually with `rtlmib <iface> set amsdu=2`.
 - **64 MiB RAM & 8 MiB Flash**: `a604mu-minfree` sets `vm.min_free_kbytes=4096` before Wi-Fi init to prevent OOM; `CONFIG_KERNEL_KALLSYMS=n` keeps the compressed kernel within the 2.75 MiB `mtd1` limit.
 - **RESET Button (`rtl8197f-a604mu.dts`)**: Uses `KEY_RESTART` (`0x198`) and node name `gpio-keys-polled` to bind the polled driver cleanly.
-- **Associated Stations (`iwinfo` WEXT backend)**: The `sta_info` table keeps disconnected stations (`state: 405`) until aging, so the assoclist parser only reports stations with `state: 401` (associated).
+- **Associated Stations (`iwinfo` WEXT backend)**: `state` is printed in hex (`%x`) as a bitmask: `401` = `WIFI_AUTH_SUCCESS|WIFI_ASOC_STATE`, and `405` adds `WIFI_SLEEP_STATE` (a dozing but still associated station, e.g. an idle iPhone). The assoclist parser therefore tests `(state & 0x401) == 0x401` instead of equality with `401`, which used to hide sleeping stations.
 - **Memory Pressure (64 MiB)**: `MemAvailable` stays around 5 MiB under load (Wi-Fi driver pools + skb caches); `netifd` may be OOM-killed and restarted under connection storms. No leak was found (Slab stable over sampling); reboot after heavy use.
 - **Runtime Note**: Do not `rmmod rtl8192cd` on a live router (vendor teardown crash); apply driver updates via `sysupgrade`.
 
