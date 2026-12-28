@@ -142,6 +142,7 @@ class ApplyA604muTest(unittest.TestCase):
                 "dsa_ds", "rtl_dsa_ops", "dsa_register_switch",
                 "DSA_TAG_PROTO_RTL8_4", "rtl_dsa_port_vlan_add",
                 "rtl_dsa_port_vlan_del", "BRIDGE_VLAN_INFO_UNTAGGED",
+                "rtl_dsa_port_pvid_get", "rtl_dsa_port_pvid_set",
                 "linux/if_bridge.h", "rtl_internal_switch_init",
                 "rtl819x_wifi_sta_l2_sync", "EXPORT_SYMBOL_GPL(rtl819x_wifi_sta_l2_sync)",
             ):

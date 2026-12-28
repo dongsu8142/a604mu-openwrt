@@ -559,7 +559,25 @@ static int rtl_dsa_port_vlan_filtering(struct dsa_switch *ds, int port,
 \t\t\t\t       bool vlan_filtering,
 \t\t\t\t       struct netlink_ext_ack *extack)
 {
+\t/* Membership/untag live in the VLAN table (vlan_set) and ingress
+\t * tagging in the port PVID, so filtering is real once vlan_set
+\t * programs both. */
 \treturn 0;
+}
+
+/* PVCR registers 0x4a08/0x4a0c/0x4a10 hold two 12-bit PVIDs each
+ * (port p: register p/2, shift (p%2)*12), as in rtl_internal_switch_init. */
+static u16 rtl_dsa_port_pvid_get(struct rtl_eth *p, int port)
+{
+\treturn (readl(p->swcore + 0x4a08 + (port / 2) * 4) >> ((port % 2) * 12)) & 0xfffu;
+}
+
+static void rtl_dsa_port_pvid_set(struct rtl_eth *p, int port, u16 vid)
+{
+\tvoid __iomem *reg = p->swcore + 0x4a08 + (port / 2) * 4;
+\tunsigned int shift = (port % 2) * 12;
+
+\twritel((readl(reg) & ~(0xfffu << shift)) | ((vid & 0xfffu) << shift), reg);
 }
 
 static int rtl_dsa_port_vlan_set(struct dsa_switch *ds, int port,
@@ -608,6 +626,16 @@ static int rtl_dsa_port_vlan_set(struct dsa_switch *ds, int port,
 \t}
 \tspin_unlock_irqrestore(&rtl_l2_lock, flags);
 \tmutex_unlock(&p->tbl_lock);
+
+\t/* Untagged ingress must be tagged with the port PVID, not just
+\t * listed as untagged in the VLAN table. On delete, restore the
+\t * default PVID (WAN=2, LAN=1) only if this vid was the PVID. */
+\tif (!err && port < RTL_NPORTS) {
+\t\tif (add && untagged)
+\t\t\trtl_dsa_port_pvid_set(p, port, vid);
+\t\telse if (!add && rtl_dsa_port_pvid_get(p, port) == vid)
+\t\t\trtl_dsa_port_pvid_set(p, port, port == 0 ? 2 : 1);
+\t}
 \treturn err;
 }
 
