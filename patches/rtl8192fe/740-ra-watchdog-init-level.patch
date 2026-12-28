@@ -1,0 +1,15 @@
+--- a/drivers/net/wireless/rtl8192fe/phydm/phydm_rainfo.c
++++ b/drivers/net/wireless/rtl8192fe/phydm/phydm_rainfo.c
+@@ -1613,8 +1613,11 @@
+ 			#endif
+ 			{
+ 				/*@FW RA*/
++				/* Do not reset the firmware RA start level to 0 on every
++				   forced mask update: that pins the rate at MCS0 and
++				   stops RA reports. Use the current RSSI level instead. */
+ 				phydm_ra_h2c(dm, sta_idx, ra->disable_ra,
+-					     ra->disable_pt, 1, 0, ra_mask);
++					     ra->disable_pt, 1, ra->rssi_level, ra_mask);
+ 			}
+ 		}
+ 	}
