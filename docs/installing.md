@@ -34,7 +34,7 @@ Because `mtd1` (`firmware`, 2.75 MiB) and `mtd2` (`rootfs`, 5.00 MiB) are split 
 
 ## 4. Recommended Post-Install Tuning
 
-Enable Software Flow Offloading for lower CPU usage (`eth1 txqueuelen=64` and `vm.min_free_kbytes=4096` are applied automatically on first boot):
+Enable Software Flow Offloading for lower CPU usage (`wan txqueuelen=64` and `vm.min_free_kbytes=4096` are applied automatically on first boot):
 
 ```sh
 uci set firewall.@defaults[0].flow_offloading='1'

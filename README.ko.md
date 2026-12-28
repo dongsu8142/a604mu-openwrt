@@ -12,7 +12,7 @@ OpenWrt `main` (**Linux 6.18.68**, **LuCI `luci-light`**)과 Realtek 통합 무�
 | 기능 | 상태 | 세부 사항 |
 |---|---|---|
 | 부팅 / 플래시 / `sysupgrade` | 정상 | 부트로더 보존, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB), JFFS2 `/overlay` 여유 약 704 KiB |
-| 유선 LAN / WAN (`eth0` / `eth1`) | 정상 | 내장 5포트 10/100 스위치 (`eth0` = LAN 1–4, `eth1` = WAN; 포트별 DSA 분리는 [추후 과제](docs/hardware-verification.ko.md#추후-과제)), 하드웨어 IRQ |
+| 유선 LAN / WAN (`lan1`–`lan4` / `wan`) | 정상 | 내장 5포트 10/100 스위치를 Linux DSA로 구동 (`eth0` conduit, RTL8_4 태그), 하드웨어 IRQ |
 | 2.4 GHz Wi-Fi (`wlan0`) | 정상 | RTL8197FN, 플래시 RF 보정(`RFE2`, 40 MHz XTAL), TX AMSDU 가드 |
 | 5 GHz Wi-Fi (`wlan1`) | 정상 | RTL8822BE, 플래시 RF 보정(`RFE5`, `xCap`/`Ther`/TX 파워), **802.11ac Wave 2 DL MU-MIMO** |
 | LuCI / `libiwinfo` | 정상 | `luci-light`, WEXT `libiwinfo` 백엔드(`rtl8192cd` 패치), PPPoE + IPv6 (`odhcpd-ipv6only`) |

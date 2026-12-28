@@ -123,50 +123,115 @@ assert old_be in iwinfo_mk_text, "iwinfo BACKENDS anchor not found"
 iwinfo_mk_text = iwinfo_mk_text.replace(old_be, new_be, 1)
 iwinfo_mk.write_text(iwinfo_mk_text)
 
-# --- rtl8197f/config-6.18: enable GPIO LEDs + Linux 6.18.68 Kconfig symbol ---
+# --- rtl8197f/config-6.18: enable GPIO LEDs + generic PHY for DSA ---
 kcfg = RTL / "rtl8197f/config-6.18"
 kcfg_text = kcfg.read_text()
-for sym in ("CONFIG_LEDS_GPIO=y", "CONFIG_ARCH_FORCE_MAX_ORDER=10"):
+for sym in ("CONFIG_LEDS_GPIO=y", "CONFIG_ARCH_FORCE_MAX_ORDER=10", "CONFIG_GENERIC_PHY=y"):
     if sym not in kcfg_text:
         kcfg_text += f"\n{sym}\n"
 kcfg.write_text(kcfg_text)
 
-# --- rtl8197f_eth.c: internal 5-port 10/100 switch + WAN/LAN split (eth0/eth1)
+# --- base-files/etc/init.d/boot: run `wifi config` AFTER kmodloader ---
+# Stock order runs wifi config before the driver is loaded, so first-boot
+# detection finds no radios and /etc/config/wireless stays empty. Moving
+# it after kmodloader makes detection work on the first pass.
+boot = tree / "package/base-files/files/etc/init.d/boot"
+boot_text = boot.read_text()
+old = """\t# update wifi config before additional ieee80211 hotplug events
+\t# get executed because of '/sbin/kmodloader' kmod loading.
+\t[ -f /etc/board.json ] && /sbin/wifi config
+
+\t/sbin/kmodloader
+"""
+new = """\t/sbin/kmodloader
+
+\t# update wifi config after the driver is loaded (rtl8192fe probe
+\t# takes ~28 s; running it before kmodloader finds no radios)
+\t[ -f /etc/board.json ] && /sbin/wifi config
+"""
+assert old in boot_text, "boot wifi-config anchor not found"
+boot_text = boot_text.replace(old, new, 1)
+boot.write_text(boot_text)
+
+# --- rtl8197f_eth.c: internal 5-port 10/100 switch as Linux DSA
 eth = RTL / "files/drivers/net/ethernet/realtek/rtl8197f_eth.c"
 eth_text = eth.read_text()
+
+# 0. BRIDGE_VLAN_INFO_* (DSA port_vlan_add) lives in linux/if_bridge.h
+old = "#include <linux/if_vlan.h>\n"
+new = "#include <linux/if_vlan.h>\n#include <linux/if_bridge.h>\n"
+assert old in eth_text, "if_vlan include anchor not found"
+eth_text = eth_text.replace(old, new, 1)
 
 # 1. struct rtl_eth: add internal_switch flag and wan_ndev
 old = "\tbool dma_on;\t\t\t/* CPU-NIC DMA engine enabled (runtime-gated) */\n};"
 new = ("\tbool dma_on;\t\t\t/* CPU-NIC DMA engine enabled (runtime-gated) */\n"
-       "\tbool internal_switch;\t\t/* on-chip 5-port FE switch (no ext DSA) */\n"
-       "\tstruct net_device *wan_ndev;\t/* Port 0 WAN netdev (eth1) */\n"
-       "};\n\n"
-       "struct rtl_wan_priv {\n"
-       "\tstruct rtl_eth *parent;\n"
+       "\tstruct dsa_switch *dsa_ds;\t/* internal switch as DSA */\n"
        "};")
 assert old in eth_text, "rtl_eth struct anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
-# 1b. rtl_tx_reap: wake both LAN (ndev) and WAN (wan_ndev) TX queues under tx_lock
-old = """\tspin_unlock(&p->tx_lock);
+# 1d. Serialize MDIO access: the switch has a single MDC/MDIO controller,
+# and DSA phylink polls several PHYs concurrently -- without locking,
+# concurrent reads corrupt each other (PHY ID reads return 0, PHY
+# detection fails, user ports are dropped).
+old = """static int rtl_mdio_read(struct rtl_eth *p, unsigned int phy, unsigned int reg)
+{
+\tif (rtl_mdio_wait(p))
+\t\treturn -ETIMEDOUT;
+\twritel((phy << MDC_PHYADD_SH) | (reg << MDC_REGADD_SH),
+\t       p->swcore + SW_MDCIOCR);
+\tif (rtl_mdio_wait(p))
+\t\treturn -ETIMEDOUT;
+\treturn readl(p->swcore + SW_MDCIOSR) & 0xffff;
+}"""
+new = """static DEFINE_SPINLOCK(rtl_mdio_lock);
 
-\tif (netif_queue_stopped(p->ndev)) {
-\t\tp->tx_wakes++;
-\t\tnetif_wake_queue(p->ndev);
-\t}"""
-new = """\tif (((p->tx_head + 1) % RTL_RING_SIZE) != p->tx_tail) {
-\t\tif (netif_queue_stopped(p->ndev)) {
-\t\t\tp->tx_wakes++;
-\t\t\tnetif_wake_queue(p->ndev);
-\t\t}
-\t\tif (p->wan_ndev && netif_running(p->wan_ndev) &&
-\t\t    netif_queue_stopped(p->wan_ndev)) {
-\t\t\tp->tx_wakes++;
-\t\t\tnetif_wake_queue(p->wan_ndev);
-\t\t}
+static int rtl_mdio_read(struct rtl_eth *p, unsigned int phy, unsigned int reg)
+{
+\tunsigned long flags;
+\tint ret;
+
+\tspin_lock_irqsave(&rtl_mdio_lock, flags);
+\tif (rtl_mdio_wait(p))
+\t\tret = -ETIMEDOUT;
+\telse {
+\t\twritel((phy << MDC_PHYADD_SH) | (reg << MDC_REGADD_SH),
+\t\t       p->swcore + SW_MDCIOCR);
+\t\tif (rtl_mdio_wait(p))
+\t\t\tret = -ETIMEDOUT;
+\t\telse
+\t\t\tret = readl(p->swcore + SW_MDCIOSR) & 0xffff;
 \t}
-\tspin_unlock(&p->tx_lock);"""
-assert old in eth_text, "rtl_tx_reap wake anchor not found"
+\tspin_unlock_irqrestore(&rtl_mdio_lock, flags);
+\treturn ret;
+}"""
+assert old in eth_text, "rtl_mdio_read anchor not found"
+eth_text = eth_text.replace(old, new, 1)
+
+old = """static void rtl_mdio_write(struct rtl_eth *p, unsigned int phy,
+\t\t\t   unsigned int reg, u16 val)
+{
+\tif (rtl_mdio_wait(p))
+\t\treturn;
+\twritel(MDC_CMD_WRITE | (phy << MDC_PHYADD_SH) |
+\t       (reg << MDC_REGADD_SH) | val, p->swcore + SW_MDCIOCR);
+\trtl_mdio_wait(p);
+}"""
+new = """static void rtl_mdio_write(struct rtl_eth *p, unsigned int phy,
+\t\t\t   unsigned int reg, u16 val)
+{
+\tunsigned long flags;
+
+\tspin_lock_irqsave(&rtl_mdio_lock, flags);
+\tif (!rtl_mdio_wait(p)) {
+\t\twritel(MDC_CMD_WRITE | (phy << MDC_PHYADD_SH) |
+\t\t       (reg << MDC_REGADD_SH) | val, p->swcore + SW_MDCIOCR);
+\t\trtl_mdio_wait(p);
+\t}
+\tspin_unlock_irqrestore(&rtl_mdio_lock, flags);
+}"""
+assert old in eth_text, "rtl_mdio_write anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
 # 1c. rtl_rx_poll: clear CPUIISR PKTHDR_RUNOUT (and NAPI sources in polled mode)
@@ -195,129 +260,19 @@ new = """\t\t\tp->rx_head[r] = (h + 1) % rtl_rx_ring_size(r);
 assert old in eth_text, "rtl_rx_poll runout clear anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
-# 2. rtl_rx_poll: skip RTL8_4 DSA tag injection and route spa==0 to eth1 (WAN)
-old = """\t\t\t\t\tskb_push(skb, RTL8_4_TAG_LEN);
-\t\t\t\t\tmemmove(skb->data, skb->data + RTL8_4_TAG_LEN,
-\t\t\t\t\t\t2 * ETH_ALEN);
-\t\t\t\t\tskb->data[12] = RTL8_4_ETHERTYPE >> 8;
-\t\t\t\t\tskb->data[13] = RTL8_4_ETHERTYPE & 0xff;
-\t\t\t\t\tskb->data[14] = RTL8_4_PROTOCOL;
-\t\t\t\t\tskb->data[15] = 0;
-\t\t\t\t\tskb->data[16] = 0;
-\t\t\t\t\tskb->data[17] = 0;
-\t\t\t\t\tskb->data[18] = 0;
-\t\t\t\t\tskb->data[19] = p->rx_last_spa;
-\t\t\t\t\tlen += RTL8_4_TAG_LEN;
-\t\t\t\t\tskb->protocol = eth_type_trans(skb, p->ndev);"""
-new = """\t\t\t\t\tstruct net_device *rx_dev = p->ndev;
-
-\t\t\t\t\tif (p->internal_switch) {
-\t\t\t\t\t\tif (p->rx_last_spa == 0 && p->wan_ndev &&
-\t\t\t\t\t\t    netif_running(p->wan_ndev))
-\t\t\t\t\t\t\trx_dev = p->wan_ndev;
-\t\t\t\t\t} else {
-\t\t\t\t\t\tskb_push(skb, RTL8_4_TAG_LEN);
-\t\t\t\t\t\tmemmove(skb->data, skb->data + RTL8_4_TAG_LEN,
-\t\t\t\t\t\t\t2 * ETH_ALEN);
-\t\t\t\t\t\tskb->data[12] = RTL8_4_ETHERTYPE >> 8;
-\t\t\t\t\t\tskb->data[13] = RTL8_4_ETHERTYPE & 0xff;
-\t\t\t\t\t\tskb->data[14] = RTL8_4_PROTOCOL;
-\t\t\t\t\t\tskb->data[15] = 0;
-\t\t\t\t\t\tskb->data[16] = 0;
-\t\t\t\t\t\tskb->data[17] = 0;
-\t\t\t\t\t\tskb->data[18] = 0;
-\t\t\t\t\t\tskb->data[19] = p->rx_last_spa;
-\t\t\t\t\t\tlen += RTL8_4_TAG_LEN;
-\t\t\t\t\t}
-\t\t\t\t\tskb->protocol = eth_type_trans(skb, rx_dev);"""
-assert old in eth_text, "rtl_rx_poll tag anchor not found"
-eth_text = eth_text.replace(old, new, 1)
-
-old = """\t\t\t\t\tp->ndev->stats.rx_packets++;
-\t\t\t\t\tp->ndev->stats.rx_bytes += len;"""
-new = """\t\t\t\t\trx_dev->stats.rx_packets++;
-\t\t\t\t\trx_dev->stats.rx_bytes += len;"""
-assert old in eth_text, "rtl_rx_poll stats anchor not found"
-eth_text = eth_text.replace(old, new, 1)
-
-# 3. rtl_start_xmit: split helper so eth0 sends to LAN1-4 (0x1e) and eth1 to WAN (0x01)
-old = """static netdev_tx_t rtl_start_xmit(struct sk_buff *skb, struct net_device *ndev)
-{
-\tstruct rtl_eth *p = netdev_priv(ndev);
-\tunsigned int idx, next, len;
-\tu16 port_mask = 1;"""
-new = """static netdev_tx_t rtl_xmit_port(struct sk_buff *skb, struct net_device *ndev,
-\t\t\t\t struct rtl_eth *p, u16 fixed_port_mask)
-{
-\tunsigned int idx, next, len;
-\tu16 port_mask = fixed_port_mask ? fixed_port_mask : 1;"""
-assert old in eth_text, "rtl_start_xmit header anchor not found"
-eth_text = eth_text.replace(old, new, 1)
-
-old = """\tif (likely(skb->len >= ETH_HLEN + RTL8_4_TAG_LEN &&
-\t\t   skb->data[12] == (RTL8_4_ETHERTYPE >> 8) &&
-\t\t   skb->data[13] == (RTL8_4_ETHERTYPE & 0xff) &&
-\t\t   skb->data[14] == RTL8_4_PROTOCOL)) {"""
-new = """\tif (p->internal_switch) {
-\t\t/* fixed_port_mask selects LAN (0x1e) or WAN (0x01) */
-\t} else if (likely(skb->len >= ETH_HLEN + RTL8_4_TAG_LEN &&
-\t\t   skb->data[12] == (RTL8_4_ETHERTYPE >> 8) &&
-\t\t   skb->data[13] == (RTL8_4_ETHERTYPE & 0xff) &&
-\t\t   skb->data[14] == RTL8_4_PROTOCOL)) {"""
-assert old in eth_text, "rtl_start_xmit tag anchor not found"
-eth_text = eth_text.replace(old, new, 1)
-
-old = """\tndev->stats.tx_packets++;
-\tndev->stats.tx_bytes += skb->len;
-\treturn NETDEV_TX_OK;
-}"""
-new = """\tndev->stats.tx_packets++;
-\tndev->stats.tx_bytes += skb->len;
-\treturn NETDEV_TX_OK;
-}
-
-static netdev_tx_t rtl_start_xmit(struct sk_buff *skb, struct net_device *ndev)
-{
-\tstruct rtl_eth *p = netdev_priv(ndev);
-
-\treturn rtl_xmit_port(skb, ndev, p, p->internal_switch ? 0x1e : 0);
-}
-
-static int rtl_wan_open(struct net_device *ndev)
-{
-\tnetif_start_queue(ndev);
-\treturn 0;
-}
-
-static int rtl_wan_stop(struct net_device *ndev)
-{
-\tnetif_stop_queue(ndev);
-\treturn 0;
-}
-
-static netdev_tx_t rtl_wan_start_xmit(struct sk_buff *skb,
-\t\t\t\t      struct net_device *ndev)
-{
-\tstruct rtl_wan_priv *wp = netdev_priv(ndev);
-
-\treturn rtl_xmit_port(skb, ndev, wp->parent, 0x01);
-}
-
-static const struct net_device_ops rtl_wan_netdev_ops = {
-\t.ndo_open = rtl_wan_open,
-\t.ndo_stop = rtl_wan_stop,
-\t.ndo_start_xmit = rtl_wan_start_xmit,
-};
-
-#ifdef CONFIG_NET_POLL_CONTROLLER
+# 3. ndo_poll_controller for the conduit
+old = "static const struct net_device_ops rtl_netdev_ops = {"
+new = """#ifdef CONFIG_NET_POLL_CONTROLLER
 static void rtl_poll_controller(struct net_device *ndev)
 {
 \tstruct rtl_eth *p = netdev_priv(ndev);
 
 \trtl_tx_reap(p);
 }
-#endif"""
-assert old in eth_text, "rtl_start_xmit tail anchor not found"
+#endif
+
+static const struct net_device_ops rtl_netdev_ops = {"""
+assert old in eth_text, "rtl_netdev_ops def anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
 old = """static const struct net_device_ops rtl_netdev_ops = {
@@ -338,12 +293,13 @@ eth_text = eth_text.replace(old, new, 1)
 old = "static void rtl_apply_a(struct rtl_eth *p);\nstatic void rtl_apply_fwd(struct rtl_eth *p);"
 new = ("static void rtl_apply_a(struct rtl_eth *p);\n"
        "static void rtl_apply_fwd(struct rtl_eth *p);\n"
-       "static void rtl_internal_switch_init(struct rtl_eth *p);")
+       "static void rtl_internal_switch_init(struct rtl_eth *p);\n"
+       "static const struct dsa_switch_ops rtl_dsa_ops;")
 assert old in eth_text, "rtl_apply_a decl anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
 old = "\trtl_apply_a(p);\n\trtl_apply_fwd(p);"
-new = """\tif (p->internal_switch) {
+new = """\tif (p->dsa_ds) {
 \t\trtl_internal_switch_init(p);
 \t} else {
 \t\trtl_apply_a(p);
@@ -360,7 +316,9 @@ static void rtl_internal_switch_init(struct rtl_eth *p)
 {
 \tvoid __iomem *sw = p->swcore;
 \tconst u8 *lan_mac = p->ndev->dev_addr;
-\tconst u8 *wan_mac = p->wan_ndev ? p->wan_ndev->dev_addr : lan_mac;
+\tu8 wan_mac[ETH_ALEN];
+\tether_addr_copy(wan_mac, lan_mac);
+\teth_addr_inc(wan_mac);
 \tu32 vlan_lan[5] = { 0 }, vlan_wan[5] = { 0 };
 \tu32 netif_lan[8] = { 0 }, netif_wan[8] = { 0 };
 \tu32 swtcr0;
@@ -436,14 +394,9 @@ static void rtl_internal_switch_init(struct rtl_eth *p)
 assert old in eth_text, "applyFwd_store anchor not found"
 eth_text = eth_text.replace(old, impl + old, 1)
 
-# 6. rtl_eth_probe: read realtek,internal-switch and register eth1 (WAN)
-old = "\tp->irq = -1;"
-new = ("\tp->irq = -1;\n"
-       "\tp->internal_switch = of_property_read_bool(pdev->dev.of_node,\n"
-       "\t\t\t\t\t\t   \"realtek,internal-switch\");")
-assert old in eth_text, "rtl_eth_probe anchor not found"
-eth_text = eth_text.replace(old, new, 1)
-
+# 6. rtl_eth_probe: register the internal switch as a DSA switch when
+# the DT carries a `ports` child (A604MU). eth0 stays the DSA conduit;
+# DSA creates wan/lan1-lan4 user ports. Failure is fatal (no fallback).
 old = """\tret = devm_register_netdev(&pdev->dev, ndev);
 \tif (ret)
 \t\treturn ret;"""
@@ -451,29 +404,246 @@ new = """\tret = devm_register_netdev(&pdev->dev, ndev);
 \tif (ret)
 \t\treturn ret;
 
-\tif (p->internal_switch) {
-\t\tstruct net_device *wan;
-\t\tstruct rtl_wan_priv *wp;
-\t\tu8 wan_mac[ETH_ALEN];
+\t{
+\t\tstruct device_node *ports_np;
 
-\t\twan = devm_alloc_etherdev(&pdev->dev, sizeof(*wp));
-\t\tif (!wan)
-\t\t\treturn -ENOMEM;
-\t\tSET_NETDEV_DEV(wan, &pdev->dev);
-\t\twp = netdev_priv(wan);
-\t\twp->parent = p;
-\t\tether_addr_copy(wan_mac, ndev->dev_addr);
-\t\teth_addr_inc(wan_mac);
-\t\teth_hw_addr_set(wan, wan_mac);
-\t\twan->netdev_ops = &rtl_wan_netdev_ops;
-\t\twan->hw_features = ndev->hw_features & ~NETIF_F_HW_TC;
-\t\twan->features = ndev->features & ~NETIF_F_HW_TC;
-\t\tret = devm_register_netdev(&pdev->dev, wan);
-\t\tif (ret)
-\t\t\treturn ret;
-\t\tp->wan_ndev = wan;
+\t\t/* The MDIO scan in dsa_register_switch needs the switch
+\t\t * clock on (rtl_open enables it later, too late). */
+\t\twritel(readl(p->sysreg + CLK_MANAGE) | CLK_MANAGE_SWITCH,
+\t\t       p->sysreg + CLK_MANAGE);
+\t\tports_np = of_get_child_by_name(pdev->dev.of_node, "ports");
+\t\tif (ports_np) {
+\t\t\tstruct dsa_switch *ds;
+
+\t\t\tof_node_put(ports_np);
+\t\t\tds = devm_kzalloc(&pdev->dev, sizeof(*ds), GFP_KERNEL);
+\t\t\tif (!ds)
+\t\t\t\treturn -ENOMEM;
+\t\t\tds->dev = &pdev->dev;
+\t\t\tds->priv = p;
+\t\t\tds->ops = &rtl_dsa_ops;
+\t\t\t/* 5 user ports (0..4) + CPU port at index 5. */
+\t\t\tds->num_ports = RTL_NPORTS + 1;
+\t\t\tret = dsa_register_switch(ds);
+\t\t\tif (ret)
+\t\t\t\treturn dev_err_probe(&pdev->dev, ret,
+\t\t\t\t\t\t     "internal switch DSA registration failed");
+\t\t\tp->dsa_ds = ds;
+\t\t\tdev_info(&pdev->dev,
+\t\t\t\t "internal switch registered as DSA (wan/lan1-lan4)\\n");
+\t\t}
 \t}"""
 assert old in eth_text, "rtl_eth_probe register anchor not found"
+eth_text = eth_text.replace(old, new, 1)
+
+# --- A604MU: Linux DSA switch driver for the on-chip 5-port switch ---
+# eth0 is the DSA conduit; this registers the switch core (swcore) as a
+# dsa_switch so DSA creates wan (port 0) + lan1-lan4 (ports 1-4) user
+# ports. TX/RX already use the RTL8_4 tag (descriptor port mask on TX,
+# spa in the injected tag on RX), so no conduit datapath change is needed.
+# Switch programming happens in rtl_open (rings armed), not in setup.
+# shortcut: FDB/MDB/ageing/PHY ops return -EOPNOTSUPP -- hardware
+# learning + unknown-to-CPU forwarding covers the default bridge setup.
+old = "module_platform_driver(rtl_eth_driver);"
+new = """/* A604MU: DSA ops for the on-chip 5-port 10/100 switch. */
+static enum dsa_tag_protocol rtl_dsa_get_tag_protocol(struct dsa_switch *ds,
+\t\t\t\t\t\t      int port,
+\t\t\t\t\t\t      enum dsa_tag_protocol mprot)
+{
+\treturn DSA_TAG_PROTO_RTL8_4;
+}
+
+static int rtl_dsa_change_tag_protocol(struct dsa_switch *ds,
+\t\t\t\t       enum dsa_tag_protocol proto)
+{
+\t/* The DT CPU port selects rtl8_4 explicitly; DSA refuses the
+\t * registration without this op ("Tag protocol cannot be modified").
+\t * Only RTL8_4 is supported (see rtl_dsa_get_tag_protocol). */
+\tif (proto != DSA_TAG_PROTO_RTL8_4)
+\t\treturn -EOPNOTSUPP;
+\treturn 0;
+}
+
+static int rtl_dsa_setup(struct dsa_switch *ds)
+{
+\t/* Do NOT program the switch core here: at probe time the DMA rings
+\t * are not armed yet (rtl_dma_enable runs from rtl_open), so enabling
+\t * switch TRX here delivers frames to stale ring bases and crashes
+\t * on the first frame. rtl_open() calls rtl_internal_switch_init(). */
+\tdev_info(ds->dev, "DSA switch setup (deferred to rtl_open)\\n");
+\treturn 0;
+}
+
+static int rtl_dsa_port_enable(struct dsa_switch *ds, int port,
+\t\t\t       struct phy_device *phy)
+{
+\tstruct rtl_eth *p = ds->priv;
+
+\tif (port >= RTL_NPORTS)
+\t\treturn 0; /* CPU port: nothing to enable in the switch core */
+\twritel(readl(p->swcore + SW_PORTCFG(port)) | SW_PORTCFG_PHYIF |
+\t       SW_PORTCFG_MAC_RESET_L | 0x30, p->swcore + SW_PORTCFG(port));
+\treturn 0;
+}
+
+static void rtl_dsa_port_disable(struct dsa_switch *ds, int port)
+{
+\tstruct rtl_eth *p = ds->priv;
+
+\tif (port >= RTL_NPORTS)
+\t\treturn;
+\twritel(readl(p->swcore + SW_PORTCFG(port)) &
+\t       ~(SW_PORTCFG_PHYIF | 0x30), p->swcore + SW_PORTCFG(port));
+}
+
+static void rtl_dsa_port_stp_state_set(struct dsa_switch *ds, int port,
+\t\t\t\t       u8 state)
+{
+\tstruct rtl_eth *p = ds->priv;
+
+\tif (port >= RTL_NPORTS)
+\t\treturn;
+\twritel((readl(p->swcore + SW_PORTCFG(port)) & ~0x30) |
+\t       ((u32)state << 4), p->swcore + SW_PORTCFG(port));
+}
+
+/* Internal PHYs are on the switch MDIO bus: ports 1-4 at the same
+ * MDIO address, WAN (port 0) at address 8 (measured on hardware). */
+static int rtl_dsa_phy_addr(int port)
+{
+\treturn port == 0 ? 8 : port;
+}
+
+static int rtl_dsa_phy_read(struct dsa_switch *ds, int port, int regnum)
+{
+\tstruct rtl_eth *p = ds->priv;
+
+\tif (port >= RTL_NPORTS)
+\t\treturn -ENODEV;
+\treturn rtl_mdio_read(p, rtl_dsa_phy_addr(port), regnum);
+}
+
+static int rtl_dsa_phy_write(struct dsa_switch *ds, int port,
+\t\t\t     int regnum, u16 val)
+{
+\tstruct rtl_eth *p = ds->priv;
+
+\tif (port >= RTL_NPORTS)
+\t\treturn -ENODEV;
+\trtl_mdio_write(p, rtl_dsa_phy_addr(port), regnum, val);
+\treturn 0;
+}
+
+static void rtl_dsa_phylink_get_caps(struct dsa_switch *ds, int port,
+\t\t\t\t     struct phylink_config *config)
+{
+\t/* The internal PHYs report possible interfaces (MII/RMII/GMII);
+\t * without them phylink_validate_phy rejects the INTERNAL mode
+\t * (empty interface intersection). */
+\t__set_bit(PHY_INTERFACE_MODE_INTERNAL, config->supported_interfaces);
+\t__set_bit(PHY_INTERFACE_MODE_MII, config->supported_interfaces);
+\t__set_bit(PHY_INTERFACE_MODE_RMII, config->supported_interfaces);
+\t__set_bit(PHY_INTERFACE_MODE_GMII, config->supported_interfaces);
+	/* 10/100 switch MAC: without mac_capabilities, phylink_validate
+	 * clears every supported mode and rejects the PHY. */
+	config->mac_capabilities = MAC_10 | MAC_100 | MAC_SYM_PAUSE |
+				   MAC_ASYM_PAUSE;
+}
+
+static int rtl_dsa_set_ageing_time(struct dsa_switch *ds, unsigned int msecs)
+{
+\treturn -EOPNOTSUPP;
+}
+
+static int rtl_dsa_port_vlan_filtering(struct dsa_switch *ds, int port,
+\t\t\t\t       bool vlan_filtering,
+\t\t\t\t       struct netlink_ext_ack *extack)
+{
+\treturn 0;
+}
+
+static int rtl_dsa_port_vlan_set(struct dsa_switch *ds, int port,
+\t\t\t\t u16 vid, bool untagged, bool add)
+{
+\tstruct rtl_eth *p = ds->priv;
+\tu32 entry[3] = { 0 };
+\tu32 swtcr0;
+\tunsigned long flags;
+\tint err;
+
+\tif (port > RTL_NPORTS || vid == 0 || vid > 4095)
+\t\treturn -EINVAL;
+\t/* WAN (port 0) must stay on VLAN 2 only: DSA assigns a default
+\t * VLAN 1 to standalone ports, but the hardware PVID for port 0
+\t * is 2 -- accept the request without touching the table. */
+\tif (port == 0 && vid == 1)
+\t\treturn 0;
+
+\tmutex_lock(&p->tbl_lock);
+\tspin_lock_irqsave(&rtl_l2_lock, flags);
+\terr = rtl_tbl_rd(p->tbl, RTL_TBL_ADDR(RTL_TBL_VLAN, vid), entry, 3);
+\tif (!err) {
+\t\t/* CPU port (index RTL_NPORTS) is hardware extension bit 8. */
+\t\tu32 hwport = (port == RTL_NPORTS) ? 8 : port;
+\t\tu32 member = 1u << hwport;
+\t\tu32 untag = 1u << (hwport + 9);
+
+\t\tif (add) {
+\t\t\tentry[0] |= member;
+\t\t\tif (untagged)
+\t\t\t\tentry[0] |= untag;
+\t\t\telse
+\t\t\t\tentry[0] &= ~untag;
+\t\t} else {
+\t\t\tentry[0] &= ~member;
+\t\t\tentry[0] &= ~untag;
+\t\t}
+\t\terr = rtl_tlu_stop(p->swcore, &swtcr0);
+\t\tif (!err) {
+\t\t\terr = rtl_tbl_wr(p->swcore,
+\t\t\t\t\t RTL_TBL_ADDR(RTL_TBL_VLAN, vid),
+\t\t\t\t\t entry, 3);
+\t\t\trtl_tlu_start(p->swcore, swtcr0);
+\t\t}
+\t}
+\tspin_unlock_irqrestore(&rtl_l2_lock, flags);
+\tmutex_unlock(&p->tbl_lock);
+\treturn err;
+}
+
+static int rtl_dsa_port_vlan_add(struct dsa_switch *ds, int port,
+\t\t\t\t const struct switchdev_obj_port_vlan *vlan,
+\t\t\t\t struct netlink_ext_ack *extack)
+{
+\treturn rtl_dsa_port_vlan_set(ds, port, vlan->vid,
+\t\t\t\t     vlan->flags & BRIDGE_VLAN_INFO_UNTAGGED,
+\t\t\t\t     true);
+}
+
+static int rtl_dsa_port_vlan_del(struct dsa_switch *ds, int port,
+\t\t\t\t const struct switchdev_obj_port_vlan *vlan)
+{
+\treturn rtl_dsa_port_vlan_set(ds, port, vlan->vid, false, false);
+}
+
+static const struct dsa_switch_ops rtl_dsa_ops = {
+\t.get_tag_protocol = rtl_dsa_get_tag_protocol,
+\t.change_tag_protocol = rtl_dsa_change_tag_protocol,
+\t.setup = rtl_dsa_setup,
+\t.port_enable = rtl_dsa_port_enable,
+\t.port_disable = rtl_dsa_port_disable,
+\t.port_stp_state_set = rtl_dsa_port_stp_state_set,
+\t.set_ageing_time = rtl_dsa_set_ageing_time,
+\t.port_vlan_filtering = rtl_dsa_port_vlan_filtering,
+\t.port_vlan_add = rtl_dsa_port_vlan_add,
+\t.port_vlan_del = rtl_dsa_port_vlan_del,
+\t.phylink_get_caps = rtl_dsa_phylink_get_caps,
+\t.phy_read = rtl_dsa_phy_read,
+\t.phy_write = rtl_dsa_phy_write,
+};
+
+module_platform_driver(rtl_eth_driver);"""
+assert old in eth_text, "module_platform_driver anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
 # --- A604MU: WiFi STA <-> on-chip switch L2 sync (called by rtl8192fe) ---
@@ -672,7 +842,7 @@ new = """realtek,rtl8197f)
 	ucidef_set_country KR
 	;;
 iptime,a604mu)
-	ucidef_set_interfaces_lan_wan 'eth0' 'eth1'
+	ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan"
 	ucidef_set_country KR
 	;;"""
 assert old in text, "99-default_network board case not found"

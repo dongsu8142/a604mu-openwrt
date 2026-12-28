@@ -411,6 +411,14 @@ drv_rtl8192cd_setup() {
 		return 1
 	}
 
+	# LuCI rewrites the radio section on save and drops band/channel/
+	# htmode, which leaves the driver on channel 1/NOHT (5 GHz appears
+	# broken). Default by interface when they are missing.
+	case "$dev_ifname" in
+		wlan0) [ -n "$hwmode" ] || hwmode=g; [ -n "$raw_htmode" ] || raw_htmode=HT20; [ -z "$channel" ] || [ "$channel" = 0 ] && channel=1 ;;
+		wlan1) [ -n "$hwmode" ] || hwmode=ac; [ -n "$raw_htmode" ] || raw_htmode=VHT80; [ -z "$channel" ] || [ "$channel" = 0 ] && channel=36 ;;
+	esac
+
 	country_str="${country:-KR}"
 	regdomain="$(rtl_regdomain "$country_str")"
 	rtl_parse_htmode "$raw_htmode"

@@ -6,7 +6,7 @@
 
 uci -q batch <<'EOF'
 set network.wan_dev=device
-set network.wan_dev.name='eth1'
+set network.wan_dev.name='wan'
 set network.wan_dev.txqueuelen='64'
 commit network
 EOF

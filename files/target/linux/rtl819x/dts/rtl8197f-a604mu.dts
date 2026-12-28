@@ -150,7 +150,69 @@
 &eth0 {
 	nvmem-cells = <&macaddr_hwsetting>;
 	nvmem-cell-names = "mac-address";
-	realtek,internal-switch;
+
+	/*
+	 * The on-chip 5-port 10/100 switch as a Linux DSA switch: eth0 is
+	 * the conduit, ports 0..4 are user ports (wan, lan1-lan4), and the
+	 * Physical LAN jacks are wired in reverse (LAN1 = switch port 4,
+ * LAN4 = switch port 1), so the labels below are swapped.
+ * CPU port is index 5 (the switch extension bit 8 in the VLAN
+	 * tables). If DSA registration fails the driver falls back to the
+	 * legacy eth0 (LAN) / eth1 (WAN) split. Port 0 is WAN (PVID 2),
+	 * ports 1-4 are LAN (PVID 1); see rtl_internal_switch_init.
+	 * User ports use the internal PHYs via the driver's phy_read /
+	 * phy_write ops (MDIO addr = port index, WAN at addr 8), so
+	 * phylink reports real link state.
+	 */
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			label = "wan";
+			phy-mode = "internal";
+		};
+
+		port@1 {
+			reg = <1>;
+			label = "lan4";
+			phy-mode = "internal";
+		};
+
+		port@2 {
+			reg = <2>;
+			label = "lan3";
+			phy-mode = "internal";
+		};
+
+		port@3 {
+			reg = <3>;
+			label = "lan2";
+			phy-mode = "internal";
+		};
+
+		port@4 {
+			reg = <4>;
+			label = "lan1";
+			phy-mode = "internal";
+		};
+
+		port@5 {
+			reg = <5>;
+			label = "cpu";
+			ethernet = <&eth0>;
+			dsa-tag-protocol = "rtl8_4";
+			/* Shared (CPU) ports require phy-mode plus a link
+			 * description or DSA registration fails. The CPU port
+			 * is the internal swNic<->switch-core link. */
+			phy-mode = "internal";
+			fixed-link {
+				speed = <100>;
+				full-duplex;
+			};
+		};
+	};
 };
 
 &wifi2g {

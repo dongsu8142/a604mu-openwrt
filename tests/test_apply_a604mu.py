@@ -13,6 +13,19 @@ from pathlib import Path
 PORT = Path(__file__).resolve().parents[1]
 
 ETH_FIXTURE = (
+    "#include <linux/if_vlan.h>\n"
+    "static int rtl_mdio_read(struct rtl_eth *p, unsigned int phy, unsigned int reg)\n{\n"
+    "\tif (rtl_mdio_wait(p))\n\t\treturn -ETIMEDOUT;\n"
+    "\twritel((phy << MDC_PHYADD_SH) | (reg << MDC_REGADD_SH),\n"
+    "\t       p->swcore + SW_MDCIOCR);\n"
+    "\tif (rtl_mdio_wait(p))\n\t\treturn -ETIMEDOUT;\n"
+    "\treturn readl(p->swcore + SW_MDCIOSR) & 0xffff;\n}\n"
+    "static void rtl_mdio_write(struct rtl_eth *p, unsigned int phy,\n"
+    "\t\t\t   unsigned int reg, u16 val)\n{\n"
+    "\tif (rtl_mdio_wait(p))\n\t\treturn;\n"
+    "\twritel(MDC_CMD_WRITE | (phy << MDC_PHYADD_SH) |\n"
+    "\t       (reg << MDC_REGADD_SH) | val, p->swcore + SW_MDCIOCR);\n"
+    "\trtl_mdio_wait(p);\n}\n"
     "\tbool dma_on;\t\t\t/* CPU-NIC DMA engine enabled (runtime-gated) */\n};\n"
     "\tspin_unlock(&p->tx_lock);\n\n"
     "\tif (netif_queue_stopped(p->ndev)) {\n"
@@ -92,6 +105,15 @@ def make_tree(root: Path) -> Path:
     net = root / "package/base-files/files/etc/board.d"
     net.mkdir(parents=True)
     (net / "99-default_network").write_text(NET_FIXTURE)
+    boot = root / "package/base-files/files/etc/init.d"
+    boot.mkdir(parents=True)
+    (boot / "boot").write_text(
+        '\t# update wifi config before additional ieee80211 hotplug events\n'
+        "\t# get executed because of '/sbin/kmodloader' kmod loading.\n"
+        '\t[ -f /etc/board.json ] && /sbin/wifi config\n\n'
+        '\t/sbin/kmodloader\n'
+    )
+
     iwinfo = root / "package/network/utils/iwinfo"
     iwinfo.mkdir(parents=True)
     (iwinfo / "Makefile").write_text(
@@ -117,9 +139,11 @@ class ApplyA604muTest(unittest.TestCase):
             rtl = tree / "target/linux/rtl819x"
             eth = (rtl / "files/drivers/net/ethernet/realtek/rtl8197f_eth.c").read_text()
             for marker in (
-                "internal_switch", "rtl_xmit_port", "rtl_internal_switch_init",
+                "dsa_ds", "rtl_dsa_ops", "dsa_register_switch",
+                "DSA_TAG_PROTO_RTL8_4", "rtl_dsa_port_vlan_add",
+                "rtl_dsa_port_vlan_del", "BRIDGE_VLAN_INFO_UNTAGGED",
+                "linux/if_bridge.h", "rtl_internal_switch_init",
                 "rtl819x_wifi_sta_l2_sync", "EXPORT_SYMBOL_GPL(rtl819x_wifi_sta_l2_sync)",
-                "realtek,internal-switch",
             ):
                 self.assertIn(marker, eth)
 
@@ -140,7 +164,19 @@ class ApplyA604muTest(unittest.TestCase):
             self.assertIn("expected_product", platform)
 
             net = (tree / "package/base-files/files/etc/board.d/99-default_network").read_text()
-            self.assertIn("ucidef_set_interfaces_lan_wan 'eth0' 'eth1'", net)
+            self.assertIn('iptime,a604mu)\n\tucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan"', net)
+
+            dts = (rtl / "dts/rtl8197f-a604mu.dts").read_text()
+            for label in ('label = "wan"', 'label = "lan1"', 'label = "lan4"',
+                          'label = "cpu"', 'dsa-tag-protocol = "rtl8_4"'):
+                self.assertIn(label, dts)
+            # Only the CPU port uses fixed-link; user ports use real PHYs
+            # via phy_read/phy_write so link state is reported truthfully.
+            self.assertEqual(dts.count("fixed-link {"), 1)
+            self.assertIn("rtl_dsa_phy_read", eth)
+            self.assertIn("rtl_dsa_phy_write", eth)
+            self.assertIn('phy-mode = "internal"', dts)
+            self.assertNotIn("realtek,internal-switch", dts)
 
             iwinfo = (tree / "package/network/utils/iwinfo/Makefile").read_text()
             self.assertIn("CONFIG_TARGET_rtl819x", iwinfo)

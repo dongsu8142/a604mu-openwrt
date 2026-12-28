@@ -11,7 +11,7 @@ Unofficial OpenWrt port for the **ipTIME A604MU** (Realtek RTL8197FN SoC + RTL88
 | Feature | Status | Details |
 |---|---|---|
 | Boot / Flash / `sysupgrade` | Working | Bootloader preserved, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB), ~704 KiB JFFS2 `/overlay` free |
-| Wired LAN / WAN (`eth0` / `eth1`) | Working | Integrated 5-port 10/100 switch (`eth0` = LAN 1–4, `eth1` = WAN; per-port DSA is [future work](docs/hardware-verification.md#future-work)), hardware IRQ |
+| Wired LAN / WAN (`lan1`–`lan4` / `wan`) | Working | Integrated 5-port 10/100 switch as Linux DSA (`eth0` conduit, RTL8_4 tag), hardware IRQ |
 | 2.4 GHz Wi-Fi (`wlan0`) | Working | RTL8197FN, flash RF calibration (`RFE2`, 40 MHz XTAL), TX AMSDU guard |
 | 5 GHz Wi-Fi (`wlan1`) | Working | RTL8822BE, flash RF calibration (`RFE5`, `xCap`/`Ther`/TX power), **802.11ac Wave 2 DL MU-MIMO** |
 | LuCI / `libiwinfo` | Working | `luci-light`, WEXT `libiwinfo` backend (`rtl8192cd` patches), PPPoE + IPv6 (`odhcpd-ipv6only`) |

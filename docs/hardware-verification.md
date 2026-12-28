@@ -11,15 +11,17 @@
 
 ## Board-Specific Fixes & Notes
 
-- **Ethernet (`rtl8197f_eth.c`)**: Uses the SoC's integrated 5-port FE switch (`eth0` LAN / `eth1` WAN) with hardware IRQ (`MIPS 4`), shared TX ring wakeup for `eth1`, and `CPUIISR PKTHDR_RUNOUT` W1C clear.
+- **Ethernet (`rtl8197f_eth.c`)**: The SoC's integrated 5-port FE switch is driven as a Linux DSA switch (`eth0` conduit, `wan`/`lan1`–`lan4` user ports, RTL8_4 tag) with hardware IRQ (`MIPS 4`) and `CPUIISR PKTHDR_RUNOUT` W1C clear. Verified on hardware: per-port traffic, WAN/LAN isolation, and real link state. Physical LAN jacks are wired in reverse (LAN1 = switch port 4, LAN4 = port 1); the DT labels are swapped to match. LAN-to-LAN traffic stays in hardware (VLAN 1 / VLAN 2 isolation). Port link state is reported via `phy_read`/`phy_write` on the internal PHYs (MDIO addr = port index, WAN at addr 8; `CONFIG_GENERIC_PHY=y` is required for the RTL8208-class PHY ID `001c:c882`). `phylink_get_caps` declares `INTERNAL`/`MII`/`RMII`/`GMII` plus 10/100 `mac_capabilities`, without which phylink validation rejects the PHY. The benign `Failed to create a device link to DSA switch` warning is expected: conduit and switch share one platform device. LuCI "Port status" shows the DSA ports as `br-lan` members (no switch MIB is exposed).
+- **First-boot Wi-Fi (`/etc/init.d/boot`)**: `wifi config` runs after `kmodloader` so the rtl8192fe driver is loaded before detection; previously detection ran first and `/etc/config/wireless` was left empty. The netifd handler defaults missing `band`/`channel`/`htmode` by interface (wlan0: 2g/1/HT20, wlan1: 5g/36/VHT80), since LuCI drops those options when saving.
 - **RF Calibration (`rtl8192fe/8192cd_osdep.c`)**: Loads per-channel TX power, `xCap`, thermal meter, and RFE type (`RFE2` for 2.4 GHz, `RFE5` for 5 GHz) directly from `mtd0` nvmem at boot.
 - **5 GHz DL MU-MIMO**: Enabled at boot (`txbf=1`, `txbfer=1`, `txbf_mu=1`, `applyVmatrix=1`); verified on hardware with 2 MU-capable clients (sounding, BB pairing `bitmap=0x0001`, and MU TX queue grouping).
 - **2.4 GHz TX AMSDU Guard (`rtl8192fe/core/8192cd_core_tx.c`)**: Guards `SUPPORT_TX_SWQ_AMSDU` with `IS_SUPPORT_TX_AMSDU(priv)` because RTL8197F lacks hardware TX AMSDU.
 - **64 MiB RAM & 8 MiB Flash**: `a604mu-minfree` sets `vm.min_free_kbytes=4096` before Wi-Fi init to prevent OOM; `CONFIG_KERNEL_KALLSYMS=n` keeps the compressed kernel within the 2.75 MiB `mtd1` limit.
 - **RESET Button (`rtl8197f-a604mu.dts`)**: Uses `KEY_RESTART` (`0x198`) and node name `gpio-keys-polled` to bind the polled driver cleanly.
+- **Associated Stations (`iwinfo` WEXT backend)**: The `sta_info` table keeps disconnected stations (`state: 405`) until aging, so the assoclist parser only reports stations with `state: 401` (associated).
+- **Memory Pressure (64 MiB)**: `MemAvailable` stays around 5 MiB under load (Wi-Fi driver pools + skb caches); `netifd` may be OOM-killed and restarted under connection storms. No leak was found (Slab stable over sampling); reboot after heavy use.
 - **Runtime Note**: Do not `rmmod rtl8192cd` on a live router (vendor teardown crash); apply driver updates via `sysupgrade`.
 
 ## Future Work
 
-- **Per-port Switch Interfaces (`lan1`–`lan4`, `wan` / Linux DSA)**: The internal 5-port 10/100 switch is currently exposed as two interfaces—`eth0` (LAN ports 1–4, hardware VLAN 1) and `eth1` (WAN port 0, hardware VLAN 2)—so LuCI Port Status shows 2 ports. Splitting out individual ports via a Linux DSA driver is deferred because it adds significant kernel size against the tight 2.75 MiB `mtd1` limit (~100 KiB free) and requires hardware validation.
-  - Note: A software-only 5-`net_device` bridge split was avoided because LAN-to-LAN traffic would traverse the 660 MHz single-core CPU instead of hardware switching.
+- **DSA FDB/MDB offload**: Static forwarding-database and multicast-database programming is not implemented yet; hardware learning covers the default setup.

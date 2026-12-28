@@ -1,6 +1,6 @@
 --- a/iwinfo_wext.c	2026-08-17 21:51:28.716576389 +0300
 +++ b/iwinfo_wext.c	2026-08-17 21:51:28.716772859 +0300
-@@ -318,10 +318,249 @@
+@@ -318,10 +318,257 @@
  	return -1;
  }
  
@@ -106,6 +106,8 @@
 +	int bl = 0;
 +	int have = 0;
 +	int snr = 0;
++	int sta_state = 0; /* latest "state:" line (precedes hwaddr) */
++	int cur_state = 0; /* state captured at the current record's hwaddr */
 +
 +	snprintf(path, sizeof(path), "/proc/%s/sta_info", ifname);
 +
@@ -143,7 +145,7 @@
 +		   robust than relying on a header such as " 1: stat_info". */
 +		if (!strcmp(key, "hwaddr"))
 +		{
-+			if (have)
++			if (have && (cur_state == 0 || cur_state == 401))
 +			{
 +				if (bl + sizeof(struct iwinfo_assoclist_entry) > IWINFO_BUFSIZE)
 +					break;
@@ -155,6 +157,8 @@
 +
 +			memset(&e, 0, sizeof(e));
 +			snr = 0;
++			cur_state = sta_state;
++			sta_state = 0;
 +			have = 0;
 +
 +			/* 12 hex-characters without delimiters */
@@ -175,6 +179,9 @@
 +
 +			continue;
 +		}
++
++		if (!strcmp(key, "state"))
++			sta_state = atoi(val);
 +
 +		if (!have)
 +			continue;
@@ -238,7 +245,8 @@
 +		}
 +	}
 +
-+	if (have && (bl + sizeof(struct iwinfo_assoclist_entry) <= IWINFO_BUFSIZE))
++	if (have && (cur_state == 0 || cur_state == 401) &&
++	    (bl + sizeof(struct iwinfo_assoclist_entry) <= IWINFO_BUFSIZE))
 +	{
 +		e.noise = snr ? (int8_t)(e.signal - snr) : 0;
 +		memcpy(&buf[bl], &e, sizeof(struct iwinfo_assoclist_entry));

@@ -34,7 +34,7 @@ ssh root@192.168.1.1 "sysupgrade -v /tmp/sysupgrade.bin"      # 설정 유지
 
 ## 4. 설치 후 권장 설정
 
-CPU 부하를 줄이기 위해 Software Flow Offloading 활성화를 권장합니다 (`eth1 txqueuelen=64`와 `vm.min_free_kbytes=4096`은 첫 부팅 시 자동 적용됩니다):
+CPU 부하를 줄이기 위해 Software Flow Offloading 활성화를 권장합니다 (`wan txqueuelen=64`와 `vm.min_free_kbytes=4096`은 첫 부팅 시 자동 적용됩니다):
 
 ```sh
 uci set firewall.@defaults[0].flow_offloading='1'

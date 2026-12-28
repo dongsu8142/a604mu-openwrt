@@ -6,8 +6,8 @@
 #   - Feeds pinned to feeds.lock (reproducible builds)
 #   - Realtek rtl8192fe 3.8.0 unified Wi-Fi driver (2.4G RTL8197FN + 5G RTL8822BE
 #     with flash RF calibration and 802.11ac Wave 2 DL MU-MIMO)
-#   - Internal 5-port 10/100 switch (eth0 LAN / eth1 WAN), hardware IRQ mode,
-#     WAN TX queue wakeup fix, and CPUIISR PKTHDR_RUNOUT clear fix
+#   - Internal 5-port 10/100 switch as Linux DSA (eth0 conduit, wan/lan1-lan4),
+#     hardware IRQ mode, and CPUIISR PKTHDR_RUNOUT clear fix
 #   - libiwinfo WEXT backend + rtl8192cd patches, LuCI wireless.js patch, rtlmib
 #   - LEDs (cpu, wlan2g, wlan5g) and RESET button (GPIO 19)
 #
