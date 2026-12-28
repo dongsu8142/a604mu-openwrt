@@ -87,6 +87,12 @@ class NetifdFunctionsTest(unittest.TestCase):
             )
         self.assertEqual(result.stdout.strip(), "1 1")
 
+    def test_wep_and_tkip_only_rejected(self):
+        text = SCRIPT.read_text()
+        self.assertNotIn("\n\t\twep)", text)
+        self.assertNotIn("wepkey", text)
+        self.assertIn("*TKIP*)                  rtl_vif_fail UNSUPPORTED_ENCRYPTION; return 1", text)
+
     def test_derived_and_vif_mac(self):
         out = run_sh(
             'rtl_derived_mac 00:e0:4c:81:86:86 1; rtl_derived_mac bad 1 || echo fail; '

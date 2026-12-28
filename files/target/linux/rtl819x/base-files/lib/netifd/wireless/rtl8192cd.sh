@@ -255,7 +255,6 @@ rtl_setup_vif() {
 	local dtim_period wpa_group_rekey max_inactivity key1 key2 key3 key4 maclist
 	local wpa auth_type wpa_cipher auth_mode_open auth_mode_shared
 	local psk_enable=0 encmode=0 cipher_mask=0 ieee8021x=0 default_port=1 authtype=0
-	local wepkeyid=0 wepk i
 
 	ifname="$(rtl_vif_ifname "$dev_ifname" "$vif_idx")"
 
@@ -280,7 +279,7 @@ rtl_setup_vif() {
 	case "$wpa_cipher" in
 		*CCMP*TKIP*|*TKIP*CCMP*) cipher_mask=10; encmode=4 ;;
 		*CCMP*)                  cipher_mask=8;  encmode=4 ;;
-		*TKIP*)                  cipher_mask=2;  encmode=2 ;;
+		*TKIP*)                  rtl_vif_fail UNSUPPORTED_ENCRYPTION; return 1 ;;
 	esac
 	case "$auth_type" in
 		psk)
@@ -291,36 +290,10 @@ rtl_setup_vif() {
 		none)
 			psk_enable=0; encmode=0; cipher_mask=0; ieee8021x=0; default_port=1
 		;;
-		wep)
-			# WEP is handled in-driver: encmode 1 = WEP-40 (5 bytes), 5 = WEP-104 (13 bytes);
-			# authtype 0 = open, 1 = shared key, 2 = both. Keys are wepkey1..4 (hex),
-			# active index is wepdkeyid (0..3). option key follows OpenWrt format: slot 1-4
-			# (using key1..key4) or direct key; "s:" prefix denotes ASCII (prepare_key_wep).
-			psk_enable=0; cipher_mask=0; ieee8021x=0; default_port=1
-			if [ "$auth_mode_shared" = 1 ] && [ "$auth_mode_open" = 1 ]; then
-				authtype=2
-			elif [ "$auth_mode_shared" = 1 ]; then
-				authtype=1
-			fi
-			case "$key" in
-				[1234]) wepkeyid=$((key - 1)) ;;
-				*)      key1="$key"; wepkeyid=0 ;;
-			esac
-			encmode=0
-			for wepk in "$key1" "$key2" "$key3" "$key4"; do
-				[ -n "$wepk" ] || continue
-				wepk="$(prepare_key_wep "$wepk")"
-				case "${#wepk}" in
-					10) [ "$encmode" = 5 ] && { rtl_vif_fail INVALID_WEP_KEY; return 1; }; encmode=1 ;;
-					26) [ "$encmode" = 1 ] && { rtl_vif_fail INVALID_WEP_KEY; return 1; }; encmode=5 ;;
-					*)  rtl_vif_fail INVALID_WEP_KEY; return 1 ;;
-				esac
-			done
-			[ "$encmode" != 0 ] || { rtl_vif_fail INVALID_WEP_KEY; return 1; }
-		;;
 		*)
-			# EAP (needs external authenticator — hostapd not in image), SAE/WPA3 and OWE
-			# (not compiled into kernel) are unsupported by the built-in authenticator.
+			# WEP, EAP (needs external authenticator — hostapd not in image),
+			# SAE/WPA3 and OWE (not compiled into kernel) are unsupported by
+			# the built-in authenticator.
 			rtl_vif_fail UNSUPPORTED_ENCRYPTION
 			return 1
 		;;
@@ -406,17 +379,6 @@ rtl_setup_vif() {
 
 	if [ "$psk_enable" != 0 ]; then
 		rtl_apply_mib "$ifname" "passphrase=$key" || { rtl_vif_fail KEY_WRITE_FAILED; return 1; }
-	fi
-	if [ "$auth_type" = wep ]; then
-		i=1
-		for wepk in "$key1" "$key2" "$key3" "$key4"; do
-			if [ -n "$wepk" ]; then
-				rtl_apply_mib "$ifname" "wepkey$i=$(prepare_key_wep "$wepk")" || {
-					rtl_vif_fail KEY_WRITE_FAILED; return 1; }
-			fi
-			i=$((i + 1))
-		done
-		rtl_apply_mib "$ifname" "wepdkeyid=$wepkeyid" || { rtl_vif_fail KEY_WRITE_FAILED; return 1; }
 	fi
 	rtl_apply_acl "$ifname" "$macfilter" || { rtl_vif_fail MACFILTER_FAILED; return 1; }
 
