@@ -337,15 +337,24 @@ rtl_setup_vif() {
 	# never transmits with a stale key or without encryption.
 	ifconfig "$ifname" down 2>/dev/null
 
-	[ -n "$macaddr" ] || {
+	if [ -z "$macaddr" ]; then
+		# Fail instead of leaving the driver default MAC on every VAP
+		# (duplicate BSSIDs) when the factory MAC cannot be read.
+		base_mac="$(rtl_factory_mac "$dev_ifname")" || {
+			rtl_vif_fail NO_FACTORY_MAC; return 1
+		}
 		if [ "$vif_idx" = 0 ]; then
-			macaddr="$(rtl_factory_mac "$dev_ifname")"
+			macaddr="$base_mac"
 		else
-			macaddr="$(rtl_derived_mac "$(rtl_factory_mac "$dev_ifname")" "$vif_idx")"
+			macaddr="$(rtl_derived_mac "$base_mac" "$vif_idx")" || {
+				rtl_vif_fail NO_FACTORY_MAC; return 1
+			}
 		fi
-	}
+	fi
 	# Assign distinct BSSIDs so clients do not see duplicate 00:e0:4c:81:86:86.
-	[ -n "$macaddr" ] && ip link set dev "$ifname" address "$macaddr"
+	ip link set dev "$ifname" address "$macaddr" || {
+		rtl_vif_fail MAC_SET_FAILED; return 1
+	}
 
 	# Write radio-level MIBs only on the root interface (wlanX); wlan LEDs are
 	# gpio-leds from DTS, so led_type is not written here.
