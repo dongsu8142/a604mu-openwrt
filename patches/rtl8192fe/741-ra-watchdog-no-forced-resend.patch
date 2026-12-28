@@ -1,0 +1,17 @@
+--- a/drivers/net/wireless/rtl8192fe/phydm/phydm_rainfo.c
++++ b/drivers/net/wireless/rtl8192fe/phydm/phydm_rainfo.c
+@@ -1591,8 +1591,12 @@
+ 
+ 		rssi_lv_new = phydm_rssi_lv_dec(dm, (u32)rssi, ra->rssi_level);
+ 
+-		if (ra->rssi_level != rssi_lv_new ||
+-		    (force_ra_mask_en && dm->number_linked_client < 10)) {
++		/* Do not re-send the RA mask on a timer: every RA mask H2C
++		   re-initializes firmware rate adaptation, dropping the rate
++		   to MCS0 (5 GHz download collapses minutes after association).
++		   The mask is recomputed from the RSSI level every tick, so
++		   only send when the level actually changes. */
++		if (ra->rssi_level != rssi_lv_new) {
+ 			PHYDM_DBG(dm, DBG_RA_MASK, "RSSI LV:((%d))->((%d))\n",
+ 				  ra->rssi_level, rssi_lv_new);
+ 
