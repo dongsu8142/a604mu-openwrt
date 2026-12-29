@@ -201,6 +201,7 @@ rtl_vif_ifname() {
 
 rtl_unsupported_vif() {
 	wireless_setup_vif_failed UNSUPPORTED_MODE
+	unsupported_vif=1
 }
 
 # Write MIB fields one by one and stop on the first failure (passed as separate
@@ -391,6 +392,7 @@ rtl_setup_vif() {
 
 drv_rtl8192cd_setup() {
 	local dev="$1"
+	local rtl_setup_failed=0 unsupported_vif=0 raw_channel
 	local dev_ifname raw_htmode band ampdu country country_str regdomain vif_idx=0
 	local ht_bit vht_bit use40m choffset
 	local require_mode distance legacy_rates noscan ldpc rxldpc short_gi_20 short_gi_40 short_gi_80
@@ -402,6 +404,7 @@ drv_rtl8192cd_setup() {
 	json_get_vars ifname ampdu country require_mode distance legacy_rates noscan ldpc rxldpc txpower_percent \
 		short_gi_20 short_gi_40 short_gi_80 beacon_int rts frag cell_density
 	json_get_var raw_htmode htmode
+	json_get_var raw_channel channel
 	json_select ..
 
 	dev_ifname="${ifname:-wlan${dev#radio}}"
@@ -414,8 +417,8 @@ drv_rtl8192cd_setup() {
 	# htmode, which leaves the driver on channel 1/NOHT (5 GHz appears
 	# broken). Default by interface when they are missing.
 	case "$dev_ifname" in
-		wlan0) [ -n "$hwmode" ] || hwmode=g; [ -n "$raw_htmode" ] || raw_htmode=HT20; [ -z "$channel" ] || [ "$channel" = 0 ] && channel=1 ;;
-		wlan1) [ -n "$hwmode" ] || hwmode=ac; [ -n "$raw_htmode" ] || raw_htmode=VHT80; [ -z "$channel" ] || [ "$channel" = 0 ] && channel=36 ;;
+		wlan0) [ -n "$hwmode" ] || hwmode=g; [ -n "$raw_htmode" ] || raw_htmode=HT20; [ -n "$raw_channel" ] || channel=1 ;;
+		wlan1) [ -n "$hwmode" ] || hwmode=ac; [ -n "$raw_htmode" ] || raw_htmode=VHT80; [ -n "$raw_channel" ] || channel=36 ;;
 	esac
 
 	country_str="${country:-KR}"
@@ -495,8 +498,12 @@ drv_rtl8192cd_setup() {
 		return 1
 	}
 
-	rtl_setup_failed=0
 	for_each_interface "sta adhoc mesh monitor wds" rtl_unsupported_vif
+	if [ "$unsupported_vif" = 1 ] && [ "$vap_count" = 0 ]; then
+		wireless_setup_failed UNSUPPORTED_MODE
+		return 1
+	fi
+	# A rejected non-AP must not consume the root AP index.
 	for_each_interface "ap" rtl_setup_vif
 	if [ "$rtl_setup_failed" != 0 ]; then
 		wireless_setup_failed VIF_FAILED
@@ -505,7 +512,8 @@ drv_rtl8192cd_setup() {
 
 	# Disable A-MSDU after ifconfig up (driver open resets dot11nAMSDU to 2)
 	# to avoid MIPS CPU overhead; can be re-enabled via `rtlmib <iface> set amsdu=2`.
-	rtl_apply_mib "$dev_ifname" "amsdu=0"
+	rtl_apply_mib "$dev_ifname" "amsdu=0" ||
+		logger -t rtl8192cd "$dev_ifname: failed to disable A-MSDU"
 
 	wireless_set_up
 }

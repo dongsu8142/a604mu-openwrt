@@ -24,12 +24,12 @@
 
 선택 환경 변수:
 - `OPENWRT_WORK_DIR`: `--native` 모드 작업 디렉터리 지정 (기본 `.work/`)
-- `OPENWRT_DL_DIR`: OpenWrt `dl/` 소스 타르볼 캐시 공유 경로
+- `OPENWRT_DL_DIR`: OpenWrt `dl/` 소스 타르볼 캐시 공유 경로. Docker 모드에서는 경로별로 별도 컨테이너를 재사용합니다. 작업 볼륨은 공유하므로 빌드는 한 번에 하나씩 실행하세요.
 - `SKIP_APT=1`: `--native` 모드에서 `apt-get` 의존성 자동 설치 생략
 
 ## 빌드 산출물 (`images/`)
 
-`build.sh`는 `tools/verify_factory_image.py`로 두 이미지를 자동 검증(factory 26항목 + sysupgrade 8항목)하고 `SHA256SUMS`를 생성합니다:
+`build.sh`는 OpenWrt `fwtool`로 sysupgrade 메타데이터를 확인하고 `tools/verify_factory_image.py`로 두 이미지를 검증한 뒤 `SHA256SUMS`를 생성합니다:
 
 - `openwrt-a604mu-factory.bin` — 정품 펌웨어 최초 설치용 (`0x7C0000`)
 - `openwrt-a604mu-sysupgrade.bin` — OpenWrt 업그레이드용

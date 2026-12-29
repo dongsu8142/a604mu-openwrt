@@ -98,17 +98,21 @@ if [ "$NATIVE" -eq 1 ]; then
 		fi
 	fi
 else
+	DOCKER_VOLS=(-v a604mu-work:/work)
+	if [ -n "${OPENWRT_DL_DIR:-}" ]; then
+		mkdir -p "$OPENWRT_DL_DIR"
+		cache_dir="$(cd "$OPENWRT_DL_DIR" && pwd -P)"
+		# Bind mounts cannot be changed on a running container.
+		cache_id="$(python3 -c 'import hashlib, os, sys; print(hashlib.sha256(os.fsencode(sys.argv[1])).hexdigest()[:16])' "$cache_dir")"
+		CONTAINER="$CONTAINER-dl-$cache_id"
+		DOCKER_VOLS+=(-v "$cache_dir:/work/dl-cache")
+	fi
 	echo "== starting container $CONTAINER"
 	if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
 		echo "== reusing running container $CONTAINER"
 	else
 		docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-		DOCKER_VOLS="-v a604mu-work:/work"
-		if [ -n "${OPENWRT_DL_DIR:-}" ]; then
-			mkdir -p "$OPENWRT_DL_DIR"
-			DOCKER_VOLS="$DOCKER_VOLS -v $OPENWRT_DL_DIR:/work/openwrt/dl"
-		fi
-		docker run -d --name "$CONTAINER" --dns 8.8.8.8 --dns 1.1.1.1 $DOCKER_VOLS ubuntu:24.04 sleep infinity >/dev/null
+		docker run -d --name "$CONTAINER" --dns 8.8.8.8 --dns 1.1.1.1 "${DOCKER_VOLS[@]}" ubuntu:24.04 sleep infinity >/dev/null
 	fi
 
 	echo "== installing build dependencies"
@@ -243,6 +247,10 @@ run_in_build '
 
 echo "== configuring"
 copy_to_build "$PORT_DIR/configs/a604mu.config" "openwrt/.config"
+if [ "$NATIVE" -eq 0 ] && [ -n "${OPENWRT_DL_DIR:-}" ]; then
+	# Keep the clone destination empty even on a fresh volume.
+	run_in_build 'printf "\nCONFIG_DEVEL=y\nCONFIG_DOWNLOAD_FOLDER=\"/work/dl-cache\"\n" >> "$WORK_DIR/openwrt/.config"'
+fi
 if [ "${ENABLE_CCACHE:-0}" = "1" ]; then
 	[ -n "${CCACHE_DIR:-}" ] && mkdir -p "$CCACHE_DIR"
 	run_in_build '
@@ -266,6 +274,10 @@ echo "== building (-j$JOBS); this may take a while on a clean tree"
 run_make_in_build "cd \"\$WORK_DIR/openwrt\" && make -j$JOBS"
 
 echo "== collecting and verifying images"
+run_in_build '
+	cd "$WORK_DIR/openwrt" &&
+	staging_dir/host/bin/fwtool -i /dev/null bin/targets/rtl819x/rtl8197f/openwrt-rtl819x-rtl8197f-iptime_a604mu-squashfs-sysupgrade.bin
+'
 mkdir -p "$PORT_DIR/images"
 copy_from_build "openwrt/bin/targets/rtl819x/rtl8197f/openwrt-rtl819x-rtl8197f-iptime_a604mu-squashfs-sysupgrade.bin" \
 	"$PORT_DIR/images/openwrt-a604mu-sysupgrade.bin"

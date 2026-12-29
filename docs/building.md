@@ -24,12 +24,12 @@
 
 Optional environment variables:
 - `OPENWRT_WORK_DIR`: custom work directory for `--native` mode (default: `.work/`)
-- `OPENWRT_DL_DIR`: shared OpenWrt `dl/` tarball cache directory
+- `OPENWRT_DL_DIR`: shared OpenWrt `dl/` tarball cache directory. Docker reuses a separate container per cache path. Run one build at a time because the containers share a work volume.
 - `SKIP_APT=1`: skip automatic `apt-get` dependency installation in `--native` mode
 
 ## Outputs (`images/`)
 
-`build.sh` automatically verifies both images with `tools/verify_factory_image.py` (26 factory checks + 8 sysupgrade checks) and generates `SHA256SUMS`:
+`build.sh` checks sysupgrade metadata with OpenWrt `fwtool`, verifies both images with `tools/verify_factory_image.py`, and generates `SHA256SUMS`:
 
 - `openwrt-a604mu-factory.bin` — first install from stock firmware (`0x7C0000`)
 - `openwrt-a604mu-sysupgrade.bin` — OpenWrt-to-OpenWrt upgrade

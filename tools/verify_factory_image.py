@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
+import struct
 import sys
+import zlib
 from pathlib import Path
 
 # Single source for layout constants and protect_crc: the image generator.
@@ -143,14 +146,32 @@ def verify_factory(d: bytes) -> int:
     return 0
 
 
+def verify_metadata(d: bytes) -> None:
+    # append-metadata emits an 8-byte header, JSON and a big-endian fwtool trailer.
+    size = len(d) - SYSUPGRADE_SIZE
+    if size < 24:
+        check("fwtool metadata length", False, f"{size} bytes")
+        return
+    magic, crc, kind, length = struct.unpack_from(">4sIII", d, len(d) - 16)
+    check("fwtool magic and INFO type", magic == b"FWx0" and kind == 0x01000000)
+    check("fwtool metadata length", length == size)
+    check("fwtool CRC32", zlib.crc32(memoryview(d)[:-16]) ^ 0xFFFFFFFF == crc)
+    check("fwtool metadata header", d[SYSUPGRADE_SIZE:SYSUPGRADE_SIZE + 8] == bytes(8))
+    try:
+        info = json.loads(d[SYSUPGRADE_SIZE + 8:-16].decode("utf-8"))
+    except (ValueError, RecursionError):
+        check("fwtool metadata JSON", False)
+        return
+    devices = info.get("supported_devices") if isinstance(info, dict) else None
+    check("fwtool supported_devices", isinstance(devices, list) and "iptime,a604mu" in devices)
+
+
 def verify_sysupgrade(d: bytes) -> int:
     check("minimum size (0x780000 + fwtool metadata)", len(d) > SYSUPGRADE_SIZE, f"{len(d)} bytes")
     if len(d) <= SYSUPGRADE_SIZE:
         return 1
 
-    # fwtool metadata trailer sits after the 0x780000-byte raw firmware payload
-    trailer = d[SYSUPGRADE_SIZE:]
-    check("fwtool metadata board name", b"iptime,a604mu" in trailer)
+    verify_metadata(d)
     check("model field @0x0", d[0:8] == EXPECT_MODEL, repr(d[0:8]))
     check("protect2 magic @0x10", u32le(d, 0x10) == PROTECT2_MAGIC, f"{u32le(d, 0x10):#010x}")
     check("kernel marker @0x38", d[0x38:0x40] == b"kernel\x00\x00")

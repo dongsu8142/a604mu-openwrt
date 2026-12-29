@@ -1,0 +1,73 @@
+"""Run the netifd setup flow with simulated radios and OpenWrt helpers."""
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[1] / (
+    "files/target/linux/rtl819x/base-files/lib/netifd/wireless/rtl8192cd.sh"
+)
+
+STUBS = """
+json_select() { :; }
+json_get_vars() { :; }
+json_get_var() {
+    case "$2" in
+        channel) raw_channel="$requested" ;;
+    esac
+}
+ifconfig() { :; }
+wireless_setup_vif_failed() { echo "vif $1"; }
+wireless_setup_failed() { echo "failed $1"; }
+wireless_set_up() { echo up; }
+logger() { echo "$3"; }
+rtl_apply_mib() { [ "$2" != amsdu=0 ] || [ "$amsdu" = ok ]; }
+for_each_interface() {
+    case "$1:$modes" in
+        ap:sta|sta*:ap) return 0 ;;
+        *) "$2" ;;
+    esac
+}
+rtl_setup_vif() { echo "ap $vif_idx channel $channel"; }
+requested=$2
+channel=$requested
+case "$channel" in auto|'') channel=0 ;; esac
+modes=$3
+amsdu=$4
+drv_rtl8192cd_setup "$1"
+"""
+
+
+class WirelessSetupTest(unittest.TestCase):
+    def setup_radio(self, radio, channel, modes="ap", amsdu="ok", expected=0):
+        source = SCRIPT.read_text()
+        functions = source[source.index("# htmode ->"):source.index("add_driver rtl8192cd")]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "wlan0").mkdir()
+            (Path(tmp) / "wlan1").mkdir()
+            result = subprocess.run(
+                ["sh", "-c", functions.replace("/proc/", "./") + STUBS,
+                 "setup", radio, channel, modes, amsdu],
+                cwd=tmp, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, expected, result.stderr)
+        self.assertEqual(result.stderr, "")
+        return result.stdout.splitlines()
+
+    def test_channels(self):
+        for radio, default, manual in (("radio0", "1", "6"), ("radio1", "36", "44")):
+            for raw, value in (("", default), ("auto", "0"), ("0", "0"), (manual, manual)):
+                with self.subTest(radio=radio, channel=raw):
+                    self.assertEqual(self.setup_radio(radio, raw), [f"ap 0 channel {value}", "up"])
+
+    def test_unsupported_only(self):
+        self.assertEqual(self.setup_radio("radio0", "6", "sta", expected=1),
+                         ["vif UNSUPPORTED_MODE", "failed UNSUPPORTED_MODE"])
+
+    def test_mixed_modes_keep_root_ap(self):
+        self.assertEqual(self.setup_radio("radio0", "6", "mixed"),
+                         ["vif UNSUPPORTED_MODE", "ap 0 channel 6", "up"])
+
+    def test_amsdu_warning(self):
+        self.assertEqual(self.setup_radio("radio0", "6", amsdu="fail"),
+                         ["ap 0 channel 6", "wlan0: failed to disable A-MSDU", "up"])
