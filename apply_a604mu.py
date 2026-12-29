@@ -121,6 +121,28 @@ old_be = '\tBACKENDS="nl80211" \\'
 new_be = '\tBACKENDS="nl80211$(if $(CONFIG_TARGET_rtl819x), wext)" \\'
 assert old_be in iwinfo_mk_text, "iwinfo BACKENDS anchor not found"
 iwinfo_mk_text = iwinfo_mk_text.replace(old_be, new_be, 1)
+# The ucode /usr/bin/iwinfo (wifi-scripts) enumerates only nl80211
+# interfaces, so on wext-only radios it finds nothing and prints usage
+# for every command; build.sh drops that script. Install the C CLI
+# unconditionally instead of skipping it under CONFIG_WIFI_SCRIPTS_UCODE.
+old_cli = """ifdef CONFIG_WIFI_SCRIPTS_UCODE
+  define Package/iwinfo/install
+\t:
+  endef
+else
+  define Package/iwinfo/install
+\t$(INSTALL_DIR) $(1)/usr/bin
+\t$(INSTALL_BIN) $(PKG_BUILD_DIR)/iwinfo $(1)/usr/bin/iwinfo
+  endef
+endif
+"""
+new_cli = """define Package/iwinfo/install
+\t$(INSTALL_DIR) $(1)/usr/bin
+\t$(INSTALL_BIN) $(PKG_BUILD_DIR)/iwinfo $(1)/usr/bin/iwinfo
+endef
+"""
+assert old_cli in iwinfo_mk_text, "iwinfo CLI install anchor not found"
+iwinfo_mk_text = iwinfo_mk_text.replace(old_cli, new_cli, 1)
 iwinfo_mk.write_text(iwinfo_mk_text)
 
 # --- rtl8197f/config-6.18: enable GPIO LEDs + generic PHY for DSA ---

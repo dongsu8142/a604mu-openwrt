@@ -119,6 +119,16 @@ def make_tree(root: Path) -> Path:
     (iwinfo / "Makefile").write_text(
         'PKG_CONFIG_DEPENDS:=CONFIG_WIFI_SCRIPTS_UCODE\n'
         '\tBACKENDS="nl80211" \\\n'
+        'ifdef CONFIG_WIFI_SCRIPTS_UCODE\n'
+        '  define Package/iwinfo/install\n'
+        '\t:\n'
+        '  endef\n'
+        'else\n'
+        '  define Package/iwinfo/install\n'
+        '\t$(INSTALL_DIR) $(1)/usr/bin\n'
+        '\t$(INSTALL_BIN) $(PKG_BUILD_DIR)/iwinfo $(1)/usr/bin/iwinfo\n'
+        '  endef\n'
+        'endif\n'
     )
     return root
 
