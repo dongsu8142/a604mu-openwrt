@@ -136,6 +136,11 @@ run_in_build "
 	git checkout -q --force $BASE_COMMIT
 	git reset -q --hard
 	git clean -qfd $CLEAN_EXCLUDES
+	# The ucode /usr/bin/iwinfo (wifi-scripts) enumerates only nl80211
+	# interfaces, so on wext-only radios it finds nothing and prints usage
+	# for every command. Drop it so the C CLI from libiwinfo (wext backend)
+	# stays installed at /usr/bin/iwinfo.
+	rm -f package/network/config/wifi-scripts/files-ucode/usr/bin/iwinfo
 "
 
 if [ "$NATIVE" -eq 1 ] && [ -n "${OPENWRT_DL_DIR:-}" ]; then
