@@ -27,6 +27,12 @@ Optional environment variables:
 - `OPENWRT_DL_DIR`: shared OpenWrt `dl/` tarball cache directory. Docker reuses a separate container per cache path. Run one build at a time because the containers share a work volume.
 - `SKIP_APT=1`: skip automatic `apt-get` dependency installation in `--native` mode
 
+## Updating the Wi-Fi driver
+
+Keep `rtl8192fe/` at the imported driver version. This snapshot includes existing A604MU board support, `a604mu.mk` and `Kconfig.a604mu`. Put subsequent changes in separate `patches/rtl8192fe/NNN-description.patch` files by feature. `build.sh` copies patches with three-digit prefixes automatically and OpenWrt applies them in numerical order to the kernel build tree.
+
+After a driver update, run `python3 -m unittest discover -s tests -p test_rtl8192fe.py` to check patch application and behavior on a temporary copy. The firmware build also checks patch 737 against the parent kernel Makefile and Kconfig.
+
 ## Outputs (`images/`)
 
 `build.sh` checks sysupgrade metadata with OpenWrt `fwtool`, verifies both images with `tools/verify_factory_image.py`, and generates `SHA256SUMS`:

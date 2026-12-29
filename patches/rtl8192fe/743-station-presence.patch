@@ -1,0 +1,142 @@
+Defer the soft station leave threshold on recent RX, keep the hard
+failure cap and clear bDrop on recovery. Expose disconnection counters
+and the last received reason codes through the per-radio stats file.
+
+--- a/drivers/net/wireless/rtl8192fe/8192cd.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd.h
+@@ -3563,6 +3563,15 @@ struct extra_stats {
+ 	unsigned long		tx_retrys;
+ 	unsigned long		tx_drops;
+ 	unsigned long		tx_drops_noasoc;
++	unsigned long		tx_leave_events;
++	unsigned long		tx_leave_deferred;
++	unsigned long		tx_drops_leave;
++	unsigned long		rx_class3_null;
++	unsigned long		rx_disassoc_count;
++	unsigned long		rx_disassoc_reason;
++	unsigned long		rx_deauth_count;
++	unsigned long		rx_deauth_reason;
++	unsigned long		sta_expired;
+ #ifdef SW_TX_QUEUE	
+ 	unsigned long       swq_enque_pkt;	
+ 	unsigned long       swq_xmit_out_pkt;
+--- a/drivers/net/wireless/rtl8192fe/8192cd_proc.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_proc.c
+@@ -8056,6 +8056,15 @@ static int rtl8192cd_proc_stats(char *buf, char **start, off_t offset,
+ 	PRINT_SINGL_ARG("    tx_fails:      ", priv->net_stats.tx_errors, "%lu");
+ 	PRINT_SINGL_ARG("    tx_drops:      ", priv->ext_stats.tx_drops, "%lu");
+ 	PRINT_SINGL_ARG("    tx_drops_noasoc:      ", priv->ext_stats.tx_drops_noasoc, "%lu");
++	PRINT_SINGL_ARG("    tx_leave_events: ", priv->ext_stats.tx_leave_events, "%lu");
++	PRINT_SINGL_ARG("    tx_leave_deferred: ", priv->ext_stats.tx_leave_deferred, "%lu");
++	PRINT_SINGL_ARG("    tx_drops_leave: ", priv->ext_stats.tx_drops_leave, "%lu");
++	PRINT_SINGL_ARG("    rx_class3_null: ", priv->ext_stats.rx_class3_null, "%lu");
++	PRINT_SINGL_ARG("    rx_disassoc_count: ", priv->ext_stats.rx_disassoc_count, "%lu");
++	PRINT_SINGL_ARG("    rx_disassoc_reason: ", priv->ext_stats.rx_disassoc_reason, "%lu");
++	PRINT_SINGL_ARG("    rx_deauth_count: ", priv->ext_stats.rx_deauth_count, "%lu");
++	PRINT_SINGL_ARG("    rx_deauth_reason: ", priv->ext_stats.rx_deauth_reason, "%lu");
++	PRINT_SINGL_ARG("    sta_expired: ", priv->ext_stats.sta_expired, "%lu");
+ 	PRINT_SINGL_ARG("    tx_dma_err:    ", priv->pshare->tx_dma_err, "%lu");
+ 	PRINT_SINGL_ARG("    rx_dma_err:    ", priv->pshare->rx_dma_err, "%lu");
+ 	PRINT_SINGL_ARG("    tx_dma_status: ", priv->pshare->tx_dma_status, "%lu");
+--- a/drivers/net/wireless/rtl8192fe/8192cd_sme.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_sme.c
+@@ -3280,6 +3280,7 @@ static void assoc_expire(struct rtl8192cd_priv *priv)
+ 				}
+ 
+ 				if (pstat->expire_to == 0) {
++					priv->ext_stats.sta_expired++;
+ 					#if defined(CONFIG_RTW_BRSC) || defined(CONFIG_RTL_EXT_PORT_SUPPORT)
+ #ifdef CONFIG_VERIWAVE_CHECK
+ 					if(!is_veriwave_testing(priv))
+@@ -12403,6 +12404,7 @@ void mgt_handler(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ 		if (IS_HAL_CHIP(priv)) {
+ 			if (pstat->leave) {
+ 				GET_HAL_INTERFACE(priv)->UpdateHalMSRRPTHandler(priv, pstat, INCREASE);
++				pstat->bDrop = 0;
+ 				pstat->cmn_info.dm_ctrl |= STA_DM_CTRL_ACTIVE;
+ 			}
+ 		}
+@@ -33970,6 +33972,8 @@ unsigned int OnDisassoc(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ #endif
+ 
+ 	reason = cpu_to_le16(*(unsigned short *)((unsigned long)pframe + WLAN_HDR_A3_LEN ));
++	priv->ext_stats.rx_disassoc_count++;
++	priv->ext_stats.rx_disassoc_reason = reason;
+ 	DEBUG_INFO("receiving disassoc from station %pm reason %d\n",
+ 		pstat->cmn_info.mac_addr, reason);
+ #ifdef STA_ASSOC_STATISTIC
+@@ -35225,6 +35229,8 @@ unsigned int OnDeAuth(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ #endif
+ 
+ 	reason = cpu_to_le16(*(unsigned short *)((unsigned long)pframe + WLAN_HDR_A3_LEN ));
++	priv->ext_stats.rx_deauth_count++;
++	priv->ext_stats.rx_deauth_reason = reason;
+ 	DEBUG_INFO("receiving deauth from station %pm reason %d\n",pstat->cmn_info.mac_addr, reason);
+ 
+ #ifdef RTK_MULTI_AP
+--- a/drivers/net/wireless/rtl8192fe/8192cd_tx.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_tx.c
+@@ -2123,6 +2123,7 @@ int __rtl8192cd_start_xmit_usb(struct sk_buff *skb, struct net_device *dev, int
+ #ifdef DETECT_STA_EXISTANCE
+ 	if(pstat && pstat->leave)	{
+ 		priv->ext_stats.tx_drops++;
++		priv->ext_stats.tx_drops_leave++;
+ 		DEBUG_WARN("TX DROP: sta may leave! %02x%02x%02x%02x%02x%02x\n", pstat->cmn_info.mac_addr[0],pstat->cmn_info.mac_addr[1],pstat->cmn_info.mac_addr[2],pstat->cmn_info.mac_addr[3],pstat->cmn_info.mac_addr[4],pstat->cmn_info.mac_addr[5]);
+ 		goto free_and_stop;
+ 	}
+--- a/drivers/net/wireless/rtl8192fe/HalDMOutSrc.c
++++ b/drivers/net/wireless/rtl8192fe/HalDMOutSrc.c
+@@ -105,6 +105,7 @@ void DetectSTAExistance88XX(struct rtl8192cd_priv *priv, struct tx_rpt *report,
+ #if defined(CONFIG_PCI_HCI)
+ 			if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
+ 				GET_HAL_INTERFACE(priv)->UpdateHalMSRRPTHandler(priv, pstat, INCREASE);
++				pstat->bDrop = 0;
+ 			}
+ #endif
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+@@ -127,11 +128,21 @@ void DetectSTAExistance88XX(struct rtl8192cd_priv *priv, struct tx_rpt *report,
+ 
+         //RTL_W16(RL, (TFRL&SRL_Mask)<<SRL_SHIFT|(TFRL&LRL_Mask)<<LRL_SHIFT);
+ 
+-        if(((pstat->tx_conti_fail_cnt >= maxTxFailCnt) ||
+-            (pstat->tx_conti_fail_cnt >= minTxFailCnt && priv->up_time >= (pstat->tx_last_good_time + txFailSecThr))) &&
+-            (pstat->tx_conti_fail >= 3))
++        if (pstat->tx_conti_fail >= 3 &&
++            pstat->tx_conti_fail_cnt >= minTxFailCnt)
+         {
+-            // This STA is considered as disappeared, so delete it.
++            /* A recent RX is evidence that the peer is still present. Keep
++             * the hard TX failure cap for a persistently broken downlink. */
++            if (pstat->tx_conti_fail_cnt < maxTxFailCnt) {
++                if (priv->up_time - pstat->tx_last_good_time < txFailSecThr)
++                    return;
++                if (pstat->rx_last_good_time &&
++                    priv->up_time - pstat->rx_last_good_time < txFailSecThr) {
++                    priv->ext_stats.tx_leave_deferred++;
++                    return;
++                }
++            }
++            priv->ext_stats.tx_leave_events++;
+             DEBUG_WARN( "** tx_conti_fail_cnt=%d (min=%d,max=%d)\n", pstat->tx_conti_fail_cnt, minTxFailCnt, maxTxFailCnt);
+             DEBUG_WARN( "** tx_last_good_time=%d, up_time=%d (Thr:%d)\n", (int)pstat->tx_last_good_time, (int)priv->up_time, txFailSecThr );
+             DEBUG_WARN( "AP is going to del_sta %02X:%02X:%02X:%02X:%02X:%02X\n", pstat->cmn_info.mac_addr[0],pstat->cmn_info.mac_addr[1],pstat->cmn_info.mac_addr[2],pstat->cmn_info.mac_addr[3],pstat->cmn_info.mac_addr[4],pstat->cmn_info.mac_addr[5] );
+--- a/drivers/net/wireless/rtl8192fe/core/8192cd_core_rx.c
++++ b/drivers/net/wireless/rtl8192fe/core/8192cd_core_rx.c
+@@ -704,6 +704,7 @@ static int rtl8192cd_rx_procNullPkt(struct rtl8192cd_priv *priv, struct rx_frinf
+                 //issue_disassoc(priv, GetAddr2Ptr(pframe), _RSON_CLS3_);
+             }
+         }
++        priv->ext_stats.rx_class3_null++;
+         DEBUG_ERR("RX DROP: class 3 error (null packet)!\n");
+ 		return 1;
+ 	}
+--- a/drivers/net/wireless/rtl8192fe/core/8192cd_core_tx.c
++++ b/drivers/net/wireless/rtl8192fe/core/8192cd_core_tx.c
+@@ -16319,6 +16319,7 @@ check_swq_enq:
+ #ifdef DETECT_STA_EXISTANCE
+ 	if (pstat && pstat->leave) {
+ 		priv->ext_stats.tx_drops++;
++		priv->ext_stats.tx_drops_leave++;
+ 		DEBUG_WARN("TX DROP: sta may leave! %02x%02x%02x%02x%02x%02x\n", pstat->cmn_info.mac_addr[0],pstat->cmn_info.mac_addr[1],pstat->cmn_info.mac_addr[2],pstat->cmn_info.mac_addr[3],pstat->cmn_info.mac_addr[4],pstat->cmn_info.mac_addr[5]);
+ 		goto free_and_stop;
+ 	}

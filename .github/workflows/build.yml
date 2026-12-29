@@ -42,12 +42,13 @@ jobs:
             tools/verify_factory_image.py \
             files/target/linux/rtl819x/image/a604mu-factory.py
 
-      - name: Unit tests (apply_a604mu + netifd helpers)
+      - name: Unit tests (apply_a604mu, netifd helpers and Wi-Fi driver)
         run: python3 -m unittest discover -s tests -v
 
       - name: Shell syntax checks
         run: |
           bash -n build.sh
+          sh -n tools/profile_wifi.sh
           sh -n files/target/linux/rtl819x/base-files/lib/netifd/wireless/rtl8192cd.sh
           sh -n files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
           sh -n files/target/linux/rtl819x/base-files/etc/board.d/01_leds

@@ -1,0 +1,2 @@
+# Unified diffs preserve the vendor's whitespace and prefix context with a space.
+patches/rtl8192fe/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
