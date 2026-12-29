@@ -299,6 +299,7 @@ EXTERN u8* rtk_get_p2p_ie(u8 *in_ie, int in_len, u8 *p2p_ie, int *p2p_ielen);
 EXTERN u8* rtk_get_wps_ie(u8 *in_ie, int in_len, u8 *wps_ie, int *wps_ielen);
 EXTERN void copy_wps_ie(struct rtl8192cd_priv *priv, unsigned char *wps_ie, unsigned char mgmt_type);
 EXTERN void copy_p2p_ie(struct rtl8192cd_priv *priv, unsigned char *p2p_ie_input, unsigned char mgmt_type);
+EXTERN void copy_tp_ie(struct rtl8192cd_priv *priv, unsigned char *tp_ie);
 EXTERN void convert_bin_to_str(unsigned char *bin, int len, char *out);
 #ifdef TXREPORT
 #ifdef CONFIG_WLAN_HAL
@@ -449,8 +450,6 @@ EXTERN void validate_oper_rate(struct rtl8192cd_priv *priv);
 EXTERN void get_oper_rate(struct rtl8192cd_priv *priv);
 EXTERN int get_bssrate_set(struct rtl8192cd_priv *priv, int bssrate_ie, unsigned char **pbssrate, unsigned int *bssrate_len);
 EXTERN int get_available_channel(struct rtl8192cd_priv *priv);
-/* A604MU: chip regulatory capabilities for SIOCGIWRANGE, not the current mode's plan */
-EXTERN int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max);
 EXTERN void set_rts_protect_all(struct rtl8192cd_priv *priv, unsigned char enable);
 EXTERN int is_which_band_channel(unsigned int channel, unsigned char band);
 EXTERN int is80MSubChannel(unsigned int channel, unsigned int channel2);
@@ -1023,7 +1022,7 @@ EXTERN void update_all_wifi_txrx_pkts(struct rtl8192cd_priv *rootPriv);
 #if defined(CONFIG_VERIWAVE_CHECK)
 EXTERN void rtl8192cd_check_veriwave_timer(unsigned long task_priv);
 EXTERN void update_wifi_allitf_txrx_stats(struct rtl8192cd_priv *priv);
-EXTERN unsigned int rtl_crc32(unsigned char *buf, int len);
+EXTERN unsigned int crc32(unsigned char *buf, int len);
 #endif
 EXTERN void mgt_handler(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo);
 
@@ -2048,10 +2047,6 @@ EXTERN int get_array_val (unsigned char *dst, char *src, int len);
 EXTERN int del_sta(struct rtl8192cd_priv *priv, unsigned char *data);
 EXTERN void drvmac_loopback(struct rtl8192cd_priv *priv);
 EXTERN int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd);
-/* A604MU: Linux 5.15+ routes SIOCDEVPRIVATE+N (set_mib/get_mib) exclusively to
- * ndo_siocdevprivate; ndo_do_ioctl is no longer invoked for them. */
-EXTERN int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
-				    void __user *data, int cmd);
 #ifdef	SUPPORT_TX_MCAST2UNI
 EXTERN int ioctl_AddDelMCASTGroup2STA(struct net_device *dev, struct ifreq *ifr, int cmd);
 #endif
@@ -2215,7 +2210,7 @@ EXTERN int hmac_sha256_vector(const unsigned char *key, size_t key_len, size_t n
 			const unsigned char *addr[], const size_t *len, unsigned char *mac);
 EXTERN int aesccmp_checkmic(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo, unsigned char *pmic);
 #ifndef __ECOS
-EXTERN int rtl_hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
+EXTERN int hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
 		 size_t data_len, unsigned char *mac);
 #endif
 #ifdef CONFIG_IEEE80211W
@@ -3499,6 +3494,7 @@ EXTERN unsigned char * construct_power_capability_ie(struct rtl8192cd_priv *priv
 EXTERN unsigned char * construct_supported_channel_ie(struct rtl8192cd_priv *priv, unsigned char	*pbuf, unsigned int *frlen);
 EXTERN unsigned char * construct_TPC_report_ie(struct rtl8192cd_priv *priv, unsigned char	*pbuf, unsigned int *frlen);
 EXTERN void issue_TPC_report(struct rtl8192cd_priv *priv, unsigned char *da, unsigned char dialog_token);
+EXTERN bool check_channel_enable(struct rtl8192cd_priv *priv, u32 channel);
 
 #undef EXTERN
 
@@ -3568,6 +3564,7 @@ EXTERN void bss_transition_response_notify(unsigned char bssid[MACADDRLEN], unsi
 EXTERN int rtk_multi_ap_getApCapability(struct rtl8192cd_priv *priv, unsigned char* result_buf2);
 EXTERN int rtk_multi_ap_get_general(struct rtl8192cd_priv *priv, unsigned char *tlv_buffer, const unsigned short limit, int *processed_bytes);
 EXTERN int rtk_multi_ap_set_general(struct rtl8192cd_priv *priv, unsigned char *tlv_buffer, const unsigned short limit, int *processed_bytes);
+EXTERN int rtk_multi_ap_get_sta_info(struct rtl8192cd_priv *priv, unsigned char *tlv_buffer, const unsigned short limit, int *processed_bytes);
 EXTERN int rtk_multi_ap_get_link_metric(struct rtl8192cd_priv *priv, unsigned char *tlv_buffer, const unsigned short limit, int *processed_bytes);
 EXTERN int rtk_multi_ap_getClientCapability(struct rtl8192cd_priv *priv, unsigned char* result_buf2);
 EXTERN int rtk_multi_ap_doBackhaulSteer(struct rtl8192cd_priv *priv, unsigned char *tmpbuf);
@@ -4009,5 +4006,13 @@ static inline void list_splice_init(struct list_head *list, struct list_head *he
 	}
 }
 #endif
+
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+void harlrf_auto_cal_trigger(struct rtl8192cd_priv *priv);
+void harlfr_auto_cal_reduce_electric_current(struct rtl8192cd_priv *priv);
+void harlrf_auto_cal_by_temp_work(struct work_struct *work);
+void harlrf_auto_cal_by_temp_timer(unsigned long priv);
+#endif
+
 #endif // _8192CD_HEADERS_H_
 

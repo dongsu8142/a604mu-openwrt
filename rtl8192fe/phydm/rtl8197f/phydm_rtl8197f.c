@@ -144,7 +144,7 @@ void phydm_dynamic_ant_weighting_8197f(
 }
 #endif
 
-void phydm_hwsetting_8197f(
+phydm_hwsetting_8197f(
 	struct dm_struct *dm)
 {
 	phydm_dynamic_disable_ecs(dm);

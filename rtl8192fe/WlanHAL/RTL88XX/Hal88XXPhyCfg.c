@@ -520,13 +520,17 @@ void TxPG_CCK_NEW
 		start=0;
 		end=1;
 	}
-
+#ifdef POWER_PERCENT_ADJUSTMENT
+		s1Byte pwrdiff_percent = PwrPercent2PwrLevel(Adapter->pmib->dot11RFEntry.power_percent);
+#else
+		s1Byte pwrdiff_percent =0;
+#endif
 
 	for(path=start;path<=end;path++){
 		pTxAgcOffset = Adapter->pshare->phw->CCKTxAgc;
 		for(rate=TX_AGC_CCK_1M;rate<=TX_AGC_CCK_11M;rate++){
 			//printk("CurrentTxAgcCCK[%d][%d]=%x + %x = ",path,rate,Adapter->pshare->phw->CurrentTxAgcCCK[path][rate],(unsigned char)*(pTxAgcOffset+rate));
-			Adapter->pshare->phw->CurrentTxAgcCCK[path][rate] += (unsigned char)*(pTxAgcOffset+rate);
+			Adapter->pshare->phw->CurrentTxAgcCCK[path][rate] += (unsigned char)*(pTxAgcOffset+rate) + pwrdiff_percent*2;
 			Adapter->pshare->phw->CurrentTxAgcCCK[path][rate] = HAL_POWER_RANGE_CHECK_NEW(Adapter->pshare->phw->CurrentTxAgcCCK[path][rate]);
            
 			//printk("CurrentTxAgcCCK[%d][%d]=%x\n",path,rate,Adapter->pshare->phw->CurrentTxAgcCCK[path][rate]);
@@ -541,7 +545,7 @@ void TxPG_CCK_NEW
 #endif
 #if IS_RTL8197G_SERIES
 		if(IS_HARDWARE_TYPE_8197G(Adapter)){		
-		phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_CCK_1M),rate);
+		phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_CCK_1M)+pwrdiff_percent*2,rate);
 		}else
 #endif
 
@@ -575,7 +579,11 @@ void TxPG_OFDM_NEW
 		end=1;
 	}
 
-	
+#ifdef POWER_PERCENT_ADJUSTMENT
+	s1Byte pwrdiff_percent = PwrPercent2PwrLevel(Adapter->pmib->dot11RFEntry.power_percent);
+#else
+	s1Byte pwrdiff_percent =0;
+#endif
 
 
 	/* OFDM */
@@ -585,7 +593,7 @@ void TxPG_OFDM_NEW
 		
 		for(rate=TX_AGC_OFDM_6M;rate<=TX_AGC_OFDM_54M;rate++){
 			//printk("CurrentTxAgcOFDM[%d][%d]=%x + %x = ",path,rate-TX_AGC_OFDM_6M,Adapter->pshare->phw->CurrentTxAgcOFDM[path][rate-TX_AGC_OFDM_6M],(unsigned char)*(pTxAgcOffset+rate-TX_AGC_OFDM_6M));
-			Adapter->pshare->phw->CurrentTxAgcOFDM[path][rate-TX_AGC_OFDM_6M] += (unsigned char)*(pTxAgcOffset+rate-TX_AGC_OFDM_6M);
+			Adapter->pshare->phw->CurrentTxAgcOFDM[path][rate-TX_AGC_OFDM_6M] += (unsigned char)*(pTxAgcOffset+rate-TX_AGC_OFDM_6M) + pwrdiff_percent*2;
 			Adapter->pshare->phw->CurrentTxAgcOFDM[path][rate-TX_AGC_OFDM_6M] = HAL_POWER_RANGE_CHECK_NEW(Adapter->pshare->phw->CurrentTxAgcOFDM[path][rate-TX_AGC_OFDM_6M]);
 
 
@@ -595,7 +603,7 @@ void TxPG_OFDM_NEW
         for(rate=TX_AGC_OFDM_6M;rate<=TX_AGC_OFDM_54M;rate++){
 #if IS_RTL8197G_SERIES
 			if(IS_HARDWARE_TYPE_8197G(Adapter)){
-				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_OFDM_6M),rate);
+				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_OFDM_6M) + pwrdiff_percent*2,rate);
 			}else
 #endif
 #if IS_RTL8198F_SERIES
@@ -629,7 +637,7 @@ void TxPG_OFDM_NEW
 		
 		for(rate=TX_AGC_HT_NSS1_MCS0;rate<=TX_AGC_HT_NSS4_MCS31;rate++){
 			//printk("CurrentTxAgcMCS[%d][%d]=%x + %x = ",path,rate-TX_AGC_HT_NSS1_MCS0,Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0],(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0));
-			Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0] += (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0);
+			Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0] += (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0) + pwrdiff_percent*2;
 			Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0] = HAL_POWER_RANGE_CHECK_NEW(Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0]);
 			//printk("CurrentTxAgcMCS[%d][%d]=%x\n",path,rate-TX_AGC_HT_NSS1_MCS0,Adapter->pshare->phw->CurrentTxAgcMCS[path][rate-TX_AGC_HT_NSS1_MCS0]);
 		}
@@ -637,7 +645,7 @@ void TxPG_OFDM_NEW
         for(rate=TX_AGC_HT_NSS1_MCS0;rate<=TX_AGC_HT_NSS4_MCS31;rate++){
 #if IS_RTL8197G_SERIES		
 			if(IS_HARDWARE_TYPE_8197G(Adapter)){
-				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0),rate);
+				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)+(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0) + pwrdiff_percent*2,rate);
 			}else 
 #endif			
 #if IS_RTL8198F_SERIES			
@@ -928,14 +936,18 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
 		start=0;
 		end=1;
 	}
-
+#ifdef POWER_PERCENT_ADJUSTMENT
+	s1Byte pwrdiff_percent = PwrPercent2PwrLevel(Adapter->pmib->dot11RFEntry.power_percent);
+#else
+	s1Byte pwrdiff_percent =0;
+#endif
 	if (Adapter->pmib->dot11RFEntry.tssi_enable)
 	{
 		tssi_lmt = POWER_MIN_CHECK(Adapter->pshare->tgpwr_HT1S_NEW , Adapter->pshare->txpwr_lmt_HT1S);
 		//printk(">>>>>>>>>>> %s tssi_lmt = min(%d %d) = %d dBm\n", __FUNCTION__, Adapter->pshare->tgpwr_HT1S_NEW, Adapter->pshare->txpwr_lmt_HT1S, tssi_lmt/4);
-		lmt_pg_idx_ofdm = Adapter->pshare->txpwr_lmt_OFDM - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->OFDMTxAgcOffset[7]);
-		lmt_pg_idx_ht1s = Adapter->pshare->txpwr_lmt_HT1S - Adapter->pshare->tgpwr_HT1S_NEW;
-		lmt_pg_idx_ht2s = Adapter->pshare->txpwr_lmt_HT2S - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->MCSTxAgcOffset[15]);
+		lmt_pg_idx_ofdm = Adapter->pshare->txpwr_lmt_OFDM - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->OFDMTxAgcOffset[7]) + pwrdiff_percent*2;
+		lmt_pg_idx_ht1s = Adapter->pshare->txpwr_lmt_HT1S - Adapter->pshare->tgpwr_HT1S_NEW + pwrdiff_percent*2;
+		lmt_pg_idx_ht2s = Adapter->pshare->txpwr_lmt_HT2S - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->MCSTxAgcOffset[15]) + pwrdiff_percent*2;
 #if defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814B)
 		lmt_pg_idx_ht3s = Adapter->pshare->txpwr_lmt_HT3S - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->MCSTxAgcOffset[23]);
 		lmt_pg_idx_ht4s = Adapter->pshare->txpwr_lmt_HT4S - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->MCSTxAgcOffset[31]);
@@ -1167,9 +1179,7 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
 			if(GET_CHIP_VER(Adapter) == VERSION_8814B)
 				phydm_write_txagc_1byte_8814b((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8814b((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0),lmt_pg_idx_ht3s),rate);
 #endif
-/* A604MU: 8812F is 2T2R without 3-stream rates (MCS16-23), and
- * txpwr_lmt_HT3S/lmt_pg_idx_ht3s are only declared for 3-4 stream chips. */
-#if IS_RTL8812F_SERIES && (defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE))
+#if IS_RTL8812F_SERIES
 			if(GET_CHIP_VER(Adapter) == VERSION_8812F) {
 				if (Adapter->pmib->dot11RFEntry.tssi_enable)
 					phydm_write_txagc_1byte_8812f((&(Adapter->pshare->_dmODM)), POWER_MIN_CHECK((Adapter->pshare->tgpwr_HT1S_NEW + (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)), Adapter->pshare->txpwr_lmt_HT3S) - tssi_lmt, rate);
@@ -1189,8 +1199,7 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
 			if(GET_CHIP_VER(Adapter) == VERSION_8814B)
 				phydm_write_txagc_1byte_8814b((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8814b((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0),lmt_pg_idx_ht4s),rate);
 #endif
-/* A604MU: same for 4-stream rates (MCS24-31), absent on 8812F */
-#if IS_RTL8812F_SERIES && (defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE))
+#if IS_RTL8812F_SERIES
 			if(GET_CHIP_VER(Adapter) == VERSION_8812F) {
 				if (Adapter->pmib->dot11RFEntry.tssi_enable)
 					phydm_write_txagc_1byte_8812f((&(Adapter->pshare->_dmODM)), POWER_MIN_CHECK((Adapter->pshare->tgpwr_HT1S_NEW + (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)), Adapter->pshare->txpwr_lmt_HT4S) - tssi_lmt, rate);
@@ -1324,15 +1333,15 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
 void TxLMT_CCK_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
 {
 
-	unsigned char	bPathXEnIdx, rate;
+	unsigned char	bPathXEnIdx, rate, tssi_lmt=0;
 	char			max_lmt_idx_cck, start, end; 
 	short	        lmt_pg_idx_cck;
 	char 			*pTxAgcOffset;
-
+#if 0
 if(IS_HARDWARE_TYPE_8197G(Adapter)) 
 	if(Adapter->pmib->dot11RFEntry.tssi_enable)
 		return;
-
+#endif
 #if defined(CONFIG_WLAN_HAL_8198F)
 	if(GET_CHIP_VER(Adapter) == VERSION_8198F) {
 		start=0;
@@ -1343,8 +1352,16 @@ if(IS_HARDWARE_TYPE_8197G(Adapter))
 		start=0;
 		end=1;
 	}
-
-	lmt_pg_idx_cck = Adapter->pshare->txpwr_lmt_CCK - Adapter->pshare->tgpwr_CCK_NEW;
+#ifdef POWER_PERCENT_ADJUSTMENT
+		s1Byte pwrdiff_percent = PwrPercent2PwrLevel(Adapter->pmib->dot11RFEntry.power_percent);
+#else
+		s1Byte pwrdiff_percent =0;
+#endif
+	if (Adapter->pmib->dot11RFEntry.tssi_enable)
+		lmt_pg_idx_cck = Adapter->pshare->txpwr_lmt_CCK - (Adapter->pshare->tgpwr_HT1S_NEW + Adapter->pshare->phw->CCKTxAgc[3]) + pwrdiff_percent*2;
+	else
+		lmt_pg_idx_cck = Adapter->pshare->txpwr_lmt_CCK - Adapter->pshare->tgpwr_CCK_NEW;
+	tssi_lmt = POWER_MIN_CHECK(Adapter->pshare->tgpwr_HT1S_NEW , Adapter->pshare->txpwr_lmt_HT1S);
 	//Cal Max tx pwr idx for CCK
 	for(bPathXEnIdx = start; bPathXEnIdx <= end ; bPathXEnIdx++ ){
 		
@@ -1368,7 +1385,11 @@ if(IS_HARDWARE_TYPE_8197G(Adapter))
 #endif
 #if IS_RTL8197G_SERIES 
 		 if (GET_CHIP_VER(Adapter) == VERSION_8197G){
-			phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate),lmt_pg_idx_cck),rate);
+			//printk(">>>>> rate[%d] tgpwr_HT1S_NEW[%d] txpwr_lmt_CCK[%d] tssi_lmt[%d] offset[%d]\n", rate, Adapter->pshare->tgpwr_HT1S_NEW, Adapter->pshare->txpwr_lmt_CCK, tssi_lmt, (unsigned char)*(pTxAgcOffset+rate-TX_AGC_CCK_1M));
+			if (Adapter->pmib->dot11RFEntry.tssi_enable) 
+				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)), POWER_MIN_CHECK((Adapter->pshare->tgpwr_HT1S_NEW + (unsigned char)*(pTxAgcOffset+rate-TX_AGC_CCK_1M)), Adapter->pshare->txpwr_lmt_CCK) - tssi_lmt, rate);
+			else
+				phydm_write_txagc_1byte_8197g((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8197g((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate),lmt_pg_idx_cck),rate);
 		}
 #endif
 
@@ -1678,7 +1699,7 @@ CalOFDMTxPower5G_88XX_AC(
             if(pwr_40_1s == 0)
                 pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-			pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+			pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
             diff_ofdm_1t = (HAL_VAR_pwrdiff_5G_20BW1S_OFDM1T_X[i] & 0x0f);
             diff_ofdm_1t = convert_diff_88XX_AC(diff_ofdm_1t);
@@ -1745,7 +1766,7 @@ CalOFDMTxPower5G_88XX_AC(
                 if(pwr_40_1s == 0)
                     pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-				pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+				pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
 				//printk("[%s]pwr_40_1s=%x\n",__FUNCTION__,pwr_40_1s);
                 diff_bw20_1s = ((HAL_VAR_pwrdiff_5G_20BW1S_OFDM1T_X[i] & 0xf0) >> 4);				
@@ -1958,7 +1979,7 @@ CalOFDMTxPower5G_88XX_AC(
                 if(pwr_40_1s == 0)
                     pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-				pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+				pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
                 tmp_TPI = pwr_40_1s ;
                 writeVal = (tmp_TPI << 24) | (tmp_TPI << 16) | (tmp_TPI << 8) | tmp_TPI;
@@ -2153,7 +2174,7 @@ CalOFDMTxPower5G_88XX_AC(
                 if(pwr_40_1s == 0)
                     pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-				pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+				pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
                 diff_bw80_1s = ((HAL_VAR_pwrdiff_5G_80BW1S_160BW1S_X[i] & 0xf0) >> 4);
                 diff_bw80_1s = convert_diff_88XX_AC(diff_bw80_1s);
@@ -2487,7 +2508,7 @@ CalOFDMTxPower2G_88XX_AC(
             if(pwr_40_1s == 0)
                 pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-			pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+			pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
             diff_ofdm_1t = (HAL_VAR_pwrdiff_20BW1S_OFDM1T_X[i] & 0x0f);
             diff_ofdm_1t = convert_diff_88XX_AC(diff_ofdm_1t);
@@ -2542,7 +2563,7 @@ CalOFDMTxPower2G_88XX_AC(
                 if(pwr_40_1s == 0)
                     pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-				pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+				pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
                 diff_bw20_1s = ((HAL_VAR_pwrdiff_20BW1S_OFDM1T_X[i] & 0xf0) >> 4);
                 diff_bw20_1s = convert_diff_88XX_AC(diff_bw20_1s);
@@ -2709,7 +2730,7 @@ CalOFDMTxPower2G_88XX_AC(
                 if(pwr_40_1s == 0)
                     pwr_40_1s = 0x12;
 #if CFG_HAL_POWER_PERCENT_ADJUSTMENT
-				pwr_40_1s = POWER_RANGE_CHECK(pwr_40_1s + pwrdiff_percent);
+				pwr_40_1s = POWER_RANGE_CHECK_NEW(pwr_40_1s + pwrdiff_percent);
 #endif
                 tmp_TPI = pwr_40_1s ;
                 writeVal = (tmp_TPI << 24) | (tmp_TPI << 16) | (tmp_TPI << 8) | tmp_TPI;

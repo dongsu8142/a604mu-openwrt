@@ -241,7 +241,7 @@ typedef struct _wpa_global_info {
 	int					IntegrityFailed;
 	int					GTKRekey;
 	int					GKeyFailure;
-	struct rtl_legacy_timer	GKRekeyTimer;
+	struct timer_list	GKRekeyTimer;
 } WPA_GLOBAL_INFO;
 #endif
 
@@ -330,7 +330,7 @@ typedef struct _wpa_sta_info {
 	OCTET_STRING		EapolKeyMsgSend;
 	unsigned char		eapSendBuf[MAX_EAPOLMSG_LEN];
 	unsigned char		eapRecvdBuf[MAX_EAPOLMSG_LEN];
-	struct rtl_legacy_timer	resendTimer;
+	struct timer_list	resendTimer;
 	struct rtl8192cd_priv	*priv;
 	int					resendCnt;
 	int					isGuest;

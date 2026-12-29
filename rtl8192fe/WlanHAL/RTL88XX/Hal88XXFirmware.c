@@ -4609,6 +4609,7 @@ C2HTxBeamformingGroupDoneHandler88XX(
 	}
 	
 	GET_MACHALAPI_INTERFACE(priv)->halmac_cfg_mumimo(priv->pHalmac_adapter, para);
+
 }
 #endif
 #endif

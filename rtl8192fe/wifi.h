@@ -523,6 +523,7 @@ enum MEASUREMENT_TYPE {
 #define _SECONDARY_CHANNEL_OFFSET_IE_					62
 
 #define _RSN_IE_2_                  48
+#define _RSN_EX_IE_                 244
 #define _RSN_IE_1_                  221	// Error, Shall be Wi-Fi protected access (802.11b)
 #define _ERPINFO_IE_                42	// [802.11g 7.3.2] ERP Information
 #define _EXT_SUPPORTEDRATES_IE_     50	// [802.11g 7.3.2] Extended supported rates

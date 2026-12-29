@@ -1,12 +1,36 @@
 """Exercise real driver functions with small host-side HAL and netdev stubs."""
+import hashlib
+import os
 from pathlib import Path
-import shutil
+import re
 import subprocess
 import tempfile
 import unittest
 
+from tools.prepare_rtl8192fe import prepare
+
 ROOT = Path(__file__).resolve().parents[1]
 PATCHES = ROOT / "patches/rtl8192fe"
+
+
+class VendorSnapshotTest(unittest.TestCase):
+    def test_unmodified_driver(self):
+        # See SOURCES.md for the pinned archive. Track names, contents, link
+        # targets and the executable bit, independent of checkout timestamps.
+        root = ROOT / "rtl8192fe"
+        digest = hashlib.sha256()
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink():
+                kind, data = b"L", os.readlink(path).encode()
+            elif path.is_file():
+                kind = b"X" if path.stat().st_mode & 0o111 else b"F"
+                data = path.read_bytes()
+            else:
+                continue
+            digest.update(kind + path.relative_to(root).as_posix().encode() + b"\0")
+            digest.update(hashlib.sha256(data).digest())
+        self.assertEqual(digest.hexdigest(),
+                         "f1d0ed4cb6bf014b8781bb4679478333fd6212721a9faf1c10ec4e13b8629c60")
 
 
 def extract(src, start, end):
@@ -30,13 +54,26 @@ class DriverTests(unittest.TestCase):
         cls.addClassCleanup(tmp.cleanup)
         kernel = Path(tmp.name)
         cls.driver = kernel / "drivers/net/wireless/rtl8192fe"
-        shutil.copytree(ROOT / "rtl8192fe", cls.driver)
+        prepare(ROOT, cls.driver)
         for patch in sorted(PATCHES.glob("[0-9][0-9][0-9]-*.patch")):
             # The integration patch targets the parent kernel Makefile and Kconfig.
             if patch.name == "737-wlan-rtl8192fe.patch":
                 continue
             subprocess.run(["patch", "-f", "-s", "-p1", "-F0", "-i", str(patch)],
                            cwd=kernel, check=True)
+
+    def test_radio_inputs(self):
+        for chip, expected in (
+            ("8197F", "61d6ef42cd8ff6af6c83649fdf18ea654abc9a62a43cc12f9369a2732a509515"),
+            ("8822B", "ea13f51d2122520e8f0720fd16f7cbd3dbb1bdeea0ebf7a7795f8bfec609bc62"),
+        ):
+            with self.subTest(chip=chip):
+                table = (self.driver / f"data_rtl{chip}fw.c").read_bytes()
+                firmware = bytes(int(b, 16) for b in re.findall(rb"0x([0-9a-f]{2})", table))
+                self.assertEqual(hashlib.sha256(firmware).hexdigest(), expected)
+        for override in (ROOT / "files/rtl8192fe/8822B").iterdir():
+            staged = self.driver / "WlanHAL/Data/8822B" / override.name
+            self.assertEqual(staged.read_bytes(), override.read_bytes(), override.name)
 
     def test_ra_watchdog(self):
         source = (self.driver / "phydm/phydm_rainfo.c").read_text()
@@ -132,7 +169,7 @@ int main(void) {
 """)
 
     def test_mu_pairing(self):
-        source = (self.driver / "Beamforming.c").read_text()
+        source = (self.driver / "Beamforming.c").read_text(errors="replace")
         grouping = extract(source, "static void beamform_mu_budget(", "\n#endif\n\nenum rt_status")
         table = extract((self.driver / "8812_vht_gen.c").read_text(),
                         "const u2Byte VHT_MCS_DATA_RATE", "enum _VHT_SUPPORT_RATE_MAP_")

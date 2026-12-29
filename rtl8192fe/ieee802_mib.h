@@ -158,6 +158,8 @@ struct Dot11StationConfigEntry {
 	int sc_fix_bw;
 	int sc_fix_offset;
 	int del_expire_station;
+	unsigned char	fast_leave_thr;
+	unsigned char	alive_check_protect_time;    // # of time before sta keepalive check
 	unsigned int 	monitor_sta_enabled; //0:disable, 1:monitor current channel, 2:monitor with site survey
 	
 	unsigned char wnmtest;		//CONFIG_IEEE80211V		    
@@ -531,6 +533,9 @@ struct Dot11RFEntry {
 	unsigned char	power_percent;
 	unsigned char 	kfree_enable;
 	unsigned char	dbf_rotation[256];
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+	unsigned int	auto_rf_cal_ther;
+#endif
 };
 
 struct ibss_priv {
@@ -1287,6 +1292,11 @@ struct Dot11VariableIEs {
 	unsigned char  data[1];
 };
 
+struct vendor_ie {
+    unsigned int	ie_len;
+    unsigned char	ie[256];
+};
+
 // driver mib
 struct wifi_mib {
 	unsigned int					mib_version;
@@ -1337,7 +1347,8 @@ struct wifi_mib {
 	struct MultiAP                  multi_ap;	//add for Multi AP
 	struct Dot11WNMEntry 		    wnmEntry;	
 	struct Dot11RFDPKEntry			dot11RFDPKEntry;
-	struct TdmaControl				tdmaControl;	
+	struct TdmaControl				tdmaControl;
+	struct vendor_ie				tp_ie;
 };
 
 #endif // _IEEE802_MIB_H_

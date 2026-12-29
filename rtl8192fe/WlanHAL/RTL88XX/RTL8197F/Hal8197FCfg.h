@@ -1,17 +1,12 @@
 #ifndef __HAL8197F_CFG_H__
 #define __HAL8197F_CFG_H__
 
-/* Derived from Hal8197GCfg.h (8197G->8197F rename): this drop ships no 8197F
- * Cfg header, and the RTL8197F reference (proven 8197F stack)initializes DMA
- * with the same generic 88XX geometry. Formulas are chip-independent (BD
- * counts x descriptor sizes + page alignment); base macros are shared. */
-
 // Need to confirm by each IC
 #define NUM_TX_DESC_8197F               NUM_TX_DESC
 #define RX_Q_RXBD_NUM_8197F             RX_Q_RXBD_NUM//256
 #define TX_CMDQ_TXBD_NUM_8197F          32
 #define TX_HIQ_NUM_8197F                16
-#define SIZE_TXDESC_88XX_8197F          64//temp
+#define SIZE_TXDESC_88XX_8197F          64//48
 
 // TX related
 #define TX_VOQ_TXBD_NUM_8197F		    NUM_TX_DESC_8197F
@@ -58,4 +53,5 @@
 #define DESC_DMA_PAGE_SIZE_MAX_8197F  (DESC_DMA_RXSIZE_PAGE_8197F + DESC_DMA_TXSIZE_PAGE_8197F + HAL_PAGE_SIZE)
 
 #endif //__HAL8197F_CFG_H__
+
 

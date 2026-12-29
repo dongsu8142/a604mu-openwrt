@@ -4313,3 +4313,74 @@ void halrf_delay_10us(u16 v1)
 		ODM_delay_us(10);
 }
 
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+
+void harlrf_auto_cal_trigger(struct rtl8192cd_priv *priv)
+{
+	unsigned int reg_val;
+
+	/* 寄存器与方案有关，后续其他rf方案也要使用的话，需要看寄存器是否对得上，
+	 * 对不上的话需要增加rf方案条件编译
+	 */
+
+	reg_val = phy_query_rf_reg(priv, 0, 0x18, bMask20Bits, 1);
+	printk("(%s) rf reg %x old:%x\n", __func__, 0x18, reg_val);
+
+	reg_val |= 0x8000;
+	phy_set_rf_reg(priv, 0, 0x18, bMask20Bits, reg_val);
+	phy_set_rf_reg(priv, 1, 0x18, bMask20Bits, reg_val);
+
+	reg_val = phy_query_rf_reg(priv, 0, 0x18, bMask20Bits, 1);
+	printk("(%s) rf reg %x new:%x\n", __func__, 0x18, reg_val);
+}
+
+void harlfr_auto_cal_reduce_electric_current(struct rtl8192cd_priv *priv)
+{
+	phy_set_rf_reg(priv, 0, 0xC9, bMask20Bits, 0x00600);
+}
+
+void harlrf_auto_cal_by_temp_work(struct work_struct *work)
+{
+	struct rtl8192cd_priv *priv = container_of(work, struct rtl8192cd_priv, auto_rf_cal_work);
+	unsigned int change_ther = priv->pmib->dot11RFEntry.auto_rf_cal_ther;
+	unsigned int cur_temp, delta_temp;
+	unsigned int reg_val;
+
+	if (!netif_running(priv->dev))
+		return;
+
+	/* 产测时跳过，防止影响正常校准 */
+	if (OPMODE & WIFI_MP_STATE)
+		return;
+
+	/* 通过设置mib节点auto_rf_cal_ther为0，可以动态关闭该机制 */
+	if (change_ther == 0)
+		return;
+
+	cur_temp = mp_query_ther(priv, NULL, 0);
+
+	if (priv->last_cal_temp == 0) {
+		priv->last_cal_temp = cur_temp;
+		return;
+	}
+
+	delta_temp = priv->last_cal_temp > cur_temp ? priv->last_cal_temp - cur_temp : cur_temp - priv->last_cal_temp;
+	if (delta_temp >= change_ther) {
+		printk("(%s) Temperature changes exceeding %u, run self rf cal\n", __func__, change_ther);
+		printk("(%s) cur_temp:%u, last_temp:%u\n", __func__, cur_temp, priv->last_cal_temp);
+		priv->last_cal_temp = cur_temp;
+
+		harlrf_auto_cal_trigger(priv);
+	}
+}
+
+void harlrf_auto_cal_by_temp_timer(unsigned long data)
+{
+	struct rtl8192cd_priv *priv = (struct rtl8192cd_priv *)data;
+
+	/* 获取温度的接口中存在休眠逻辑，切到工作队列上运行 */
+	schedule_work(&priv->auto_rf_cal_work);
+
+	mod_timer(&priv->auto_rf_cal_timer, jiffies + RTL_SECONDS_TO_JIFFIES(30));
+}
+#endif

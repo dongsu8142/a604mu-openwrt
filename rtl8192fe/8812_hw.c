@@ -3805,10 +3805,16 @@ void SwitchChannel(struct rtl8192cd_priv *priv)
 		if (priv->pshare->is_40m_bw == 0|| priv->pshare->is_40m_bw == 4 || priv->pshare->is_40m_bw ==5) {
 			priv->pshare->offset_2nd_chan = HT_2NDCH_OFFSET_DONTCARE;
 		} else {
-			if (priv->pmib->dot11RFEntry.dot11channel < 5) 
+			if (priv->pmib->dot11RFEntry.dot11channel <= 5) 
+			{
 				priv->pshare->offset_2nd_chan = HT_2NDCH_OFFSET_ABOVE;
-			else if (priv->pmib->dot11RFEntry.dot11channel > 9)
+				priv->pmib->dot11nConfigEntry.dot11n2ndChOffset = HT_2NDCH_OFFSET_ABOVE;
+			}
+			else if (priv->pmib->dot11RFEntry.dot11channel > 5)
+			{
 				priv->pshare->offset_2nd_chan = HT_2NDCH_OFFSET_BELOW;
+				priv->pmib->dot11nConfigEntry.dot11n2ndChOffset = HT_2NDCH_OFFSET_BELOW;
+			}
 			else
 				priv->pshare->offset_2nd_chan = priv->pmib->dot11nConfigEntry.dot11n2ndChOffset;
 		}

@@ -6942,7 +6942,7 @@ skip_check:
 		phy_set_rf_reg(priv, RF_PATH_A, 0x24, bMask20Bits, 0x60);
 
 	// delay for 10ms
-	delay_ms(10);
+	usleep_range(10000, 11000);
 
 	// query rf reg 0x24[4:0], for thermal meter value
 #if defined(CONFIG_WLAN_HAL_8822CE) || defined(CONFIG_WLAN_HAL_8812FE)
@@ -6961,7 +6961,7 @@ skip_check:
 		phy_set_rf_reg(priv, RF_PATH_B, 0x42, BIT(17), 0x1);
 		phy_set_rf_reg(priv, RF_PATH_B, 0x42, BIT(17), 0x0);
 		phy_set_rf_reg(priv, RF_PATH_B, 0x42, BIT(17), 0x1);
-		delay_ms(10);
+		usleep_range(10000, 11000);
 		ther_b = phy_query_rf_reg(priv, RF_PATH_B, 0xf6, 0x7e000, 1) + phydm_get_multi_thermal_offset(ODMPTR, RF_PATH_B);
 	}else
 #endif
@@ -9270,9 +9270,9 @@ static void mp_chk_sw_ant(struct rtl8192cd_priv *priv)
 	p_ofdm_tx->r_ant_non_ht 		= 0x3;
 	p_ofdm_tx->r_ant_ht2			= 0x2;
 
-	// TX 3-wire enable only turns on when the TX antenna path is enabled,
-	// so when setting BB 0x824 and 0x82C, also set BB 0x804[3:0]=3 (enable both Ant A and B).
-	// For power saving: A TX 0x90C=0x11111111, B TX 0x90C=0x22222222, both AB keep 0x3321333
+	// 原因是Tx 3-wire enable需隨Tx Ant path打開才會開啟，
+	// 所以需在設BB 0x824與0x82C時，同時將BB 0x804[3:0]設為3(同時打開Ant. A and B)。
+	// 要省電的情況下，A Tx時 0x90C=0x11111111，B Tx時 0x90C=0x22222222，AB同時開就維持原來設定0x3321333
 
 
 	switch(priv->pshare->mp_antenna_tx)

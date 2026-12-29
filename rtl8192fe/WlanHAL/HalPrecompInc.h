@@ -71,6 +71,7 @@
 #include "RTL88XX/RTL8197F/Hal8197FDef.h"
 #include "RTL88XX/RTL8197F/Hal8197FPhyCfg.h"
 #include "RTL88XX/RTL8197F/Hal8197FCfg.h"
+
 #endif //#if IS_RTL8197F_SERIES
 
 #if IS_RTL8198F_SERIES

@@ -38,7 +38,11 @@ typedef enum _HW_VARIABLES{
         HW_VAR_PHYREGFILE_MP_START, //Get Only
         HW_VAR_PHYREGFILE_MP_SIZE,  //Get Only 
         HW_VAR_PHYREGFILE_PG_START, //Get Only
-        HW_VAR_PHYREGFILE_PG_SIZE,  //Get Only   
+        HW_VAR_PHYREGFILE_PG_SIZE,  //Get Only
+#ifdef PWR_BY_RATE_92E_PG_OLD
+        HW_VAR_PHYREGFILE_PG_OLD_START, //Get Only
+        HW_VAR_PHYREGFILE_PG_OLD_SIZE,  //Get Only   
+#endif
 #ifdef PWR_BY_RATE_92E_HP			
     	HW_VAR_PHYREGFILE_PG_HP_START, //Get Only
         HW_VAR_PHYREGFILE_PG_HP_SIZE,  //Get Only

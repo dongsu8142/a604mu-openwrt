@@ -29,9 +29,11 @@ Optional environment variables:
 
 ## Updating the Wi-Fi driver
 
-Keep `rtl8192fe/` at the imported driver version. This snapshot includes existing A604MU board support, `a604mu.mk` and `Kconfig.a604mu`. Put subsequent changes in separate `patches/rtl8192fe/NNN-description.patch` files by feature. `build.sh` copies patches with three-digit prefixes automatically and OpenWrt applies them in numerical order to the kernel build tree.
+Keep `rtl8192fe/` identical to the archive in [SOURCES.md](../SOURCES.md). `tools/prepare_rtl8192fe.py` stages board settings, compatibility code and 5 GHz radio inputs from `files/rtl8192fe/` in the kernel copy and generates the `data_*.c` arrays. OpenWrt applies `patches/rtl8192fe/NNN-description.patch` in numerical order.
 
-After a driver update, run `python3 -m unittest discover -s tests -p test_rtl8192fe.py` to check patch application and behavior on a temporary copy. The firmware build also checks patch 737 against the parent kernel Makefile and Kconfig.
+1. Check the new archive SHA-256 and version headers. Replace the entire source directory to avoid stale files. Preserve executable bits and symbolic links.
+2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192fe.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
+3. Run `python3 -m unittest discover -s tests -p test_rtl8192fe.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
 
 ## Outputs (`images/`)
 

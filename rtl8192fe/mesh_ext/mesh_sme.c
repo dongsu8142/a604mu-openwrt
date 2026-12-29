@@ -5384,7 +5384,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
 			//tmp_priv->mesh_priv_first = priv;
 			//tmp_priv->mesh_priv_sc = priv;
 			
-			rtl_dev_addr_set(dev, (const u8 *)tmp_priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+			memcpy((void *)dev->dev_addr, tmp_priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
 			break;
 		}
 	}
@@ -5413,7 +5413,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
         #else
 			dev->priv = priv;
         #endif                
-			rtl_dev_addr_set(dev, (const u8 *)priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+			memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
 		}
 		else if(
         #if defined(CUSTOMIZE_WLAN_IF_NAME)
@@ -5429,7 +5429,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
         #else
 			dev->priv = priv;
         #endif
-			rtl_dev_addr_set(dev, (const u8 *)priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+			memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
 		}
 
     #if !defined(CONFIG_RTL_MESH_CROSSBAND)

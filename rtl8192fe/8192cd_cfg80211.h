@@ -468,5 +468,6 @@ int rtw_sae_preprocess(
 struct pmksa_from_wpas* find_pmksa(struct rtl8192cd_priv *priv, u8 *bssid);
 int rsn_ie_add_del_pmkid(struct rtl8192cd_priv *priv,u8 *start_of_pmkid,u8 pmkid_cnt,const u8 *pmkid,int add_del);
 
+void realtek_reg_apply_disabled_flag(struct rtl8192cd_priv *priv);
 
 #endif /* RTK_NL80211 */

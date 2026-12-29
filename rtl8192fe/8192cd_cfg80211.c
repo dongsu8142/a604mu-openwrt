@@ -57,6 +57,7 @@
 #include <net80211/ieee80211_crypto.h>
 #include <net80211/ieee80211_ioctl.h>
 #include "./8192cd_net80211.h"
+#include "rtw_cfgvendor.h"
 
 //#define DEBUG_NL80211_02
 #ifdef DEBUG_NL80211_02
@@ -751,18 +752,19 @@ int event_indicate_cfg80211(struct rtl8192cd_priv *priv, unsigned char *mac, int
 				priv->ss_req_ongoing = 0;
 #ifdef USE_OUT_SRC
 				priv->pshare->bScanInProcess = FALSE;
+				OPMODE_VAL(OPMODE & (~WIFI_SITE_MONITOR));
 #endif
 				if (priv->scan_req) {
-					#ifdef CFG80211_FOR_BACKPORT
+#ifdef CFG80211_FOR_BACKPORT
 					struct cfg80211_scan_info info = {
 						.aborted = true,
 					};
 					cfg80211_scan_done((struct cfg80211_scan_request *)priv->scan_req, &info);
-					#else
+#else
 					SMP_UNLOCK_CFG80211(flags);
 					cfg80211_scan_done((struct cfg80211_scan_request *)priv->scan_req, true);
 					SMP_LOCK_CFG80211(flags);
-					#endif
+#endif
 					priv->scan_req = NULL;
 				}
 
@@ -792,16 +794,16 @@ int event_indicate_cfg80211(struct rtl8192cd_priv *priv, unsigned char *mac, int
 		        }
 #endif
 				if (priv->scan_req) {
-					#ifdef CFG80211_FOR_BACKPORT
+#ifdef CFG80211_FOR_BACKPORT
 					struct cfg80211_scan_info info = {
 						.aborted = false,
 					};
 					cfg80211_scan_done((struct cfg80211_scan_request *)priv->scan_req, &info);
-					#else
+#else
 					SMP_UNLOCK_CFG80211(flags);
 					cfg80211_scan_done(priv->scan_req, false);
 					SMP_LOCK_CFG80211(flags);
-					#endif
+#endif
 					priv->scan_req = NULL;
 				}
 			}
@@ -1269,6 +1271,19 @@ void realtek_reset_security(struct rtl8192cd_priv *priv)
 	priv->pmib->dot1180211AuthEntry.dot11WPA2Cipher = 0;
 	priv->pmib->dot11GroupKeysTable.dot11Privacy = 0;
 	priv->pmib->dot11RsnIE.rsnielen = 0;	// reset RSN IE length
+
+	/*reset hapd_supp_rates length*/
+	priv->hapd_supp_rates_len = 0;
+	//NDEBUG("set [hapd_supp_rates] to 0\n");
+
+	/*reset hapd_ext_supp_rates length*/
+	priv->hapd_ext_supp_rates_len = 0;
+	//NDEBUG("set [hapd_ext_supp_rates] to 0\n");
+
+	/*reset RSNXE  length*/
+	priv->rsn_xe_len = 0;
+	//NDEBUG("set [RSNXE] to 0\n");
+
 #ifdef CONFIG_IEEE80211W
 	priv->pmib->dot1180211AuthEntry.dot11IEEE80211W = 0;
 	priv->pmib->dot1180211AuthEntry.dot11EnableSHA256 = 0;
@@ -1639,6 +1654,30 @@ int rtk_cfg80211_set_wps_p2p_ie(struct rtl8192cd_priv *priv, const char *buf, in
 	}
 #endif
 	/*set WFD IE to do */
+
+	return len;
+}
+
+int rtk_cfg80211_set_tp_ie(struct rtl8192cd_priv *priv, const char *buf, int len)
+{
+    u8 *tp_ie;
+    u32 tp_ielen = 0;
+    unsigned char tpie_oui[4]={0x00,0x1d,0x0f,0x10};
+
+	if (len <= 0)
+		return -1;
+
+	/* set tp ie */
+	if ((tp_ie = rtk_get_ie_with_oui((u8 *)buf, len, _VENDOR_SPECIFIC_IE_ , tpie_oui , 4, &tp_ielen)))
+	{
+		copy_tp_ie(priv, tp_ie);
+	}
+	else
+	{
+		NDEBUG2("delet TPIE IE \n");
+		priv->pmib->tp_ie.ie_len = 0;
+	}
+
 	return len;
 }
 
@@ -1823,12 +1862,45 @@ int rtk_cfg80211_syn_beacon_ies(
 	NDEBUG("[RSN/WPA] len[%d]\n",priv->pmib->dot11RsnIE.rsnielen);
 #endif
 
+	/*GET RNSEX IE (WPA3 R3)*/
+	TAG_IE = get_ie((unsigned char *)BeaconBuf, _RSN_EX_IE_, &TAG_LEN, BeaconLen);
+	if(TAG_IE) {
+		if(TAG_LEN+2 <= sizeof(priv->rsn_xe)){
+			memcpy(priv->rsn_xe, TAG_IE, TAG_LEN+2);
+			priv->rsn_xe_len = TAG_LEN+2;
+			NDEBUG("[RSNXE] len[%d]\n",priv->rsn_xe_len);
+		}
+	}
+
+	/*GET Supported Rates and BSS Membership Selectors element (WPA3 R3)*/
+	TAG_IE = get_ie((unsigned char *)BeaconBuf, _SUPPORTEDRATES_IE_, &TAG_LEN, BeaconLen);
+	if(TAG_IE) {
+		if(TAG_LEN+2 <= sizeof(priv->hapd_supp_rates)){
+			memcpy(priv->hapd_supp_rates, TAG_IE, TAG_LEN+2);
+			priv->hapd_supp_rates_len = TAG_LEN+2;
+			NDEBUG("[hapd_supp_rates] len[%d]\n",priv->hapd_supp_rates_len);
+		}
+	}
+
+	/*GET extended Supported Rates and BSS Membership Selectors element (WPA3 R3)*/
+	TAG_IE = get_ie((unsigned char *)BeaconBuf, _EXT_SUPPORTEDRATES_IE_, &TAG_LEN, BeaconLen);
+	if(TAG_IE) {
+		if(TAG_LEN+2 <= sizeof(priv->hapd_ext_supp_rates)){
+			memcpy(priv->hapd_ext_supp_rates, TAG_IE, TAG_LEN+2);
+			priv->hapd_ext_supp_rates_len = TAG_LEN+2;
+			NDEBUG("[hapd_ext_supp_rates] len[%d]\n",priv->hapd_ext_supp_rates_len);
+		}
+	}
+
 	/*parsing country code*/
 	TAG_IE = get_ie((unsigned char *)BeaconBuf, _COUNTRY_IE_, &TAG_LEN, BeaconLen);
 	if(TAG_IE) {
 		NDEBUG2("[Country code]found\n");
 		COUNTRY_CODE_ENABLED = 1;
-		memcpy(priv->pmib->dot11dCountry.dot11CountryString, TAG_IE+2, 3);
+		if  (memcmp(TAG_IE+2, "RU", 2) == 0)
+			memcpy(priv->pmib->dot11dCountry.dot11CountryString, "DE", 3);
+		else
+			memcpy(priv->pmib->dot11dCountry.dot11CountryString, TAG_IE+2, 3);
 		#if (defined(DOT11D) || defined(DOT11H) || defined(DOT11K))
 		check_country_channel_table(priv);
 		#endif
@@ -2250,6 +2322,7 @@ void realtek_set_ies_apmode(struct rtl8192cd_priv *priv, struct cfg80211_beacon_
 	if(info->beacon_ies) {
 		NDEBUG2("beacon_ies_len[%d]\n", info->beacon_ies_len);
 		rtk_cfg80211_set_wps_p2p_ie(priv, info->beacon_ies, info->beacon_ies_len, MGMT_BEACON);
+		rtk_cfg80211_set_tp_ie(priv, info->beacon_ies, info->beacon_ies_len);
 	}
 	if(info->proberesp_ies) {
 
@@ -2259,6 +2332,7 @@ void realtek_set_ies_apmode(struct rtl8192cd_priv *priv, struct cfg80211_beacon_
 
 		NDEBUG2("proberesp_ies_len[%d]\n", info->proberesp_ies_len);
 		rtk_cfg80211_set_wps_p2p_ie(priv, info->proberesp_ies, info->proberesp_ies_len, MGMT_PROBERSP);
+		rtk_cfg80211_set_tp_ie(priv, info->proberesp_ies, info->proberesp_ies_len);
 	#if 1
 		/*Sync TIME ZONE IE , BC FANG*/
 		ie = parsing_specific_ie((unsigned char *)info->proberesp_ies, _TIMEZONE_IE_, 0, &ie_len, info->proberesp_ies_len);
@@ -2375,6 +2449,7 @@ static void config_ssid_from_beacon(struct rtl8192cd_priv *priv, struct cfg80211
 	skip_hdr = (u8 *)(beacon->head + (WLAN_HDR_A3_LEN + _BEACON_IE_OFFSET_));
 	remain_len = beacon->head_len - (WLAN_HDR_A3_LEN + _BEACON_IE_OFFSET_);
 	p = get_ie(skip_hdr, _SSID_IE_, &len, remain_len);
+	if(len == 0) return; //hidden_ssid
 	if (p){
 		ssid = p + 2;
 
@@ -2424,8 +2499,31 @@ static void config_security_from_beacon(struct rtl8192cd_priv *priv,
 		privacy_enable = (cap_info & BIT4) ? true : false;
 	}
 
+	if(beacon->tail_len){
+		/*GET Supported Rates and BSS Membership Selectors element (WPA3 R3)*/
+		p = get_ie((unsigned char *)beacon->tail, _SUPPORTEDRATES_IE_, &len, beacon->tail_len);
+		if(p) {
+			memcpy(priv->hapd_supp_rates, p, len+2);
+			priv->hapd_supp_rates_len = len+2;
+			NDEBUG("[hapd supported rates] len[%d]\n",priv->hapd_supp_rates_len);
+		}
+		/*GET extended Supported Rates and BSS Membership Selectors element (WPA3 R3)*/
+		p = get_ie((unsigned char *)beacon->tail, _EXT_SUPPORTEDRATES_IE_, &len, beacon->tail_len);
+		if(p) {
+			memcpy(priv->hapd_ext_supp_rates, p, len+2);
+			priv->hapd_ext_supp_rates_len = len+2;
+			NDEBUG("[hapd ext supported rates] len[%d]\n",priv->hapd_ext_supp_rates_len);
+		}
+	}
 	if (privacy_enable && beacon->tail_len)
 	{
+		/*GET RNSEX IE(WPA3 R3)*/
+		p = get_ie((unsigned char *)beacon->tail, _RSN_EX_IE_, &len, beacon->tail_len);
+		if(p) {
+			memcpy(priv->rsn_xe, p, len+2);
+			priv->rsn_xe_len = len+2;
+			NDEBUG("[RSNXE] len[%d]\n",priv->rsn_xe_len);
+		}
 		/* parse wpa2 */
 		p = get_ie((unsigned char *)beacon->tail, _RSN_IE_2_, &len, beacon->tail_len);
 		if (p)
@@ -3379,7 +3477,7 @@ static void realtek_cfg80211_set_rate_info(struct rate_info *r_info, unsigned in
 		r_info->mcs = (rate - HT_RATE_ID);
 	}
 	else
-		r_info->legacy = (rate&0x7f) / 2;
+		r_info->legacy = (rate&0x7f) / 2 * 10;
 
 	if(isSgi)
 		r_info->flags |= RATE_INFO_FLAGS_SHORT_GI;
@@ -3520,11 +3618,20 @@ static int realtek_cfg80211_dump_station(struct wiphy *wiphy, struct net_device 
 	struct stat_info *pstat;
 	int ret = -ENOENT;
 #ifdef SMP_SYNC
-    unsigned long flags = 0;
+	unsigned long flags = 0;
 #endif
 
 	//NDEBUG2("\n");
 	//printk("try dump sta[%d]\n", idx);
+
+	if ((OPMODE & (WIFI_STATION_STATE | WIFI_ASOC_STATE)) && (idx == 0))
+	{
+		SMP_LOCK_ASOC_LIST(flags);
+		memcpy(mac, BSSID, ETH_ALEN);
+		ret = realtek_cfg80211_get_station(wiphy, dev, BSSID, sinfo);
+		SMP_UNLOCK_ASOC_LIST(flags);
+		return ret;
+	}
 
 	if(idx >= priv->assoc_num)
 		return -ENOENT;
@@ -3534,17 +3641,13 @@ static int realtek_cfg80211_dump_station(struct wiphy *wiphy, struct net_device 
 		return -ENOENT;
 	}
 
-    SMP_LOCK_ASOC_LIST(flags);
+	SMP_LOCK_ASOC_LIST(flags);
 
 	plist = phead->next;
 	while (plist != phead) {
 		if(num == idx){
-            pstat = list_entry(plist, struct stat_info, asoc_list);
-			if(mac)
-				memcpy(mac, pstat->cmn_info.mac_addr, ETH_ALEN);
-			else
-				mac = pstat->cmn_info.mac_addr;
-
+			pstat = list_entry(plist, struct stat_info, asoc_list);
+			memcpy(mac, pstat->cmn_info.mac_addr, ETH_ALEN);
 			ret = realtek_cfg80211_get_station(wiphy, dev, pstat->cmn_info.mac_addr, sinfo);
 			break;
 		}
@@ -3552,7 +3655,7 @@ static int realtek_cfg80211_dump_station(struct wiphy *wiphy, struct net_device 
 		plist = plist->next;
 	}
 
-    SMP_UNLOCK_ASOC_LIST(flags);
+	SMP_UNLOCK_ASOC_LIST(flags);
 
 	//NLEXIT;
 	return ret;
@@ -4493,7 +4596,8 @@ static int realtek_start_ap(struct wiphy *wiphy, struct net_device *dev,
 	if(priv->pshare->auto_channel)
 	schedule_work(&GET_ROOT(priv)->cfg80211_cmd_queue);
 
-	priv->pmib->miscEntry.func_off = 0;
+	//priv->pmib->miscEntry.func_off = 0;
+	priv->pmib->miscEntry.func_off = priv->func_off_backup;
 
 #if defined(DFS)
 	if((OPMODE&WIFI_AP_STATE) && info->chandef.chan->dfs_state == NL80211_DFS_AVAILABLE) {
@@ -4940,12 +5044,19 @@ static void realtek_connect_ie_handler(struct rtl8192cd_priv *priv, const char *
 	dump_ie("IEs from wpa_supplicant", ies, ies_len, NULL);
 
 	memset(&priv->pmib->dot11SuppReguClassesIE, 0, sizeof(struct Dot11SuppReguClassesIE));
+	/*default clean STA mode RSNXE IE len=0*/
+	priv->rsn_xe_len = 0;
 
 	for (i = 0; i < ies_len;) {
 		p = (struct Dot11VariableIEs *)(ies + i);
 
 		switch (p->elementID)
 		{
+		case _RSN_EX_IE_:
+			memcpy(priv->rsn_xe, p, p->length + 2);
+			priv->rsn_xe_len = p->length + 2;
+			NDEBUG("[RSNXE] len[%d]\n",priv->rsn_xe_len);
+			break;
 #ifdef DIRECT_HAPD_RSN_IE	/*directly use all IEs(include RNS/WPA) from wpa_supplicant */
 		case _RSN_IE_2_:
 			//dump_ie("RSN_IE", NULL, 0, p);
@@ -5025,6 +5136,11 @@ static int realtek_cfg80211_connect(
 	}
 	#endif
 
+	if(priv->pmib->miscEntry.func_off)
+	{
+		NDEBUG("func_off is 1!!!\n");
+		return -1;
+	}
 	//rtk_abort_scan(priv);
 	priv->receive_connect_cmd = 1;
 
@@ -5952,13 +6068,7 @@ static int realtek_dump_survey(struct wiphy *wiphy,
 
 #if /*defined(OPENWRT_CC) || */(LINUX_VERSION_CODE >= KERNEL_VERSION(4, 0, 0))
 	survey->time = SS_AUTO_CHNL_NHM_TO_VALUE-10;/*unit ms*/
-	time_clm_tmp = priv->pshare->clm_nhm_rtp[idx].clm_ratio;
-	//time_clm_tmp = time_clm_tmp>>2;
-	time_nhm_tmp = priv->pshare->clm_nhm_rtp[idx].nhm_ratio;
-	//time_nhm_tmp = time_nhm_tmp>>4;
-
-	survey->time_busy = 
-		((time_clm_tmp + time_nhm_tmp) *	(SS_AUTO_CHNL_NHM_TO_VALUE-10))/100;
+	survey->time_busy = ((100 - priv->pshare->clm_nhm_rtp[idx].nhm_idle_ratio) * (SS_AUTO_CHNL_NHM_TO_VALUE-10))/100;
 	survey->time_rx = priv->rtk->survey_info[idx].rx_time;
 	survey->time_tx = priv->rtk->survey_info[idx].tx_time;
 	survey->filled = SURVEY_INFO_NOISE_DBM|SURVEY_INFO_TIME|SURVEY_INFO_TIME_BUSY;//|SURVEY_INFO_TIME_RX|SURVEY_INFO_TIME_TX;
@@ -7020,10 +7130,10 @@ int realtek_cfg80211_get_channel(struct wiphy *wiphy,
 		return -EPERM;
 	}
 
-	dot11nUse40M = priv->pmib->dot11nConfigEntry.dot11nUse40M;
+	dot11nUse40M = priv->pshare->CurrentChannelBW;
 	dot11channel = priv->pmib->dot11RFEntry.dot11channel;
-	dot11n2ndChOffset = priv->pmib->dot11nConfigEntry.dot11n2ndChOffset;
-	centerchannel = get_center_channel(priv, dot11channel, dot11n2ndChOffset, 0);
+	dot11n2ndChOffset = priv->pshare->offset_2nd_chan;
+	centerchannel = get_center_channel(priv, dot11channel, dot11n2ndChOffset, 1);
 	
 
 	if (!IS_DRV_OPEN(priv))
@@ -7196,6 +7306,36 @@ static struct ieee80211_supported_band realtek_band_5ghz = {
 	}
 };
 
+void realtek_reg_apply_disabled_flag(struct rtl8192cd_priv *priv)
+{
+	const struct wiphy *wiphy;
+	struct ieee80211_supported_band *sband;
+	struct ieee80211_channel *ch;
+	unsigned int i, j;
+
+	wiphy = priv->rtk->wiphy;
+
+	/* channel disable apply by country */
+	for (i = 0; i < NUM_NL80211_BANDS; i++) {
+		sband = wiphy->bands[i];
+		if (!sband)
+			continue;
+
+		for (j = 0; j < sband->n_channels; j++) {
+			ch = &sband->channels[j];
+			ch->flags |= IEEE80211_CHAN_DISABLED;
+			ch->orig_flags |= IEEE80211_CHAN_DISABLED;
+			if (check_channel_enable(priv, ieee80211_frequency_to_channel(ch->center_freq))) {
+				ch->flags &= ~IEEE80211_CHAN_DISABLED;
+				ch->orig_flags &= ~IEEE80211_CHAN_DISABLED;
+				DEBUG_INFO("enable freq:%d\n", ch->center_freq);
+			}
+			else
+				DEBUG_INFO("disable freq:%d\n", ch->center_freq);
+		}
+	}
+}
+
 void rtk_reg_notifier(
 	struct wiphy *wiphy,struct regulatory_request *request)
 {
@@ -7208,6 +7348,8 @@ void rtk_reg_notifier(
 #if (defined(DOT11D) || defined(DOT11H) || defined(DOT11K))
 	map_country_to_reg(GET_ROOT(priv));
 #endif
+	realtek_reg_apply_disabled_flag(priv);
+
 	//wiphy->regulatory_flags |= REGULATORY_CUSTOM_REG;
 	wiphy->regulatory_flags = REGULATORY_WIPHY_SELF_MANAGED;
 	realtek_regdom = (struct ieee80211_regdomain *)_rtl_regdomain_select(GET_ROOT(priv)->pmib->dot11StationConfigEntry.dot11RegDomain);
@@ -7424,6 +7566,8 @@ struct rtknl *realtek_cfg80211_create(void)
 
 	//priv->rtk = rtk ; //mark_dual2
 
+	rtl8192_cfgvendor_attach(wiphy);
+
 	//NLEXIT;
 	return rtk;
 }
@@ -7637,7 +7781,7 @@ int realtek_cfg80211_init(struct rtknl *rtk,struct rtl8192cd_priv *priv)
 	}
 
 	 /*The device supports roaming feature in the firmware*/    	//_eric_cfg ?? support these features ??
-	wiphy->flags |= WIPHY_FLAG_SUPPORTS_FW_ROAM;
+	/*wiphy->flags |= WIPHY_FLAG_SUPPORTS_FW_ROAM;*/
 	wiphy->flags |= WIPHY_FLAG_AP_UAPSD;
 	/*device integrates AP SME*/
 	wiphy->flags |= WIPHY_FLAG_HAVE_AP_SME;
@@ -7840,7 +7984,7 @@ int realtek_cfg80211_init(struct rtknl *rtk,struct rtl8192cd_priv *priv)
 	NDEBUG2("use default regdomain  [%d]\n",priv->pmib->dot11StationConfigEntry.dot11RegDomain);
 
 	wiphy->regulatory_flags = REGULATORY_WIPHY_SELF_MANAGED;
-	realtek_regdom = _rtl_regdomain_select(priv->pmib->dot11StationConfigEntry.dot11RegDomain);
+	realtek_regdom = _rtl_regdomain_select(DOMAIN_TEST);
 
 
 	ret = wiphy_register(wiphy);

@@ -40,12 +40,6 @@ HAL_ReadTypeID(
     HCI    = platform_efio_read_1byte(Adapter, REG_SYS_STATUS1);
 
     RT_TRACE(COMP_INIT, DBG_LOUD, ("REG_SYS_CFG2(0xFC): 0x%x \n, REG_SYS_STATUS1(0xF4): 0x%x\n", value8, HCI));
-    /* DIAGNOSTIC (remove after A604MU chip-ID diagnosis): RT_TRACE is compiled
-     * out, so the chip-ID read that fails HalAssociateNic on this board is
-     * invisible. Print it unconditionally to identify the integrated 2.4G chip:
-     * 0x15=8197G, 0x0E=8197F, 0x0A=8822B; 0xFF/0x00 => register not accessible
-     * (radio clocked off or wrong base address). */
-    printk("HAL_ReadTypeID: REG_SYS_CFG2=0x%02x REG_SYS_STATUS1=0x%02x\n", value8, HCI);
     
     switch(value8)
     {
@@ -359,8 +353,6 @@ HalAssociateNic(
         Adapter->HalData = (PVOID)HALMalloc(Adapter, sizeof(HAL_DATA_TYPE));
 
         if ( (NULL == Adapter->HalFunc) || (NULL == Adapter->HalData) ) {
-            /* DIAGNOSTIC (remove): tell alloc failure apart from chip-ID mismatch */
-            printk("HalAssociateNic: HALMalloc failed HalFunc=%p HalData=%p\n", Adapter->HalFunc, Adapter->HalData);
             RT_TRACE(COMP_INIT, DBG_SERIOUS, ("Allocate HAL Memory Failed\n"));
             return RT_STATUS_FAILURE;
         }

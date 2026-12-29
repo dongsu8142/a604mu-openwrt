@@ -59,7 +59,13 @@ VAR_MAPPING(RadioA_8197GMP_2layer, RadioA_8197GMP_2layer);
 #endif
 
 #include "../../../data_PHY_REG_PG_8197Gmp.c"
+#ifdef PWR_BY_RATE_92E_PG_OLD
+#include "../../../data_PHY_REG_PG_8197Gmp_Old.c"
+#endif
 #include "../../../data_PHY_REG_PG_8197Gmp_Type0.c"
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+#include "../../../data_PHY_REG_PG_8197Gmp_JP.c"
+#endif
 #if CFG_HAL_HIGH_POWER_EXT_PA
 #include "../../../data_PHY_REG_PG_8197Gmp_Type1.c"
 #include "../../../data_PHY_REG_PG_8197Gmp_Type2.c"
@@ -69,7 +75,13 @@ VAR_MAPPING(RadioA_8197GMP_2layer, RadioA_8197GMP_2layer);
 #endif
 
 VAR_MAPPING(PHY_REG_PG_8197Gmp, PHY_REG_PG_8197Gmp);
+#ifdef PWR_BY_RATE_92E_PG_OLD
+VAR_MAPPING(PHY_REG_PG_8197Gmp_Old, PHY_REG_PG_8197Gmp_Old);
+#endif
 VAR_MAPPING(PHY_REG_PG_8197Gmp_Type0, PHY_REG_PG_8197Gmp_Type0);
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+VAR_MAPPING(PHY_REG_PG_8197Gmp_JP, PHY_REG_PG_8197Gmp_JP);
+#endif
 #if CFG_HAL_HIGH_POWER_EXT_PA
 VAR_MAPPING(PHY_REG_PG_8197Gmp_Type1, PHY_REG_PG_8197Gmp_Type1);
 VAR_MAPPING(PHY_REG_PG_8197Gmp_Type2, PHY_REG_PG_8197Gmp_Type2);
@@ -219,14 +231,6 @@ hal_Associate_8197G(
     pHalFunc->InitMACIDSearchHandler    = InitMACIDSearch88XX;            
     pHalFunc->CheckHWMACIDResultHandler = CheckHWMACIDResult88XX;            
 #endif //CFG_HAL_HW_FILL_MACID
-#if CFG_HAL_ATM_REPORT
-    /* ATM report is 8197F-specific (ATM_REPORT in 8192cd_cfg.h), but
-     * CFG_HAL_ATM_REPORT=1 makes 8192cd_sme.c call this handler on every
-     * adapter (guard: chip != 8814B). Stub it like the 8822BE/8821C/8822C
-     * HALs do; without this the NULL field would be called on the 2.4G
-     * radio (same NULL-call panic class as the original boot loop). */
-    pHalFunc->SetATMReportCfgHandler    = (NicSetATMReportCfgHandler)HalGeneralDummy;
-#endif
 
 #ifdef MULTI_MAC_CLONE
 	pHalFunc->McloneSetMBSSIDHandler	= McloneSetMBSSID88XX;
@@ -243,8 +247,6 @@ hal_Associate_8197G(
     pHalFunc->StopSWHandler         = StopSW88XX;
     pHalFunc->DisableVXDAPHandler   = DisableVXDAP88XX;
     pHalFunc->StopMBIDCAMHandler    = StopMBIDCAM88XX;
-    /* Same NULL-call fix as Hal8197FGen.c: open-path reset handler was NULL. */
-    pHalFunc->ResetHWForSurpriseHandler = ResetHWForSurprise88XX;
 
 
     //

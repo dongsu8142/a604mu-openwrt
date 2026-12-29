@@ -1,0 +1,614 @@
+Carry the board RX, TX, bridge and aggregation adaptations on the updated datapath.
+
+--- a/drivers/net/wireless/rtl8192fe/8192cd_br_ext.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_br_ext.c
+@@ -13,7 +13,7 @@
+ #ifdef __KERNEL__
+ #include <linux/if_arp.h>
+ #include <net/ip.h>
+-#include <net/ipx.h>
++/* net/ipx.h was removed in Linux 5.15; wire definitions live in compat_kernel.h */
+ #include <linux/atalk.h>
+ #include <linux/udp.h>
+ #include <linux/if_pppox.h>
+--- a/drivers/net/wireless/rtl8192fe/8192cd_psk.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_psk.c
+@@ -802,6 +802,13 @@ void ConstructIE(struct rtl8192cd_priv *priv, unsigned char *pucOut, int *usOutL
+ 				dot11RSNIGTKSuite.OUI[2] = 0xAC;
+ 				dot11RSNIGTKSuite.Type = DOT11_ENC_BIP;
+ 				ulIELength += sizeof(dot11RSNIGTKSuite);
++#ifndef AUTH_SAE
++				/* A604MU: per 802.11, PMKID Count (2 bytes) must precede the Group
++				 * Management Cipher Suite. Vendor only emitted it under AUTH_SAE;
++				 * without WPA3, BIP immediately followed RSN Capabilities so clients
++				 * read "00 0f" as PMKID Count and rejected the AP (PMKID underflow). */
++				ulIELength += 2;
++#endif
+ 			}
+ 		}
+ #endif
+@@ -840,6 +847,11 @@ void ConstructIE(struct rtl8192cd_priv *priv, unsigned char *pucOut, int *usOutL
+ 		{
+ 			if (priv->pmib->dot1180211AuthEntry.dot11IEEE80211W &&
+ 			priv->pmib->dot1180211AuthEntry.dot11EnableSHA256 == TRUE) {
++#ifndef AUTH_SAE
++				/* A604MU: PMKID Count = 0 before BIP (matches length calculation above) */
++				memset(pucBlob, 0, 2);
++				pucBlob += 2;
++#endif
+ 				memcpy(pucBlob, &dot11RSNIGTKSuite, sizeof(DOT11_RSN_IE_SUITE));
+ 			}
+ 		}
+@@ -1092,7 +1104,7 @@ static void CalcGTK(unsigned char *addr, unsigned char *nonce,
+ 	memcpy(keyout, tmp, keyoutlen);
+ }
+ 
+-static int MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
++static int rtl_MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
+ {
+ 	int i;
+ 	for (i = 0 ; i < ulLen ; i++) {
+@@ -1119,14 +1131,14 @@ static void CalcPTK(unsigned char *addr1, unsigned char *addr2,
+ {
+ 	unsigned char data[2 * ETHER_ADDRLEN + 2 * KEY_NONCE_LEN], tmpPTK[128];
+ 
+-	if (MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
++	if (rtl_MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
+ 		memcpy(data, addr1, ETHER_ADDRLEN);
+ 		memcpy(data + ETHER_ADDRLEN, addr2, ETHER_ADDRLEN);
+ 	} else {
+ 		memcpy(data, addr2, ETHER_ADDRLEN);
+ 		memcpy(data + ETHER_ADDRLEN, addr1, ETHER_ADDRLEN);
+ 	}
+-	if (MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
++	if (rtl_MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
+ 		memcpy(data + 2 * ETHER_ADDRLEN, nonce1, KEY_NONCE_LEN);
+ 		memcpy(data + 2 * ETHER_ADDRLEN + KEY_NONCE_LEN, nonce2, KEY_NONCE_LEN);
+ 	} else {
+@@ -5565,7 +5577,7 @@ static void ClientEAPOLKeyRecvd(struct rtl8192cd_priv *priv, struct stat_info *p
+                     }
+                 }
+ 
+-                pkde = (unsigned char *)pkde + (2 + pkde->length);
++                pkde = (struct KDE *)((unsigned char *)pkde + (2 + pkde->length));
+             }
+ 		} else {
+             if (!DecGTK(pStaInfo->EAPOLMsgRecvd, pStaInfo->PTK + PTK_LEN_EAPOLMIC, PTK_LEN_EAPOLENC,
+--- a/drivers/net/wireless/rtl8192fe/8192cd_sme.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_sme.c
+@@ -5458,7 +5458,7 @@ int check_hangup_pci(struct rtl8192cd_priv *priv)
+ 				}
+ 			}
+ 
+-#if 0//defined(CONFIG_WLAN_HAL_8812FE)
++#if defined(CONFIG_WLAN_HAL_8812FE)	// was #if 0: enable TX-DMA-hang detector for 8812F
+ 			if (GET_CHIP_VER(priv) == VERSION_8812F) {
+ 				if(priv->pshare->tx_dma_status & BIT_TXPKTBUF_REQ_ERR){
+ 					priv->pshare->tx_dma_status1 |= priv->pshare->tx_dma_status;
+@@ -5839,7 +5839,11 @@ int check_hangup_pci(struct rtl8192cd_priv *priv)
+ 							threshold = 0;
+ 						#endif
+ 						if (priv->pshare->beacon_pending_cnt++ >= threshold)
+-							beacon_hangup = 1;
++							; /* DIAGNOSTIC (A604MU bring-up): beacon_hangup = 1;
++							 * The beacon-ok counter fails to advance right after AP start on this
++							 * port (fired ~2.6 s after ifup, 2026-12-23) and the recovery
++							 * rtl8192cd_close() then panics (bogus pointer in ksoftirqd).
++							 * Re-enable once the close path / beacon stats are diagnosed. */
+ 					}
+ 					else {
+ 						priv->pshare->beacon_ok_cnt =beacon_ok;
+@@ -10907,7 +10911,7 @@ void pe_pwr_state(struct rtl8192cd_priv *priv, struct stat_info *pstat, unsigned
+ #if 0//defined(CONFIG_VERIWAVE_CHECK)
+ 		if((pfrinfo->pktlen+_CRCLNG_)==32){
+ 			unsigned int crc = 0;
+-			crc = crc32( pframe, pfrinfo->pktlen);
++			crc = rtl_crc32( pframe, pfrinfo->pktlen);
+ 			crc = le32_to_cpu(crc);
+ 			if(memcmp((void*)&crc, (void*)pframe+pfrinfo->pktlen, 4)){
+ 				printk("[%s %d] CRC error!!\n", __FUNCTION__, __LINE__);
+@@ -11390,7 +11394,7 @@ void pwr_state(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ #endif
+ 		if((pfrinfo->pktlen+_CRCLNG_)==32){
+ 			unsigned int crc = 0;
+-			crc = crc32( pframe, pfrinfo->pktlen);
++			crc = rtl_crc32( pframe, pfrinfo->pktlen);
+ 			crc = le32_to_cpu(crc);
+ 			if(memcmp((void*)&crc, (void*)pframe+pfrinfo->pktlen, 4)){
+ 				printk("[%s %d] CRC error!!\n", __FUNCTION__, __LINE__);
+@@ -11438,9 +11442,12 @@ void pwr_state(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+                     //GET_HAL_INTERFACE(priv)->APPSOffloadMACIDPauseHandler(priv, pstat->cmn_info.aid, 1);
+ 
+ #else
+-                    DEBUG_WARN("%s %d client into ps, set MACID sleep AID = %x \n",__FUNCTION__,__LINE__,REMAP_AID(pstat));
++                    /* Do not sleep MACID: clients with aggressive power-save
++                       (toggling PM every second) caused TX pauses and stalls.
++                       Deliver frames to sleeping clients immediately. */
++                    DEBUG_WARN("%s %d client into ps (MACID sleep OFF) AID = %x \n",__FUNCTION__,__LINE__,REMAP_AID(pstat));
+                     DEBUG_WARN("Pwr_state jiffies = %lu \n",jiffies);
+-                    GET_HAL_INTERFACE(priv)->SetMACIDSleepHandler(priv, 1, REMAP_AID(pstat));
++                    /* GET_HAL_INTERFACE(priv)->SetMACIDSleepHandler(priv, 1, REMAP_AID(pstat)); */
+ #endif
+ #ifndef STA_AGING_FUNC_OFFLOAD
+ 					if(pstat->txpause_flag ==0){
+@@ -16653,11 +16660,13 @@ void init_beacon(struct rtl8192cd_priv *priv)
+ 
+     unsigned int	frlen=0;
+     unsigned char	*pbuf=(unsigned char *)priv->beaconbuf;
+-//    unsigned char	*pbssrate=NULL;
+-//    unsigned int	bssrate_len=0;
++#ifndef RTK_NL80211
++    unsigned char *pbssrate = NULL;
++    unsigned int bssrate_len = 0;
++    int ret;
++#endif
+     struct FWtemplate *txfw;
+     struct FWtemplate Temptxfw;
+-//    int ret=0;
+ 
+     unsigned int rate;
+ 
+@@ -21469,11 +21478,13 @@ void issue_asocrsp(struct rtl8192cd_priv *priv, unsigned short status,
+ #endif
+ 
+ 	/*RSNXE*/
++#ifdef RTK_NL80211
+ 	if(priv->rsn_xe_len){
+ 		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+ 		pbuf += priv->rsn_xe_len;
+ 		txinsn.fr_len += priv->rsn_xe_len;
+ 	}
++#endif
+ #ifdef HAPD_OWE
+ 	if(pstat->owe_dh_ie_len){
+ 		log2("include owe_dh_ie");
+@@ -21895,11 +21906,13 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
+ 	}
+ 
+ 	/*RSNXE*/
++#ifdef RTK_NL80211
+ 	if(priv->rsn_xe_len){
+ 		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+ 		pbuf += priv->rsn_xe_len;
+ 		fr_len += priv->rsn_xe_len;
+ 	}
++#endif
+ #ifdef WIFI_WMM
+ 	//Set WMM Parameter Element
+ 	if (QOS_ENABLE && (is_11b_only != 0xf))
+@@ -25586,8 +25599,10 @@ void start_clnt_ss(struct rtl8192cd_priv *priv)
+ #endif
+ 
+     //let vxd can do ss under 5G
++#if defined(SWITCH_CHAN) || defined(UNIVERSAL_REPEATER)	/* A604MU: matches field guard */
+     if(IS_VXD_INTERFACE(priv) && priv->pmib->wscEntry.wsc_enable)
+     	GET_ROOT(priv)->func_backup = GET_ROOT(priv)->pmib->miscEntry.func_off;
++#endif
+ #ifdef DFS
+     if (!priv->pmib->dot11DFSEntry.disable_DFS && is_DFS_channel(priv, priv->site_survey->ss_channel))
+         priv->pmib->dot11DFSEntry.disable_tx = 1;
+@@ -26307,10 +26322,12 @@ void rtl8192cd_ss_timer(unsigned long task_priv)
+ #endif
+ #endif
+ 
++#ifdef RTK_NL80211	/* A604MU: field and abort_scan label exist only with cfg80211 */
+ 	if(priv->pshare->rtk_remain_on_channel){
+ 		P2P_DEBUG("abort ss_timer by rtk_remain_on_channel\n");
+ 		goto abort_scan;
+ 	}
++#endif
+ #if defined(P2P_SUPPORT) && defined(CONFIG_OPENWRT_SDK)
+ 	if (!(priv->drv_state & DRV_STATE_OPEN)){
+ 		P2P_DEBUG("abort ss_timer interface not opened yet\n");
+@@ -29839,7 +29856,7 @@ unsigned int amsduUpperTP(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+ 		return 3*baseTP;
+ 	else if(mimo_mode == RF_2T2R)
+ 		return 2*baseTP;
+-	else if(mimo_mode == RF_1T1R)
++	else  // (mimo_mode == RF_1T1R), A604MU: as in driver 4.0.8
+ 		return baseTP;
+ 
+ }
+@@ -29868,7 +29885,7 @@ unsigned int amsduLowerTP(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+ 		return 3*baseTP;
+ 	else if(mimo_mode == RF_2T2R)
+ 		return 2*baseTP;
+-	else if(mimo_mode == RF_1T1R)
++	else  // (mimo_mode == RF_1T1R), A604MU: as in driver 4.0.8
+ 		return baseTP;
+ 
+ }
+@@ -30332,7 +30349,6 @@ int indicate_l2uf(struct rtl8192cd_priv *priv, unsigned char *src)
+ 		skb->dev = priv->dev;
+ 		//skb->len =  60;
+ 		skb->pkt_type = PACKET_BROADCAST;
+-		skb->from_dev = skb->dev;
+ 		skb->protocol =  htons(ETH_P_802_2);
+  		skb_reset_mac_header(skb);
+ 
+@@ -30829,6 +30845,15 @@ if(p != NULL && *(p+_ASOCREQ_RSN_AKM_type_IE_OFFSET_) == DOT11_AuthKeyType_SAE){
+ 
+ 	pstat->state |= WIFI_ASOC_STATE;
+ 
++	/* Install a static HW L2 entry on the CPU port for this STA; otherwise the
++	 * switch may learn it on LAN1 and send unicast traffic out the wire
++	 * (breaking DHCP). Implemented in rtl819x_eth.c. */
++	{
++		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
++						    int add);
++		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 1);
++	}
++
+ 	if (status != _STATS_SUCCESSFUL_) {
+ 		DRV_RT_TRACE(priv, DRV_DBG_CONN_INFO, DRV_DBG_SERIOUS, "_STATS_RATE_FAIL_\n");
+ 		goto OnAssocReqFail;
+@@ -36631,11 +36656,13 @@ unsigned int issue_assocreq(struct rtl8192cd_priv *priv)
+ 		}
+ 	}
+ 
++#ifdef RTK_NL80211
+ 	if(priv->rsn_xe_len){
+ 		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+ 		pbuf += priv->rsn_xe_len;
+ 		txinsn.fr_len += priv->rsn_xe_len;
+ 	}
++#endif
+ 	if (pmib->dot11SuppReguClassesIE.ielen != 0) {
+ 		memcpy(pbuf, pmib->dot11SuppReguClassesIE.ie, pmib->dot11SuppReguClassesIE.ielen);
+ 		//dump_hex("SUPPORTED_REGULATORY_CLASSES_IE", pbuf, pmib->dot11SuppReguClassesIE.ielen);
+@@ -39381,8 +39408,8 @@ unsigned int OnAssocRsp(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ #ifdef RTK_NL80211
+ 	unsigned char *assocrsp_ie = NULL;
+ 	int assocrsp_ie_len = 0;
+-	unsigned short reason=0;
+ #endif
++	unsigned short reason=0;	/* A604MU: needed without cfg80211 (status check below) */
+ #if defined(CONFIG_RTL_REPORT_LINK_STATUS) && defined(__ECOS)
+ 	int if_idx = -1;
+ #endif
+--- a/drivers/net/wireless/rtl8192fe/8192cd_util.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_util.c
+@@ -3164,6 +3164,15 @@ int	free_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+ 		DEBUG_ERR("illegal free an NULL stat obj\n");
+ 		return FAIL;
+ 	}
++
++	/* Remove the STA's static HW L2 entry (installed on association in
++	 * 8192cd_sme.c). Implemented in rtl819x_eth.c; no-op if absent. */
++	{
++		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
++						    int add);
++		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 0);
++	}
++
+ #ifdef CONFIG_FON
+ 	int idx=wlan_find_idx_by_linux_name(priv->dev->name);
+ 	Fonclient *pFonClient;
+@@ -4865,6 +4874,66 @@ int get_available_channel(struct rtl8192cd_priv *priv)
+ 	return SUCCESS;
+ }
+ 
++/*
++ * A604MU: regulatory channel CAPABILITIES of the chip, for SIOCGIWRANGE (rtl_giwrange).
++ *
++ * get_available_channel() above builds priv->available_chnl from the CURRENT
++ * net_work_type: a 5 GHz radio configured as 2.4 (or not opened yet - driver default
++ * is BGN) publishes only 2.4 channels. iwinfo/LuCI read that list as the hardware
++ * capability, so "5 GHz" and 11ac silently vanish from the UI, and saving ANY LuCI
++ * form (even an SSID rename) then writes band=2g over a working config: a self-lock,
++ * caught on the board 03.09.2026 and again 18.11.2026 (see iwinfo patch 204 comment).
++ *
++ * Capabilities must not depend on the current mode. Report the regulatory plan of
++ * every band the chip supports, from the same static tables get_available_channel
++ * uses. Current band goes first so it stays complete under the wext limit
++ * IW_MAX_FREQUENCIES (32); RU = 13 + 16 = 29 channels, fits whole.
++ *
++ * 5 GHz support is a chip property: VERSION_8812F is dual band, VERSION_8197G is
++ * 2.4 only. band5GSelected is NOT a capability mask: it is a MIB whose default is
++ * all subbands on every chip. Returns the channel count (0 = caller keeps old list).
++ */
++int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max)
++{
++	int reg, i, n = 0, has24 = 1, has5 = 0, cur5;
++
++	reg = priv->pmib->dot11StationConfigEntry.dot11RegDomain;
++	if (reg < DOMAIN_FCC || reg >= DOMAIN_MAX)
++		reg = DOMAIN_FCC;	/* probe-time default, as osdep init uses */
++
++#if defined(CONFIG_WLAN_HAL_8812FE)
++	if (GET_CHIP_VER(priv) == VERSION_8812F)
++		has5 = 1;
++#endif
++#if defined(CONFIG_WLAN_HAL_8822BE)
++	if (GET_CHIP_VER(priv) == VERSION_8822B) {
++		has5 = 1;
++		has24 = 0; /* A604MU: RTL8822BE slot 0 is 5 GHz-only RF */
++	}
++#endif
++
++	cur5 = (priv->pmib->dot11BssType.net_work_type & WIRELESS_11A) != 0;
++
++	if (cur5 && has5) {
++		for (i = 0; i < reg_channel_5g_full_band[reg-1].len && n < max; i++)
++			if (is_available_channel(priv, reg_channel_5g_full_band[reg-1].channel[i]))
++				list[n++] = reg_channel_5g_full_band[reg-1].channel[i];
++	}
++
++	if (has24) {
++		for (i = 0; i < reg_channel_2_4g[reg-1].len && n < max; i++)
++			list[n++] = reg_channel_2_4g[reg-1].channel[i];
++	}
++
++	if (!cur5 && has5) {
++		for (i = 0; i < reg_channel_5g_full_band[reg-1].len && n < max; i++)
++			if (is_available_channel(priv, reg_channel_5g_full_band[reg-1].channel[i]))
++				list[n++] = reg_channel_5g_full_band[reg-1].channel[i];
++	}
++
++	return n;
++}
++
+ void set_rts_protect_all(struct rtl8192cd_priv *priv, unsigned char enable)
+ {
+ 	if (enable)
+@@ -9821,7 +9890,7 @@ int proxy_arp_handle(struct rtl8192cd_priv *priv, struct sk_buff *skb)
+ 					if ((pstat = get_stainfo(priv, newskb->data)) != NULL)
+ 					{
+ 						//struct sk_buff_head *pqueue;
+-					    //struct timer_list *ptimer;
++					    //struct rtl_legacy_timer *ptimer;
+ 					    //void (*timer_hook)(unsigned long task_priv);
+ 
+ 						//if (newskb->dev)
+@@ -11271,22 +11340,22 @@ u8* rtk_get_ie_with_oui(u8 *in_ie, int in_len, u8 ie_to_search, u8* oui_input ,i
+ #ifdef STA_ASSOC_STATISTIC
+ struct tm *get_current_timeInfo ( struct tm * const	tmp, int tz)
+ {
+-	extern void time_to_tm(time_t totalsecs, int offset, struct tm *result);
+-	struct timeval	 time_stamp;
+-	const time_t * const	timep = &time_stamp;
++	/* Linux 6.18: timeval and do_gettimeofday were removed; use timespec64 */
++	struct timespec64  time_stamp;
++	const time64_t * const	timep = &(time_stamp.tv_sec);
+ 	static int padding_digit=0;
+-	static struct timeval time_stamp_prev;	
+-	do_gettimeofday(&time_stamp);
+-	if(time_stamp.tv_sec == time_stamp_prev.tv_sec && time_stamp.tv_usec == time_stamp_prev.tv_usec) {
++	static struct timespec64 time_stamp_prev;
++	ktime_get_real_ts64(&time_stamp);
++	if(time_stamp.tv_sec == time_stamp_prev.tv_sec && time_stamp.tv_nsec == time_stamp_prev.tv_nsec) {
+ 		if(padding_digit<9)
+ 			padding_digit++;
+ 	} else {
+ 		padding_digit=0;
+-		memcpy(&time_stamp_prev, &time_stamp, sizeof(struct timeval));
++		memcpy(&time_stamp_prev, &time_stamp, sizeof(struct timespec64));
+ 	}	
+ 	memset(tmp, 0, sizeof(struct tm));
+-	time_to_tm(*timep, SECSPERHOUR *tz, tmp);
+-	tmp->tm_yday = time_stamp.tv_usec/1000 + padding_digit;
++	time64_to_tm(*timep, SECSPERHOUR *tz, tmp);
++	tmp->tm_yday = (time_stamp.tv_nsec/1000)/1000 + padding_digit;
+ 	return tmp;
+ }
+ #endif
+@@ -13662,7 +13731,12 @@ int ap_neighbor_add(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ }
+ #endif
+ 
+-#if defined(CONFIG_WLAN_HAL_8197F) && defined(__OSK__)
++/* __OSK__ dropped from the vendor guard: the callers (8192cd_hw.c board-type
++ * init, 8192cd_proc.c chip string) are guarded by CONFIG_WLAN_HAL_8197F only,
++ * so in a plain Linux-module build the reference existed without this
++ * definition (modpost: "rtl819x_bond_option" undefined). The bond option
++ * (97FN/97FS/97FB package strap) is needed for 8197F package-type detection. */
++#if defined(CONFIG_WLAN_HAL_8197F)
+ 
+ #define SYSTEM_REG_BASE 	0xB8000000
+ #define BSP_BOND_OPTION		(SYSTEM_REG_BASE + 0xC)
+--- a/drivers/net/wireless/rtl8192fe/core/8192cd_core_rx.c
++++ b/drivers/net/wireless/rtl8192fe/core/8192cd_core_rx.c
+@@ -5066,10 +5066,10 @@ static int process_datafrme(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrin
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+ 			if (priv->pmib->dot11OperationEntry.guest_access && priv->pmib->dot11OperationEntry.guest_access!=2)
+ 			{
+-				pskb->__unused = 0xe5;
++				RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #ifdef CONFIG_RTK_MESH
+ 				if (priv->pmib->dot11OperationEntry.guest_access == 2)
+-					pskb->__unused = 0;
++					RTL_SKB_GUEST_MARK(pskb, 0);
+ #endif
+ 			}
+ #endif
+@@ -5225,7 +5225,7 @@ mcast_netif_rx:
+ 							{
+ 								if(is_dest_mesh_dev_tx(da))
+ 									{
+-										pskb->__unused = 0;
++										RTL_SKB_GUEST_MARK(pskb, 0);
+ 								}
+ 								else
+ 								{
+@@ -5251,13 +5251,13 @@ mcast_netif_rx:
+ #endif
+ 					}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+-					pskb->__unused = 0xe5;
++					RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #endif
+ 					//printk("guest packet, addr: %0x2:%02x:%02x:%02x:%02x:%02x\n",da[0],da[1],da[2],da[3],da[4],da[5]);
+ 				}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+ 				else
+-					pskb->__unused = 0;
++					RTL_SKB_GUEST_MARK(pskb, 0);
+ #endif
+ #if (defined(RTK_MULTI_AP) && (EASYMESH_VERSION >= MULTI_AP_VERSION(2,0,0)))
+ 	if (GET_MAP_PROFILE(priv) == MAP_PROFILE_TWO) {
+@@ -5326,7 +5326,7 @@ mcast_netif_rx:
+ 					}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))					
+ 					else
+-						pskb->__unused = 0xe5;
++						RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #endif					
+ 				}
+ #endif
+@@ -6030,7 +6030,7 @@ __IRAM_IN_865X
+ 		unsigned long txb = 0; /* Current tx bytes */
+ 		unsigned long totalb = 0; /* Total tx/rx bytes */
+ 		struct net_device_stats *ns;
+-		extern struct timer_list G5_rx_drop_timer;
++		extern struct rtl_legacy_timer G5_rx_drop_timer;
+ #endif
+ 	/*AR018*/
+ 	unsigned char	*pbuf=0;
+@@ -7365,7 +7365,7 @@ int rtl8192cd_rx_dispatch_offload(struct rtl8192cd_priv *priv, struct rx_frinfo
+ 
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+ 			if (priv->pmib->dot11OperationEntry.guest_access)
+-				pskb->__unused = 0xe5;
++				RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #endif
+ 
+ #ifdef __KERNEL__
+@@ -7537,13 +7537,13 @@ mcast_netif_rx_go:
+ 						return FAIL;
+ 					}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+-					pskb->__unused = 0xe5;
++					RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #endif
+ 					//printk("guest packet, addr: %0x2:%02x:%02x:%02x:%02x:%02x\n",da[0],da[1],da[2],da[3],da[4],da[5]);
+ 				}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
+ 				else
+-					pskb->__unused = 0;
++					RTL_SKB_GUEST_MARK(pskb, 0);
+ #endif
+ 
+ #ifdef __LINUX_2_6__
+@@ -7599,7 +7599,7 @@ mcast_netif_rx_go:
+ 					}
+ #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))					
+ 					else
+-						pskb->__unused = 0xe5;
++						RTL_SKB_GUEST_MARK(pskb, 0xe5);
+ #endif					
+ 				}
+ #endif
+@@ -9051,6 +9051,16 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+ 	cur_host_idx = cur_q->cur_host_idx;
+ 	hw_idx       = cur_q->hw_idx;
+ 
++	/* A604MU (captured crash 2026-12-23): an out-of-range ring index read
++	 * rx_infoL[] past NUM_RX_DESC and the recovery path dereferenced the
++	 * garbage. Clamp into the array before any rx_infoL access. */
++	if (cur_host_idx < 0 || cur_host_idx >= NUM_RX_DESC) {
++		printk("rtl88XX_rx_isr: OOB cur_host_idx %d (max %d), reset\n",
++		       cur_host_idx, NUM_RX_DESC - 1);
++		cur_host_idx = 0;
++		cur_q->cur_host_idx = 0;
++	}
++
+ 	while (cur_host_idx != hw_idx)
+ 	{
+ #if defined(CP3_WIFI_RX) && defined(TAROKO_0)	
+@@ -9109,26 +9119,36 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+ #if 1
+ 		if ((((unsigned long)pskb & 0x80000000) != 0x80000000) || 
+ 			(((unsigned long)pskb->data & 0x80000000) != 0x80000000)|| (pskb->end < pskb->head)) {
+-			panic_printk("[%s %d][%s] skb: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb);
+-			if (pskb->data == NULL) {
+-				panic_printk("[%s %d][%s] skb->data: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+-			} else {
+-				panic_printk("[%s %d][%s] skb->data: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->data);
+-			}
+-			if (pskb->head == NULL) {
+-				panic_printk("[%s %d][%s] skb->head: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+-			} else {
+-				panic_printk("[%s %d][%s] skb->head: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->head);
+-			}
+-			if (pskb->tail == NULL) {
+-				panic_printk("[%s %d][%s] skb->tail: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+-			} else {
+-				panic_printk("[%s %d][%s] skb->tail: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->tail);
+-			}
+-			if (pskb->end == NULL) {
+-				panic_printk("[%s %d][%s] skb->end: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
++			/* A604MU (captured crash 2026-12-23): when pskb itself is an
++			 * invalid pointer (corrupted ring slot), the vendor diagnostics
++			 * below dereference pskb->data/head/tail/end and crash on the
++			 * very corruption they exist to recover from. Print them only
++			 * when pskb is a plausible kernel address; otherwise go straight
++			 * to the realloc recovery. */
++			if (((unsigned long)pskb & 0x80000000) == 0x80000000) {
++				panic_printk("[%s %d][%s] skb: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb);
++				if (pskb->data == NULL) {
++					panic_printk("[%s %d][%s] skb->data: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
++				} else {
++					panic_printk("[%s %d][%s] skb->data: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->data);
++				}
++				if (pskb->head == NULL) {
++					panic_printk("[%s %d][%s] skb->head: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
++				} else {
++					panic_printk("[%s %d][%s] skb->head: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->head);
++				}
++				if (pskb->tail == NULL) {
++					panic_printk("[%s %d][%s] skb->tail: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
++				} else {
++					panic_printk("[%s %d][%s] skb->tail: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->tail);
++				}
++				if (pskb->end == NULL) {
++					panic_printk("[%s %d][%s] skb->end: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
++				} else {
++					panic_printk("[%s %d][%s] skb->end: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->end);
++				}
+ 			} else {
+-				panic_printk("[%s %d][%s] skb->end: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->end);
++				printk_ratelimited(KERN_WARNING "rtl8192cd: rx_isr invalid pskb %px idx %d, realloc\n", pskb, cur_host_idx);
+ 			}
+ 
+ 			new_skb = rtl_dev_alloc_skb(priv, RX_BUF_LEN, _SKB_RX_, 0);
+@@ -10113,7 +10133,16 @@ rx_reuse:
+ rx_done:
+ 
+ 		{
+-			cur_host_idx = (cur_q->cur_host_idx + 1) % cur_q->total_rxbd_num;
++			/* A604MU: keep the index inside rx_infoL[] whatever total_rxbd_num
++			 * holds (0 would be a modulo-by-zero; > NUM_RX_DESC an OOB read —
++			 * see the NUM_RX_DESC_2G fix in 8192cd_cfg.h and the crash note at
++			 * the loop entry). */
++			unsigned int wrap = cur_q->total_rxbd_num;
++			if (wrap == 0 || wrap > NUM_RX_DESC)
++				wrap = NUM_RX_DESC;
++			cur_host_idx = (cur_q->cur_host_idx + 1) % wrap;
++			if (cur_host_idx >= NUM_RX_DESC)
++				cur_host_idx = 0;
+ 			cur_q->cur_host_idx = cur_host_idx;
+ 		}
+ 
+--- a/drivers/net/wireless/rtl8192fe/core/8192cd_core_tx.c
++++ b/drivers/net/wireless/rtl8192fe/core/8192cd_core_tx.c
+@@ -14270,7 +14270,10 @@ __inline__ static int rtl8192cd_swq_dequeue(struct rtl8192cd_priv *priv, struct
+ 		}
+ 	}
+ 	
+-	if (pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)
++	/* A604MU: RTL8197F lacks MAC_FUN_HW_SUPPORT_TX_AMSDU so PTxDMAAMSDU88XX is
++	 * NULL; match 8192cd_tx.c:2308 / line 11529 and skip SWQ A-MSDU on chips
++	 * without TX A-MSDU DMA (otherwise SetTxBufferDesc88XX panics at 0x08). */
++	if (IS_SUPPORT_TX_AMSDU(priv) && pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)
+ #ifdef MULTI_MAC_CLONE
+ 		&& !((OPMODE & WIFI_STATION_STATE) && IS_VXD_INTERFACE(priv) && priv->pmib->ethBrExtInfo.macclone_enable)
+ #endif
+@@ -14516,7 +14519,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ #endif
+ 
+ #if (MU_BEAMFORMING_SUPPORT == 1)
+-    struct stat_info *psta_mu = pstat ? pstat->muPartner : NULL;
++    struct stat_info *psta_mu = pstat ? pstat->muPartner[0] : NULL;
+ #endif
+ 
+ 	pri = skb->cb[_SKB_CB_PRIORITY];

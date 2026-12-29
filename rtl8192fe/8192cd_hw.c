@@ -9,8 +9,7 @@
  */
 
 #define _8192CD_HW_C_
-/* Was `#define _printk printk`; in Linux 6.x printk expands to _printk,
- * causing a recursive macro loop. */
+#define _printk printk
 
 #ifdef __KERNEL__
 #include <linux/module.h>
@@ -51,6 +50,10 @@
 #endif
 
 #if defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_SOC_ENABLE_EFUSE)
+#include "./efuse.h"
+#endif
+
+#if defined(CONFIG_WLAN_HAL_8197G)
 #include "./efuse.h"
 #endif
 
@@ -1281,11 +1284,11 @@ static int get_chnl_lmt_dot_new(struct rtl8192cd_priv *priv, unsigned char *line
 		//printk("found idx\n");
 		goto find_idx;
 	}
-	else if (!memcmp(line_head,"CH0",3)) {
+	else if (!memcmp(line_head,"CH0",3) || !memcmp(line_head,"ch0",3)) {
 		//printk("found channel\n");
 		ch = line_head+3;
 	}
-	else if (!memcmp(line_head,"CH",2)) {
+	else if (!memcmp(line_head,"CH",2) || !memcmp(line_head,"ch",2)) {
 		//printk("found channel\n");
 		ch = line_head+2;
 	}
@@ -5917,7 +5920,7 @@ unsigned char cancel_degrade_power(struct rtl8192cd_priv *priv)
 			root_priv = GET_ROOT(priv);
 	
 		if (root_priv->pmib->miscEntry.func_off == 2) {
-			root_priv->pmib->miscEntry.func_off = 0;
+			root_priv->pmib->miscEntry.func_off = root_priv->func_off_backup;
 		#if defined(CONFIG_PE_ENABLE)
 			if(root_priv->pshare->rf_ft_var.manual_pe_enable) {
 				pe_var_set(root_priv, VAR_func_off);
@@ -5929,7 +5932,7 @@ unsigned char cancel_degrade_power(struct rtl8192cd_priv *priv)
 		for (i = 0; i < RTL8192CD_NUM_VWLAN; i++) {
 			pvap_priv = root_priv->pvap_priv[i];
 			if (pvap_priv->pmib->miscEntry.func_off == 2) {
-				pvap_priv->pmib->miscEntry.func_off = 0;
+				pvap_priv->pmib->miscEntry.func_off = pvap_priv->func_off_backup;
 			#if defined(CONFIG_PE_ENABLE)
 				if(root_priv->pshare->rf_ft_var.manual_pe_enable) {
 					pe_var_set(pvap_priv, VAR_func_off);
@@ -6756,12 +6759,12 @@ int Read_PG_File(struct rtl8192cd_priv *priv, int reg_file, int table_number,
 #endif
 
 #if !defined(WLAN_REG_FW_RAM_REFINE) || !defined(__ECOS)
-	if ((macreg_table= kmalloc(PHY_REG_PG_SIZE, GFP_ATOMIC)) == NULL) {
+	if ((macreg_table= (struct MacRegTable *)kmalloc(PHY_REG_PG_SIZE, GFP_ATOMIC)) == NULL) {
 		panic_printk("%s(): not enough memory\n", __FUNCTION__);
 		return -1;
 	}
 	
-	if ((phyreg_table= kmalloc(PHY_REG_SIZE, GFP_ATOMIC)) == NULL) {
+	if ((phyreg_table= (struct PhyRegTable *)kmalloc(PHY_REG_SIZE, GFP_ATOMIC)) == NULL) {
 		panic_printk("%s(): not enough memory\n", __FUNCTION__);
 		if(macreg_table)
 			kfree(macreg_table);
@@ -7510,8 +7513,16 @@ int PHY_ConfigBBWithParaFile(struct rtl8192cd_priv *priv, int reg_file)
 #endif
 #endif
 			{
-				GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_SIZE, (pu1Byte)&read_bytes);
-				GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_START, (pu1Byte)&next_head);
+#ifdef PWR_BY_RATE_92E_PG_OLD
+				if(priv->pshare->rf_ft_var.pwr_by_rate_old){
+					GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_OLD_SIZE, (pu1Byte)&read_bytes);
+					GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_OLD_START, (pu1Byte)&next_head);
+				}else
+#endif
+				{
+					GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_SIZE, (pu1Byte)&read_bytes);
+					GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_PHYREGFILE_PG_START, (pu1Byte)&next_head);					
+				}
 			}
 #if defined(CONFIG_WLAN_HAL)
 			if(IS_HAL_CHIP(priv)) {
@@ -8767,12 +8778,10 @@ void SwChnl(struct rtl8192cd_priv *priv, unsigned char channel, int offset)
 #endif
 
 
-#ifdef RTK_NL80211	/* A604MU: field exists only with cfg80211 */
     if(priv->pshare->rtk_remain_on_channel){
         NDEBUG2("deny by rtk_remain_on_channel\n");
         return;
     }
-#endif
 
 #if defined(CONFIG_RTL_8812_SUPPORT) || defined(CONFIG_WLAN_HAL_8822BE)|| defined(CONFIG_WLAN_HAL_8881A)|| defined(CONFIG_WLAN_HAL_8814AE)
 		if ((GET_CHIP_VER(priv) == VERSION_8812E)||(GET_CHIP_VER(priv) == VERSION_8822B)||(GET_CHIP_VER(priv) == VERSION_8881A) || (GET_CHIP_VER(priv) == VERSION_8814A)) {	
@@ -10074,6 +10083,10 @@ s1Byte PwrPercent2PwrLevel(int percentage)
 	const s1Byte pwrlevel_diff[9] = { -40, -34, -30, -28, -26, -24, -23, -22, -21};	// for < 10% case
 	int i;
 
+	if (percentage < 25) {
+		percentage = 25;
+	}
+
 	for (i = 0; i < ARRAYSIZE(percent_threshold); ++i) {
 		if (percentage >= percent_threshold[i]) {
 			return (s1Byte) - i;
@@ -10082,7 +10095,11 @@ s1Byte PwrPercent2PwrLevel(int percentage)
 
 	if (percentage < 1) percentage = 1;
 
-	return pwrlevel_diff[percentage - 1];
+	if (percentage < 10) {
+		return pwrlevel_diff[percentage - 1];
+	}
+
+	return 0;
 }
 #endif
 
@@ -17355,23 +17372,11 @@ int rtl8192cd_init_hw_PCI(struct rtl8192cd_priv *priv)
         #endif //CONFIG_WLAN_HAL_8814BE    
         #ifdef CONFIG_WLAN_HAL_8197F
     	if(GET_CHIP_VER(priv) == VERSION_8197F) {
-            /* A604MU: the board's 2.4G XTAL is 40 MHz — SYS STRAP bit24
-             * (0xb8000008 = 0x41258ee0) is set, which is exactly the bit the
-             * vendor's CONFIG_AUTO_PCIE_PHY_SCAN branch reads for 8197F.
-             * Without this the non-scan path picked 25M (CONFIG_PHY_EAT_40MHZ
-             * undefined) and the radio came up with TX/RX completely dead
-             * (FW running, channel-energy metering alive, zero packets —
-             * captured 2026-12-23). Force 40M here rather than defining the
-             * global flag: CONFIG_PHY_EAT_40MHZ also rewrites the PCIe PHY
-             * clock setup in 8192cd_host.c, which would touch the working
-             * 5G path. */
-            ClkSel = XTAL_CLK_SEL_40M;
-        #ifdef CONFIG_PHY_EAT_40MHZ
+            #ifdef CONFIG_PHY_EAT_40MHZ
     		ClkSel = XTAL_CLK_SEL_40M;
-        #else	
+            #else	
     		ClkSel = XTAL_CLK_SEL_25M;
-        #endif
-            ClkSel = XTAL_CLK_SEL_40M; /* A604MU override — see above */
+            #endif
         }
         else 
         #endif //CONFIG_WLAN_HAL_8197F
@@ -17654,6 +17659,7 @@ int rtl8192cd_init_hw_PCI(struct rtl8192cd_priv *priv)
 	if(GET_CHIP_VER(priv) == VERSION_8197G) {
         priv->pshare->phw->NumTotalRFPath = 2;
 		config_phydm_parameter_init_8197g(ODMPTR, ODM_PRE_SETTING);
+		load_efuse_data_to_reg();
 	}
 #endif
 
@@ -32846,7 +32852,16 @@ void ReadEFuseByte(struct rtl8192cd_priv *priv, unsigned short _offset, unsigned
 		}
 	}
 #endif
-	
+
+#if defined(CONFIG_WLAN_HAL_8197G)
+	if(GET_CHIP_VER(priv) == VERSION_8197G)
+	{
+		value32 = read_efuse_byte(_offset);
+		*pbuf = (unsigned char)(value32 & 0xff);
+		return;
+	}
+#endif
+
 	//Write Address
 	RTL_W8(EFUSE_CTRL + 1, (_offset & 0xff));
 	readbyte = RTL_R8(EFUSE_CTRL + 2);

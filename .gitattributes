@@ -1,2 +1,5 @@
 # Unified diffs preserve the vendor's whitespace and prefix context with a space.
 patches/rtl8192fe/*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab
+# Preserve the original archive and the radio input bytes on every checkout.
+rtl8192fe/** -text -whitespace
+files/rtl8192fe/8822B/** -text -whitespace

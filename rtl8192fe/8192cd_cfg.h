@@ -271,9 +271,7 @@
 //#endif
 #endif
 
-/* A604MU: IPv6/PPPoE Wi-Fi passthrough pulls legacy /proc file_operations and
- * dev_addr writes; disabled here. */
-#if !defined(__ECOS) && !(defined(CONFIG_OPENWRT_SDK) && defined(__LINUX_3_10__)) && !defined(__OSK__) && !defined(A604MU_NO_PASSTHRU) /*eric-sync ??*/
+#if !defined(__ECOS) && !(defined(CONFIG_OPENWRT_SDK) && defined(__LINUX_3_10__)) && !defined(__OSK__) /*eric-sync ??*/
 #define CONFIG_RTL_CUSTOM_PASSTHRU
 #endif
 
@@ -440,7 +438,7 @@
 //-------------------------------------------------------------
 // Debug function
 //-------------------------------------------------------------
-#define _DEBUG_RTL8192CD_		// diagnostics via debug_* MIBs; masks default to 0 (quiet)
+//#define _DEBUG_RTL8192CD_		// defined when debug print is used
 #define _IOCTL_DEBUG_CMD_		// defined when read/write register/memory command is used in ioctl
 //#define _AMPSDU_AMSDU_DEBUG_		// defined when debug for ampdu_amsdu
 #define ADAPTIVITY_STATS_DEBUG		// stats for adaptivity
@@ -979,7 +977,7 @@
 
 #ifdef CONFIG_AX1500
 /*USDK ENV, define RTK_NL80211 here*/
-#ifdef	CONFIG_BACKPORTED_CFG80211
+#if defined(CONFIG_BACKPORTED_CFG80211) || defined(CONFIG_BACKPORT_CFG80211)
 #define RTK_NL80211 1
 	/*
 	These CFG_XXX_API diff between linux base and backport base ,
@@ -1109,10 +1107,9 @@
 
 
 /*20210324 wpa_supplicant mode SAE support(client mode)*/
-/* A604MU: built without cfg80211 (configured via rtlmib/SIOCDEVPRIVATE), so
- * enable wpa_supplicant SAE only when RTK_NL80211 is enabled. */
-#ifdef RTK_NL80211
 #define SUPPORT_WPAS_SAE
+#ifndef RTK_NL80211
+#error SUPPORT_WPAS_SAE must under RTK_NL80211 has enabled
 #endif
 #define NOP	((void)0)
 #if 1
@@ -1746,11 +1743,7 @@
 #define TXPWR_LMT_8814A
 #endif
 #ifdef CONFIG_WLAN_HAL_8197F
-/* This drop ships no data_TXPWR_LMT_8197Fmp* tables (the RTL8197F reference, from
- * which the 8197F HAL was ported, also lacks them). Defining TXPWR_LMT_8197F makes
- * Hal8197FGen.c #include nonexistent files, so run 8197F without the HW TX-power-
- * limit tables. 8197G/8822B keep theirs (Data/8197G, Data/8822B). */
-/* #define TXPWR_LMT_8197F */
+#define TXPWR_LMT_8197F
 #endif
 #ifdef CONFIG_WLAN_HAL_8198F
 #define TXPWR_LMT_8198F
@@ -1782,6 +1775,11 @@
 
 #if 0
 #define PWR_BY_RATE_92E_HP
+#endif
+
+// Config for AX12v1 old EU
+#ifdef CONFIG_OLD_PWR_BY_RATE
+#define PWR_BY_RATE_92E_PG_OLD
 #endif
 
 //-------------------------------------------------------------
@@ -2245,15 +2243,7 @@
 /* some definitions in 8192cd driver, we set them as NULL definition */
 /*********************************************************************/
 #ifdef USE_RTL8186_SDK
-#if defined(A604MU_BUILTIN)
-/*
- * A604MU: the vendor kernel placed .iram-rtkwlan in IRAM via its linker
- * script; upstream Linux 6.18 has no such section ("unplaced orphan section"),
- * so place code in regular .text.
- */
-#define __DRAM_IN_865X
-#define __IRAM_IN_865X
-#elif defined(CONFIG_WIRELESS_LAN_MODULE) || defined(CONFIG_RTL_8198C) || defined(CONFIG_RTL_8197F) || defined(CONFIG_RTL_8197G)
+#if defined(CONFIG_WIRELESS_LAN_MODULE) || defined(CONFIG_RTL_8198C) || defined(CONFIG_RTL_8197F) || defined(CONFIG_RTL_8197G)
 #define __DRAM_IN_865X
 #define __IRAM_IN_865X		__attribute__ ((section(".iram-rtkwlan")))
 #else
@@ -2526,9 +2516,7 @@
 //#ifdef RX_BUFFER_GATHER
 //#undef RX_BUFFER_GATHER
 //#endif
-#ifndef POWER_PERCENT_ADJUSTMENT
 #define POWER_PERCENT_ADJUSTMENT
-#endif
 
 // If the CPU's crystal is shared with WIFI, unmark this line
 #ifdef CONFIG_DEV_xDSL
@@ -2549,6 +2537,8 @@
 //#define TRXBD_CACHABLE_REGION
 
 #endif //NOT_RTK_BSP
+
+#define POWER_PERCENT_ADJUSTMENT
 
 #ifdef SUPPORT_TX_SWQ_AMSDU
 #undef SUPPORT_TX_AMSDU_SMALL_PKTS_ONLY
@@ -2693,6 +2683,10 @@
 #endif // CONFIG_RTL8672
 
 #define WLAN_READ_FILE_REFINE	
+
+#ifdef CONFIG_WLAN_LOAD_PHYREG_BASED_ON_REGION
+#define WLAN_LOAD_PHYREG_BASED_ON_REGION
+#endif
 
 #if (defined(CONFIG_NET_PCI) && defined(NOT_RTK_BSP)) || defined(CONFIG_RTL8192CD_MODULE)
 #define WLAN_RSV_BUF
@@ -3194,9 +3188,7 @@
 #ifdef RTK_SYSLOG_SUPPORT
 	extern int wlanlog_printk(const char *fmt, ...);
 #else
-#ifndef scrlog_printk /* A604MU: 8198F/8197G define scrlog_printk as printk */
 	extern int scrlog_printk(const char * fmt, ...);
-#endif
 #endif
 #ifdef CONFIG_RTK_MESH
 /*
@@ -3537,13 +3529,7 @@
 #ifdef CONFIG_RTL_NFJROM_MP
 	#define NUM_RX_DESC_2G NUM_RX_DESC
 #elif (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8822BE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8821CE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8822CE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8812FE)) 
-	/* A604MU: was 400 — the vendor's ring-depth tuning for their reference
-	 * board ("wlan1 97F"). In THIS tree rx_infoL[] is NUM_RX_DESC-sized
-	 * (core_hw.h) and rxBDNum = NUM_RX_DESC (InitWlanBuffer88XX_V1), so a
-	 * 400-entry ring reads/writes past the array: captured crash 2026-12-23
-	 * showed rx_infoL[397] yielding 0x06060606 -> RX ISR deref panic.
-	 * Keep the 2G ring equal to the array size. */
-	#define NUM_RX_DESC_2G NUM_RX_DESC
+	#define NUM_RX_DESC_2G 400  /* wlan1 97F */
 #elif defined(CONFIG_WLAN_HAL_8192EE) && defined(CONFIG_WLAN_HAL_8822BE)
 	#define NUM_RX_DESC_2G 512  /* wlan1 92E */
 #else
@@ -3621,9 +3607,6 @@
     #define NUM_STAT		(RTL8188E_NUM_STAT - 1)
 #elif defined(__ECOS)
     #define NUM_STAT		(32 - 1)    	
-#elif defined(A604MU_NUM_STAT)
-	/* A604MU: clients per radio, see a604mu.mk */
-	#define NUM_STAT		A604MU_NUM_STAT
 #elif defined(CONFIG_RTL_SHRINK_MEMORY_SIZE)
 	#define NUM_STAT		16	// for reduce ram size 
 #else
@@ -3688,7 +3671,7 @@
 #define ASSOC_TO		RTL_SECONDS_TO_JIFFIES(5)
 #define FRAG_TO			RTL_SECONDS_TO_JIFFIES(20)
 #define SS_TO_SYN			RTL_MILISECONDS_TO_JIFFIES(50)
-#define SS_TO			RTL_MILISECONDS_TO_JIFFIES(50)
+#define SS_TO			RTL_MILISECONDS_TO_JIFFIES(120)
 #define SS_PSSV_TO		RTL_MILISECONDS_TO_JIFFIES(120)			// passive scan for 120 ms
 
 
@@ -4514,24 +4497,6 @@
 #define MIN_RX_BUF_LEN  			3000
 #endif
 #endif
-
-/* A604MU / RTL8812F (PCI 10ec:f812): RX buffer must hold a whole A-MSDU
- * (up to 3839B + headers). With smaller buffers every A-MSDU goes through
- * the RX_BUFFER_GATHER assembly (get_subframe), which starves under load
- * and discards frames -> TCP RTO stalls, UP ~50-100 Mbps instead of ~500.
- * Proven 18.11.2026: amsdu=0 (A-MSDU off) -> UP 450-559, zero discards.
- * This override keeps A-MSDU enabled and bypasses gather by sizing buffers
- * above max A-MSDU. Applies to both radios (_1 = wlan1).
- * RAM: NUM_RX_DESC * 4600 per radio. Verify: /proc/wlan1/rxdesc Dword0
- * buffer-size field ~4400 (was ~2400 with 2600-byte buffers). */
-#undef MAX_RX_BUF_LEN
-#undef MIN_RX_BUF_LEN
-#undef MAX_RX_BUF_LEN_1
-#undef MIN_RX_BUF_LEN_1
-#define MAX_RX_BUF_LEN   4600
-#define MIN_RX_BUF_LEN   4600
-#define MAX_RX_BUF_LEN_1 4600
-#define MIN_RX_BUF_LEN_1 4600
 
 #ifdef CONFIG_WLAN_HAL
 #define PRE_ALLOCATED_HDR		(NUM_TX_DESC * 5)

@@ -61,7 +61,7 @@ struct __queue {
 typedef struct __queue _queue;
 #endif
 typedef unsigned long _irqL;
-typedef struct rtl_legacy_timer _timer;
+typedef struct timer_list _timer;
 typedef struct net_device * _nic_hdl;
 
 #ifndef FIELD_OFFSET

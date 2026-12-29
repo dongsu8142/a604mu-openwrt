@@ -1552,12 +1552,12 @@ _compute_loop_back_gain_path_a(
 )
 {
 	/* compute loopback gain */
-	/* hex2dec() used for tmp_lb_gain converts two's-complement hex (s11.10) to decimal:
-	* e.g. 1: d00[10:0] = 0x3ff -> hex2dec(0x3ff) = 1023,
-	* e.g. 2: d00[10:0] = 0x400 -> hex2dec(0x400) = -1024,
-	* e.g. 3: d00[10:0] = 0x0A9 -> hex2dec(0x0A9) = 169,
-	* e.g. 4: d00[10:0] = 0x54c -> hex2dec(0x54c) = -692,
-	* e.g. 5: d00[10:0] = 0x7ff -> hex2dec(0x7ff) = -1, */
+	/* 計算tmp_lb_gain 用到的function hex2dec() 是將 twos complement的十六進位轉成十進位, 十六進位的格式為s11.10
+	* 舉例1, d00[10:0] = h'3ff, 經過 hex2dec(h'3ff) = 1023,
+	* 舉例2, d00[10:0] = h'400, 經過 hex2dec(h'400) = -1024,
+	* 舉例3, d00[10:0] = h'0A9, 經過 hex2dec(h'0A9) = 169,
+	* 舉例4, d00[10:0] = h'54c, 經過 hex2dec(h'54c) = -692,
+	* 舉例5, d00[10:0] = h'7ff, 經過 hex2dec(h'7ff) = -1, */
 	u32 reg0xd00_26_16 = odm_get_bb_reg(dm, R_0xd00, 0x7FF0000);
 	u32 reg0xd00_10_0  = odm_get_bb_reg(dm, R_0xd00, 0x7FF);
 
@@ -1587,16 +1587,16 @@ _fine_tune_loop_back_gain_path_a(
 		/* RF setting */
 		odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, dpk_tx_agc);
 		odm_write_4byte(dm, 0x82c, 0x802083dd);
-		/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+		/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 		odm_write_4byte(dm, 0xc90, 0x0101f018);
 
 		/* one shot */
 		odm_write_4byte(dm, 0xcc8, 0x800c5599);
 		odm_write_4byte(dm, 0xcc8, 0x000c5599);
-		/* delay 50 ms to ensure the PA Scan function completes */
+		/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 		delay_ms(50);
 
-		/* reg82c[31] = 0 --> switch to page C */
+		/* reg82c[31] = 0 --> 切到 page C */
 		odm_write_4byte(dm, 0x82c, 0x002083dd);
 		odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -1642,7 +1642,7 @@ _dpk_init_path_a(
 	/* TX pause */
 	odm_write_1byte(dm, 0x522, 0x7f);
 
-	/* reg82c[31] = 0, switch to page C */
+	/* reg82c[31] = b'0, 切換到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
 	/* AFE setting */
@@ -1650,7 +1650,7 @@ _dpk_init_path_a(
 	odm_write_4byte(dm, 0xc60, 0x77777777);
 	odm_write_4byte(dm, 0xc64, 0x77777777);
 
-	/* switch external TRSW to TX */
+	/* external TRSW 切到 T */
 	odm_write_4byte(dm, 0xcb0, 0x77777777);
 	odm_write_4byte(dm, 0xcb4, 0x01000077);
 
@@ -1666,7 +1666,7 @@ _dpk_init_path_a(
 	/* r_gothrough_iqkdpk */
 	odm_write_4byte(dm, 0xc94, 0x0100005D);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* IQK Amp off */
@@ -1700,7 +1700,7 @@ _dpk_init_path_a(
 	odm_write_4byte(dm, 0xc78, 0x00bb00be);
 	odm_write_4byte(dm, 0xc7c, 0x00b500b8);
 
-	/* reg82c[31] = 0, switch to page C */
+	/* reg82c[31] = b'0, 切換到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
 	cali_info->is_dpk_fail = false;
@@ -1727,27 +1727,27 @@ _dpk_adjust_rf_gain_path_a(
 	/* PGA gain: RF reg8f[14:13] */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x8f, RFREGOFFSETMASK, 0x8a001);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
 	odm_write_4byte(dm, 0xc94, 0xf76c9f84);
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
 	odm_write_4byte(dm, 0xcc4, 0x11838000);
-	odm_set_bb_reg(dm, R_0xcd4, 0xFFF000, 0x100);  /* set cd4[23:12] to 0x100, preserving all other bits
-     * Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	odm_set_bb_reg(dm, R_0xcd4, 0xFFF000, 0x100);  /* 將cd4[23:12] 改成 h'100, 其它位元請保留原值不要寫到
+     * 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xc90, 0x0101f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xcc8, 0x800c5599);
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
 	/* read back Loopback Gain */
 	odm_write_4byte(dm, 0xcb8, 0x09000000);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -1786,10 +1786,10 @@ _dpk_gain_loss_to_find_tx_agc_path_a(
 	/* RF setting */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x50bfc);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
-	/* regc20[15:13] = dB_sel: tells Gain Loss function to find the TX AGC matching the target PA gain loss. */
+	/* regc20[15:13] = dB sel, 告訴 Gain Loss function 去尋找 dB_sel 所設定的PA gain loss目標所對應的 Tx AGC 為何. */
 	/* dB_sel = b'000 ' 1.0 dB PA gain loss */
 	/* dB_sel = b'001 ' 1.5 dB PA gain loss */
 	/* dB_sel = b'010 ' 2.0 dB PA gain loss */
@@ -1804,27 +1804,27 @@ _dpk_gain_loss_to_find_tx_agc_path_a(
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
 	odm_write_4byte(dm, 0xcc4, 0x148b8000);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xc90, 0x0401f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xcc8, 0x800c5599);
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
 	/* read back Loopback Gain */
-	/* Read back in d00[3:0] which TX AGC setting matches the configured dB_sel gain loss */
-	/* read d00[3:0] = 0x1 -> TX AGC = 0x13 */
-	/* read d00[3:0] = 0x2 -> TX AGC = 0x14 */
-	/* read d00[3:0] = 0x3 -> TX AGC = 0x15 */
-	/* read d00[3:0] = 0x4 -> TX AGC = 0x16 */
-	/* read d00[3:0] = 0x5 -> TX AGC = 0x17 */
-	/* read d00[3:0] = 0x6 -> TX AGC = 0x18 */
-	/* read d00[3:0] = 0x7 -> TX AGC = 0x19 */
-	/* read d00[3:0] = 0x8 -> TX AGC = 0x1a */
-	/* read d00[3:0] = 0x9 -> TX AGC = 0x1b */
-	/* read d00[3:0] = 0xa -> TX AGC = 0x1c */
+	/* 可以在 d00[3:0] 中讀回, dB_sel 中所設定的 gain loss 會落在哪一個 Tx AGC 設定 */
+	/* 讀回d00[3:0] = h'1 ' Tx AGC = h'13 */
+	/* 讀回d00[3:0] = h'2 ' Tx AGC = h'14 */
+	/* 讀回d00[3:0] = h'3 ' Tx AGC = h'15 */
+	/* 讀回d00[3:0] = h'4 ' Tx AGC = h'16 */
+	/* 讀回d00[3:0] = h'5 ' Tx AGC = h'17 */
+	/* 讀回d00[3:0] = h'6 ' Tx AGC = h'18 */
+	/* 讀回d00[3:0] = h'7 ' Tx AGC = h'19 */
+	/* 讀回d00[3:0] = h'8 ' Tx AGC = h'1a */
+	/* 讀回d00[3:0] = h'9 ' Tx AGC = h'1b */
+	/* 讀回d00[3:0] = h'a ' Tx AGC = h'1c */
 	/*  */
 	reg0xd00 = odm_read_4byte(dm, 0xd00);
 	switch (odm_read_4byte(dm, 0xd00) & (BIT(3) | BIT(2) | BIT(1) | BIT(0))) {
@@ -1862,7 +1862,7 @@ _dpk_gain_loss_to_find_tx_agc_path_a(
 		cali_info->dpk_tx_agc = 0x50bf0 | 0xc;
 		break;
 	}
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -1881,14 +1881,14 @@ _dpk_adjust_rf_gain_by_found_tx_agc_path_a
 
 	RF_DBG(dm, DBG_RF_IQK, "===> _DPK_AdjustRFGainByFoundTxAGC\n");
 
-	/* RF setting: reconfigure RF reg00 (e.g., DPK Phase 2 d00[3:0]=0x6 -> TX AGC=0x18 -> RF reg00[4:0]=0x18) */
+	/* RF setting, 重新設定RF reg00, 舉例用DPK Phase 2得到的 d00[3:0] = 0x6 ' TX AGC= 0x18 ' RF reg00[4:0] = 0x18 */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, cali_info->dpk_tx_agc);
 	/* Attn: A mode @ reg64[2:0], G mode @ reg56 */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x64, RFREGOFFSETMASK, 0x19aac);
 	/* PGA gain: RF reg8f[14:13] */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x8f, RFREGOFFSETMASK, 0x8a001);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
@@ -1896,16 +1896,16 @@ _dpk_adjust_rf_gain_by_found_tx_agc_path_a
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
 	odm_write_4byte(dm, 0xcc4, 0x11838000);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xc90, 0x0101f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xcc8, 0x800c5599);
 	odm_write_4byte(dm, 0xcc8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -1941,9 +1941,9 @@ _dpk_do_auto_dpk_path_a(
 	RF_DBG(dm, DBG_RF_IQK, "===> _DPK_DoAutoDPK\n");
 
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
-	/* RF setting: RF reg00 matches DPK Phase 3 */
+	/* RF setting, 此處RF reg00, 與 DPK Phase 3 一致 */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, cali_info->dpk_tx_agc);
 	/* Baseband data rate setting */
 	odm_write_4byte(dm, 0xc20, 0x3c3c3c3c);
@@ -1959,7 +1959,7 @@ _dpk_do_auto_dpk_path_a(
 	odm_write_4byte(dm, 0xc48, 0x3c3c3c3c);
 	odm_write_4byte(dm, 0xc4c, 0x3c3c3c3c);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
@@ -1974,28 +1974,28 @@ _dpk_do_auto_dpk_path_a(
 		/* r_agc */
 		odm_write_4byte(dm, 0xcbc, 0x00009dbf);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xc90, 0x0101f018); /* TODO: 0xC90(rA_LSSIWrite_Jaguar) can not be overwritten. */
 
 	/* one shot */
 	odm_write_4byte(dm, 0xcc8, 0xc00c5599);
 	odm_write_4byte(dm, 0xcc8, 0x400c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	/* T-meter RFReg42[17] = 1 to enable read T-meter, [15:10] ' T-meter value */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x42, BIT(17), 1);
-	cali_info->dpk_thermal[RF_PATH_A] = odm_get_rf_reg(dm, RF_PATH_A, RF_0x42, 0xFC00);					/* read RF 0x42[15:10] into TMeter */
+	cali_info->dpk_thermal[RF_PATH_A] = odm_get_rf_reg(dm, RF_PATH_A, RF_0x42, 0xFC00);					/* 讀出42[15:10] 值並存到變數TMeter */
 	dbg_print("cali_info->dpk_thermal[RF_PATH_A] = 0x%X\n", cali_info->dpk_thermal[RF_PATH_A]);
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x00, RFREGOFFSETMASK, 0x33D8D);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 	/* read back dp_fail report */
 	odm_write_4byte(dm, 0xcb8, 0x00000000);
-	/* dp_fail is d00[6]; 1 indicates calibration failed. */
+	/* dp_fail這個bit在d00[6], 當 d00[6] = 1, 表示calibration失敗. */
 	reg0xd00 = odm_read_4byte(dm, 0xd00);
 
 	if ((reg0xd00 & BIT(6)) == BIT(6)) {
@@ -2011,15 +2011,15 @@ _dpk_do_auto_dpk_path_a(
 	odm_write_4byte(dm, 0xc90, 0x0201f01f);
 	odm_write_4byte(dm, 0xcb8, 0x0c000000);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
-	/* hex2dec() used for tmpGainLoss converts two's-complement hex (s11.9) to decimal: */
-	/* e.g. 1: d00[10:0] = 0x3ff -> hex2dec(0x3ff) = 1023, */
-	/* e.g. 2: d00[10:0] = 0x400 -> hex2dec(0x400) = -1024, */
-	/* e.g. 3: d00[10:0] = 0x0A9 -> hex2dec(0x0A9) = 169, */
-	/* e.g. 4: d00[10:0] = 0x54c -> hex2dec(0x54c) = -692, */
-	/* e.g. 5: d00[10:0] = 0x7ff -> hex2dec(0x7ff) = -1, */
+	/* 計算tmpGainLoss 用到的function hex2dec() 是將 twos complement的十六進位轉成十進位, 十六進位的格式為s11.9 */
+	/* 舉例1, d00[10:0] = h'3ff, 經過 hex2dec(h'3ff) = 1023, */
+	/* 舉例2, d00[10:0] = h'400, 經過 hex2dec(h'400) = -1024, */
+	/* 舉例3, d00[10:0] = h'0A9, 經過 hex2dec(h'0A9) = 169, */
+	/* 舉例4, d00[10:0] = h'54c, 經過 hex2dec(h'54c) = -692, */
+	/* 舉例4, d00[10:0] = h'7ff, 經過 hex2dec(h'7ff) = -1, */
 	tmp_lb_gain = _compute_loop_back_gain_path_a(dm);
 
 
@@ -2059,8 +2059,8 @@ _dpk_enable_dp_path_a(
 	/* [31] = 1 --> switch to page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
-	/* enable IQC matrix --> BB signal passes through predistortion module before IQC matrix and DAC */
-	/* so enable predistortion first: c90[7]=1 (enable_predis), cc4[18]=1 (IQK/DPK clock), cc8[29]=1 (IQK/DPK data path mux) */
+	/* enable IQC matrix --> 因為 BB 信號會先經過 predistortion module, 才經過 IQC matrix 到 DAC 打出去 */
+	/* 所以要先 enable predistortion module {c90[7] = 1 (enable_predis) cc4[18] = 1 (確定讓 IQK/DPK module 有clock), cc8[29] = 1 (一個IQK/DPK module 裡的mux, 確認 data path 走IQK/DPK)} */
 	odm_write_4byte(dm, 0xc90, 0x0000f098);
 	odm_write_4byte(dm, 0xc94, 0x776d9f84);
 	odm_write_4byte(dm, 0xcc8, 0x20000000);
@@ -2077,16 +2077,16 @@ _dpk_enable_dp_path_a(
 		odm_write_4byte(dm, 0xcc4, 0x08840000);
 
 		/* PWSF */
-		/* write PWSF table in 1st SRAM for PA = 11 */
+		/* 寫PWSF table in 1st SRAM for PA = 11 use */
 		odm_write_4byte(dm, 0xc20, 0x00000800);
 
 		/* ******************************************************* */
-		/* 0xce4[0]=write enable, 0xce4[7:1]=address, 0xce4[15:8] & 0xce4[23:16]=TX indices: */
-		/* addr 0 (0xce4[7:1]=0x0): [15:8] -> TX RF index 0x1f, */
-		/* [23:16] -> 0x1e; addr 1 (0xce4[7:1]=0x1): [15:8] -> 0x1d, */
-		/* [23:16] -> 0x1c, etc. (1 dB step per entry). If gainloss finds RF TX index=0x18, */
-		/* write 0x40 (0 dB) at the 0xce4 entry for 0x18 and fill neighbors in 1 dB steps per table below. */
-		/* Populate all 0xce4 data entries accordingly. */
+		/* 0xce4[0]是write enable，0xce4[7:1]是address，0xce4[15:8]和0xce4[23:16]對應到TX index， */
+		/* 若位置為0(0xce4[7:1] = 0x0)此時0xce4[15:8]對應到的TX RF index 是0x1f,， */
+		/* 0xce4[23:16]對應到的是0x1e，若位置為1(0xce4[7:1] = 0x1)，此時0xce4 [15:8]對應到0x1d， */
+		/* 0xce4[23:16]對應0x1c，其他依此類推，每個data欄位都是相差1dB。若gainloss找到的RF TX index=0x18， */
+		/* 則在0xce4 address對應到0x18的地方要填0x40(也就是0dB)，其他則照下面table的順序每格1dB依序排列 */
+		/* 將所有的0xce4c的data欄位都填入相對應的值。 */
 		/* ************************************************************* */
 
 		{
@@ -2241,12 +2241,12 @@ _compute_loop_back_gain_path_b(
 )
 {
 	/* compute loopback gain */
-	/* hex2dec() used for tmp_lb_gain converts two's-complement hex (s11.10) to decimal:
-	* e.g. 1: d00[10:0] = 0x3ff -> hex2dec(0x3ff) = 1023,
-	* e.g. 2: d00[10:0] = 0x400 -> hex2dec(0x400) = -1024,
-	* e.g. 3: d00[10:0] = 0x0A9 -> hex2dec(0x0A9) = 169,
-	* e.g. 4: d00[10:0] = 0x54c -> hex2dec(0x54c) = -692,
-	* e.g. 5: d00[10:0] = 0x7ff -> hex2dec(0x7ff) = -1, */
+	/* 計算tmp_lb_gain 用到的function hex2dec() 是將 twos complement的十六進位轉成十進位, 十六進位的格式為s11.10
+	* 舉例1, d00[10:0] = h'3ff, 經過 hex2dec(h'3ff) = 1023,
+	* 舉例2, d00[10:0] = h'400, 經過 hex2dec(h'400) = -1024,
+	* 舉例3, d00[10:0] = h'0A9, 經過 hex2dec(h'0A9) = 169,
+	* 舉例4, d00[10:0] = h'54c, 經過 hex2dec(h'54c) = -692,
+	* 舉例5, d00[10:0] = h'7ff, 經過 hex2dec(h'7ff) = -1, */
 	u32 reg0xd40_26_16 = odm_get_bb_reg(dm, R_0xd40, 0x7FF0000);
 	u32 reg0xd40_10_0  = odm_get_bb_reg(dm, R_0xd40, 0x7FF);
 
@@ -2276,16 +2276,16 @@ _fine_tune_loop_back_gain_path_b(
 		/* RF setting */
 		odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, dpk_tx_agc);
 		odm_write_4byte(dm, 0x82c, 0x802083dd);
-		/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+		/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 		odm_write_4byte(dm, 0xe90, 0x0101f018);
 
 		/* one shot */
 		odm_write_4byte(dm, 0xec8, 0x800c5599);
 		odm_write_4byte(dm, 0xec8, 0x000c5599);
-		/* delay 50 ms to ensure the PA Scan function completes */
+		/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 		delay_ms(50);
 
-		/* reg82c[31] = 0 --> switch to page C */
+		/* reg82c[31] = 0 --> 切到 page C */
 		odm_write_4byte(dm, 0x82c, 0x002083dd);
 		odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -2331,7 +2331,7 @@ _dpk_init_path_b(
 	/* TX pause */
 	odm_write_1byte(dm, 0x522, 0x7f);
 
-	/* reg82c[31] = 0, switch to page C */
+	/* reg82c[31] = b'0, 切換到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
 	/* AFE setting */
@@ -2339,7 +2339,7 @@ _dpk_init_path_b(
 	odm_write_4byte(dm, 0xe60, 0x77777777);
 	odm_write_4byte(dm, 0xe64, 0x77777777);
 
-	/* switch external TRSW to TX */
+	/* external TRSW 切到 T */
 	odm_write_4byte(dm, 0xeb0, 0x77777777);
 	odm_write_4byte(dm, 0xeb4, 0x01000077);
 
@@ -2355,7 +2355,7 @@ _dpk_init_path_b(
 	/* r_gothrough_iqkdpk */
 	odm_write_4byte(dm, 0xe94, 0x0100005D);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* IQK Amp off */
@@ -2389,7 +2389,7 @@ _dpk_init_path_b(
 	odm_write_4byte(dm, 0xe78, 0x00bb00be);
 	odm_write_4byte(dm, 0xe7c, 0x00b500b8);
 
-	/* reg82c[31] = 0, switch to page C */
+	/* reg82c[31] = b'0, 切換到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
 	cali_info->is_dpk_fail = false;
@@ -2416,27 +2416,27 @@ _dpk_adjust_rf_gain_path_b(
 	/* PGA gain: RF reg8f[14:13] */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x8f, RFREGOFFSETMASK, 0x8a001);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
 	odm_write_4byte(dm, 0xe94, 0xf76c9f84);
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
 	odm_write_4byte(dm, 0xec4, 0x11838000);
-	odm_set_bb_reg(dm, R_0xed4, 0xFFF000, 0x100);  /* set cd4[23:12] to 0x100, preserving all other bits
-     * Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	odm_set_bb_reg(dm, R_0xed4, 0xFFF000, 0x100);  /* 將cd4[23:12] 改成 h'100, 其它位元請保留原值不要寫到
+     * 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xe90, 0x0101f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xec8, 0x800c5599);
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
 	/* read back Loopback Gain */
 	odm_write_4byte(dm, 0xeb8, 0x09000000);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -2475,10 +2475,10 @@ _dpk_gain_loss_to_find_tx_agc_path_b(
 	/* RF setting */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x50bfc);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
-	/* regc20[15:13] = dB_sel: tells Gain Loss function to find the TX AGC matching the target PA gain loss. */
+	/* regc20[15:13] = dB sel, 告訴 Gain Loss function 去尋找 dB_sel 所設定的PA gain loss目標所對應的 Tx AGC 為何. */
 	/* dB_sel = b'000 ' 1.0 dB PA gain loss */
 	/* dB_sel = b'001 ' 1.5 dB PA gain loss */
 	/* dB_sel = b'010 ' 2.0 dB PA gain loss */
@@ -2493,27 +2493,27 @@ _dpk_gain_loss_to_find_tx_agc_path_b(
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
 	odm_write_4byte(dm, 0xec4, 0x148b8000);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xe90, 0x0401f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xec8, 0x800c5599);
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
 	/* read back Loopback Gain */
-	/* Read back in d40[3:0] which TX AGC setting matches the configured dB_sel gain loss */
-	/* read d00[3:0] = 0x1 -> TX AGC = 0x13 */
-	/* read d00[3:0] = 0x2 -> TX AGC = 0x14 */
-	/* read d00[3:0] = 0x3 -> TX AGC = 0x15 */
-	/* read d00[3:0] = 0x4 -> TX AGC = 0x16 */
-	/* read d00[3:0] = 0x5 -> TX AGC = 0x17 */
-	/* read d00[3:0] = 0x6 -> TX AGC = 0x18 */
-	/* read d00[3:0] = 0x7 -> TX AGC = 0x19 */
-	/* read d00[3:0] = 0x8 -> TX AGC = 0x1a */
-	/* read d00[3:0] = 0x9 -> TX AGC = 0x1b */
-	/* read d00[3:0] = 0xa -> TX AGC = 0x1c */
+	/* 可以在 d40[3:0] 中讀回, dB_sel 中所設定的 gain loss 會落在哪一個 Tx AGC 設定 */
+	/* 讀回d00[3:0] = h'1 ' Tx AGC = h'13 */
+	/* 讀回d00[3:0] = h'2 ' Tx AGC = h'14 */
+	/* 讀回d00[3:0] = h'3 ' Tx AGC = h'15 */
+	/* 讀回d00[3:0] = h'4 ' Tx AGC = h'16 */
+	/* 讀回d00[3:0] = h'5 ' Tx AGC = h'17 */
+	/* 讀回d00[3:0] = h'6 ' Tx AGC = h'18 */
+	/* 讀回d00[3:0] = h'7 ' Tx AGC = h'19 */
+	/* 讀回d00[3:0] = h'8 ' Tx AGC = h'1a */
+	/* 讀回d00[3:0] = h'9 ' Tx AGC = h'1b */
+	/* 讀回d00[3:0] = h'a ' Tx AGC = h'1c */
 	/*  */
 	reg0xd40 = odm_read_4byte(dm, 0xd40);
 	switch (odm_read_4byte(dm, 0xd40) & (BIT(3) | BIT(2) | BIT(1) | BIT(0))) {
@@ -2551,7 +2551,7 @@ _dpk_gain_loss_to_find_tx_agc_path_b(
 		cali_info->dpk_tx_agc = 0x50bf0 | 0xc;
 		break;
 	}
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -2570,14 +2570,14 @@ _dpk_adjust_rf_gain_by_found_tx_agc_path_b
 
 	RF_DBG(dm, DBG_RF_IQK, "===> _DPK_AdjustRFGainByFoundTxAGC\n");
 
-	/* RF setting: reconfigure RF reg00 (e.g., DPK Phase 2 d40[3:0]=0x6 -> TX AGC=0x18 -> RF reg00[4:0]=0x18) */
+	/* RF setting, 重新設定RF reg00, 舉例用DPK Phase 2得到的 d40[3:0] = 0x6 ' TX AGC= 0x18 ' RF reg00[4:0] = 0x18 */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, cali_info->dpk_tx_agc);
 	/* Attn: A mode @ reg64[2:0], G mode @ reg56 */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x64, RFREGOFFSETMASK, 0x19aac);
 	/* PGA gain: RF reg8f[14:13] */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x8f, RFREGOFFSETMASK, 0x8a001);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
@@ -2585,16 +2585,16 @@ _dpk_adjust_rf_gain_by_found_tx_agc_path_b
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
 	odm_write_4byte(dm, 0xec4, 0x11838000);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xe90, 0x0101f018);
 
 	/* one shot */
 	odm_write_4byte(dm, 0xec8, 0x800c5599);
 	odm_write_4byte(dm, 0xec8, 0x000c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x33d8d);
 
@@ -2630,9 +2630,9 @@ _dpk_do_auto_dpk_path_b(
 	RF_DBG(dm, DBG_RF_IQK, "===> _DPK_DoAutoDPK\n");
 
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
-	/* RF setting: RF reg00 matches DPK Phase 3 */
+	/* RF setting, 此處RF reg00, 與 DPK Phase 3 一致 */
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, cali_info->dpk_tx_agc);
 	/* Baseband data rate setting */
 	odm_write_4byte(dm, 0xe20, 0x3c3c3c3c);
@@ -2648,7 +2648,7 @@ _dpk_do_auto_dpk_path_b(
 	odm_write_4byte(dm, 0xe48, 0x3c3c3c3c);
 	odm_write_4byte(dm, 0xe4c, 0x3c3c3c3c);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
 	/* DPK setting */
@@ -2663,28 +2663,28 @@ _dpk_do_auto_dpk_path_b(
 		/* r_agc */
 		odm_write_4byte(dm, 0xebc, 0x00009dbf);
 
-	/* Note: page C1 0xc90 must not be overwritten with page C 0xc90 by another thread during DPK */
+	/* 注意page c1的c90在DPK過程中千萬不能被其他thread or process改寫成page c的c90值 */
 	odm_write_4byte(dm, 0xe90, 0x0101f018); /* TODO: 0xe90(rA_LSSIWrite_Jaguar) can not be overwritten. */
 
 	/* one shot */
 	odm_write_4byte(dm, 0xec8, 0xc00c5599);
 	odm_write_4byte(dm, 0xec8, 0x400c5599);
-	/* delay 50 ms to ensure the PA Scan function completes */
+	/* delay 50 ms,讓 delay 時間長一點, 確定 PA Scan function 有做完 */
 	delay_ms(50);
 
-	/* reg82c[31] = 0 --> switch to page C */
+	/* reg82c[31] = 0 --> 切到 page C */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 	/* T-meter RFReg42[17] = 1 to enable read T-meter, [15:10] ' T-meter value */
 	odm_set_rf_reg(dm, RF_PATH_A, RF_0x42, BIT(17), 1);
-	cali_info->dpk_thermal[RF_PATH_B] = odm_get_rf_reg(dm, RF_PATH_A, RF_0x42, 0xFC00);					/* read RF 0x42[15:10] into TMeter */
+	cali_info->dpk_thermal[RF_PATH_B] = odm_get_rf_reg(dm, RF_PATH_A, RF_0x42, 0xFC00);					/* 讀出42[15:10] 值並存到變數TMeter */
 	dbg_print("cali_info->dpk_thermal[RF_PATH_B] = 0x%X\n", cali_info->dpk_thermal[RF_PATH_B]);
 	odm_set_rf_reg(dm, RF_PATH_B, RF_0x00, RFREGOFFSETMASK, 0x33D8D);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 	/* read back dp_fail report */
 	odm_write_4byte(dm, 0xeb8, 0x00000000);
-	/* dp_fail is d40[6]; 1 indicates calibration failed. */
+	/* dp_fail這個bit在d40[6], 當 d40[6] = 1, 表示calibration失敗. */
 	reg0xd40 = odm_read_4byte(dm, 0xd40);
 
 	if ((reg0xd40 & BIT(6)) == BIT(6)) {
@@ -2700,15 +2700,15 @@ _dpk_do_auto_dpk_path_b(
 	odm_write_4byte(dm, 0xe90, 0x0201f01f);
 	odm_write_4byte(dm, 0xeb8, 0x0c000000);
 
-	/* reg82c[31] = 1 --> switch to page C1 */
+	/* reg82c[31] = 1 --> 切到 page C1 */
 	odm_write_4byte(dm, 0x82c, 0x002083dd);
 
-	/* hex2dec() used for tmpGainLoss converts two's-complement hex (s11.9) to decimal: */
-	/* e.g. 1: d00[10:0] = 0x3ff -> hex2dec(0x3ff) = 1023, */
-	/* e.g. 2: d00[10:0] = 0x400 -> hex2dec(0x400) = -1024, */
-	/* e.g. 3: d00[10:0] = 0x0A9 -> hex2dec(0x0A9) = 169, */
-	/* e.g. 4: d00[10:0] = 0x54c -> hex2dec(0x54c) = -692, */
-	/* e.g. 5: d00[10:0] = 0x7ff -> hex2dec(0x7ff) = -1, */
+	/* 計算tmpGainLoss 用到的function hex2dec() 是將 twos complement的十六進位轉成十進位, 十六進位的格式為s11.9 */
+	/* 舉例1, d00[10:0] = h'3ff, 經過 hex2dec(h'3ff) = 1023, */
+	/* 舉例2, d00[10:0] = h'400, 經過 hex2dec(h'400) = -1024, */
+	/* 舉例3, d00[10:0] = h'0A9, 經過 hex2dec(h'0A9) = 169, */
+	/* 舉例4, d00[10:0] = h'54c, 經過 hex2dec(h'54c) = -692, */
+	/* 舉例4, d00[10:0] = h'7ff, 經過 hex2dec(h'7ff) = -1, */
 	tmp_lb_gain = _compute_loop_back_gain_path_b(dm);
 
 
@@ -2748,8 +2748,8 @@ _dpk_enable_dp_path_b(
 	/* [31] = 1 --> switch to page C1 */
 	odm_write_4byte(dm, 0x82c, 0x802083dd);
 
-	/* enable IQC matrix --> BB signal passes through predistortion module before IQC matrix and DAC */
-	/* so enable predistortion first: c90[7]=1 (enable_predis), cc4[18]=1 (IQK/DPK clock), cc8[29]=1 (IQK/DPK data path mux) */
+	/* enable IQC matrix --> 因為 BB 信號會先經過 predistortion module, 才經過 IQC matrix 到 DAC 打出去 */
+	/* 所以要先 enable predistortion module {c90[7] = 1 (enable_predis) cc4[18] = 1 (確定讓 IQK/DPK module 有clock), cc8[29] = 1 (一個IQK/DPK module 裡的mux, 確認 data path 走IQK/DPK)} */
 	odm_write_4byte(dm, 0xe90, 0x0000f098);
 	odm_write_4byte(dm, 0xe94, 0x776d9f84);
 	odm_write_4byte(dm, 0xec8, 0x20000000);
@@ -2766,16 +2766,16 @@ _dpk_enable_dp_path_b(
 		odm_write_4byte(dm, 0xec4, 0x08840000);
 
 		/* PWSF */
-		/* write PWSF table in 1st SRAM for PA = 11 */
+		/* 寫PWSF table in 1st SRAM for PA = 11 use */
 		odm_write_4byte(dm, 0xe20, 0x00000800);
 
 		/* ******************************************************* */
-		/* 0xee4[0]=write enable, 0xee4[7:1]=address, 0xee4[15:8] & 0xee4[23:16]=TX indices: */
-		/* addr 0 (0xee4[7:1]=0x0): [15:8] -> TX RF index 0x1f, */
-		/* [23:16] -> 0x1e; addr 1 (0xee4[7:1]=0x1): [15:8] -> 0x1d, */
-		/* [23:16] -> 0x1c, etc. (1 dB step per entry). If gainloss finds RF TX index=0x18, */
-		/* write 0x40 (0 dB) at the 0xee4 entry for 0x18 and fill neighbors in 1 dB steps per table below. */
-		/* Populate all 0xee4 data entries accordingly. */
+		/* 0xee4[0]是write enable，0xee4[7:1]是address，0xee4[15:8]和0xee4[23:16]對應到TX index， */
+		/* 若位置為0(0xee4[7:1] = 0x0)此時0xee4[15:8]對應到的TX RF index 是0x1f,， */
+		/* 0xee4[23:16]對應到的是0x1e，若位置為1(0xee4[7:1] = 0x1)，此時0xee4 [15:8]對應到0x1d， */
+		/* 0xee4[23:16]對應0x1c，其他依此類推，每個data欄位都是相差1dB。若gainloss找到的RF TX index=0x18， */
+		/* 則在0xee4 address對應到0x18的地方要填0x40(也就是0dB)，其他則照下面table的順序每格1dB依序排列 */
+		/* 將所有的0xee4c的data欄位都填入相對應的值。 */
 		/* ************************************************************* */
 
 		{

@@ -524,7 +524,7 @@ struct rtl8192cd_hw {
 	unsigned char				tpt_tracking_num;
 #endif
 */
-//	struct rtl_legacy_timer			tpt_timer;
+//	struct timer_list			tpt_timer;
 #ifdef CONFIG_PCI_HCI
 	struct rtl8192cd_tx_desc_info	tx_info;
 #endif
@@ -772,7 +772,7 @@ struct rtl8192cd_hw {
 	unsigned char				tpt_tracking_num;
 #endif
 */
-//	struct rtl_legacy_timer			tpt_timer;
+//	struct timer_list			tpt_timer;
 #ifdef CONFIG_PCI_HCI
 	struct rtl8192cd_tx_desc_info	tx_info;
 #endif

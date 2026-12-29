@@ -492,8 +492,8 @@ struct noa_list {
 
 #define MAX_P2P_IE_LEN 128
 struct p2p_context {
-	struct rtl_legacy_timer p2p_search_timer_t;
-	struct rtl_legacy_timer p2p_find_timer_t;
+	struct timer_list p2p_search_timer_t;
+	struct timer_list p2p_find_timer_t;
 
 	//unsigned int   p2p_type; rename to role
 	//int p2p_role;

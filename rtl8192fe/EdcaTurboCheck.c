@@ -507,10 +507,15 @@ __IotEdcaSwitch(
 
 
 				//20190329
-				if(priv->pshare->th_mode == 2)
-					RTL_W32(0x508, (0x0 << 16) | (6 << 12) | (4 << 8) | 0x25);
+				if(priv->pshare->th_mode == 2){
+					//RTL_W32(0x508, (0x0 << 16) | (6 << 12) | (4 << 8) | 0x25);
+					RTL_W32(0x508, (0x2f << 16) | (6 << 12) | (4 << 8) | 0x25);
+					RTL_W8(0x525, 0x4b);
+				}
 				else //if (priv->pshare->th_mode == 1) 
 				{
+					RTL_W8(0x525, 0x4f);
+
 					if(is_veriwave_testing(priv))
 						RTL_W32(0x508, 0x01ff101f);
 					else if (GET_CHIP_VER(priv) == VERSION_8192F || GET_CHIP_VER(priv) == VERSION_8197G)  {

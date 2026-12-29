@@ -172,7 +172,7 @@
 #define DPK_VER_8814B "0x0f"
 #define DPK_VER_8195B "0x0c"
 #define DPK_VER_8812F "0x0a"
-#define DPK_VER_8197G "0x09"
+#define DPK_VER_8197G "0x0d"
 
 /*RFK_INIT version*/
 #define RFK_INIT_VER_8822B "0x8"

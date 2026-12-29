@@ -269,7 +269,7 @@
 #define		ANT_SEL_Mask		0x03
 #define		WL_BAND_Shift		3		// Indicating the operating band of the chip, bit[0] for a path, bit[1] for b path; 0: 2.4G; 1: 5G
 #define		WL_BAND_Mask		0x03
-#define		STATIS_BT_RST		BIT(2)	// Reset BT_ACT_STATISTICS Counters. Write "1" pulse.
+#define		STATIS_BT_RST		BIT(2)	// Reset BT_ACT_STATISTICS Counters. Write ¡§1¡¨ pulse.
 #define		STATIS_BT_EN		BIT(1)	// bit is set, the BT_ACT_STATISTICS counters starts counting
 #define		ENHBT				BIT(0)	// Used with r_BT_MODE to select Enhanced BT mode
 
@@ -346,7 +346,7 @@
 //----------------------------------------------------------------------------
 //       8192D DMR bits						(Offset 0x5F0-5F1, 16 bits)
 //----------------------------------------------------------------------------
-#define		DMR_R_DIS_TXOVER_TBTT_OTHERMAC		BIT(8)	//set 1, the packet can't be sent out whose pkt and nav time will be over the tbtt of the other mac
+#define		DMR_R_DIS_TXOVER_TBTT_OTHERMAC		BIT(8)	//set 1, the packet can¡¦t be sent out whose pkt and nav time will be over the tbtt of the other mac
 #define		DMR_R_BLOCK_BY_SETBCN				BIT(7)	// tx backoff reset at tbtt of the other MAC in both DMDP and DMSP mode to prevent bcn tx blocked by the tx of the other mac
 #define		DMR_R_BLOCK_BY_TXPTCLACT				BIT(6)	// tx blocked by txptcl_active of the other MAC in DMSP mode to protect the whole tx procedure including rx response
 #define		DMR_R_BLOCK_BY_TXNAV					BIT(5)	// 1 to enable the co-existence mechanism for blocking Tx to protect rx response and NAV by TXNAV of another MAC in both DMDP and DMSP modes.

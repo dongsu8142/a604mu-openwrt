@@ -1452,10 +1452,9 @@ INT32 rtl_isPassthruFrame(UINT8 *data);
 
 
 #ifndef __OSK__
-/* Linux 6.18: struct timeval was removed in 5.6; use timespec64 */
-static inline long long timeval_to_us(const struct timespec64 *ts)
+static inline long timeval_to_us(const struct timeval *tv)
 {
-	return ((unsigned long long)ts->tv_sec * 1000000L) + (unsigned long long)ts->tv_nsec / 1000;
+	return (tv->tv_sec*1000000L)+ tv->tv_usec;
 }
 #endif
 
@@ -2199,16 +2198,16 @@ typedef struct _OP_CLASS_
     const unsigned char* channel_array;
 } OP_CLASS;
 
-static const unsigned char beacon_channel_81[] = {13/*channel num*/,  1, 2, 3 ,4 ,5, 6, 7, 8, 9, 10, 11, 12, 13};
-static const unsigned char beacon_channel_115[] = {4/*channel num*/, 36, 40, 44, 48};
-static const unsigned char beacon_channel_118[] = {4/*channel num*/, 52, 56, 60, 64};
-static const unsigned char beacon_channel_121[] = {11/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140};
-static const unsigned char beacon_channel_121_jp[] = {12/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144};
-static const unsigned char beacon_channel_124[] = {4/*channel num*/, 149, 153, 157, 161};
-static const unsigned char beacon_channel_125[] = {6/*channel num*/, 149, 153, 157, 161, 165, 169};
+const static unsigned char beacon_channel_81[] = {13/*channel num*/,  1, 2, 3 ,4 ,5, 6, 7, 8, 9, 10, 11, 12, 13};
+const static unsigned char beacon_channel_115[] = {4/*channel num*/, 36, 40, 44, 48};
+const static unsigned char beacon_channel_118[] = {4/*channel num*/, 52, 56, 60, 64};
+const static unsigned char beacon_channel_121[] = {11/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140};
+const static unsigned char beacon_channel_121_jp[] = {12/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144};
+const static unsigned char beacon_channel_124[] = {4/*channel num*/, 149, 153, 157, 161};
+const static unsigned char beacon_channel_125[] = {6/*channel num*/, 149, 153, 157, 161, 165, 169};
 
 /*Global Operating Classes*/
-static const OP_CLASS global_op_class[] =
+const static OP_CLASS global_op_class[] =
 {
     {81,  1,  beacon_channel_81},
     {115, 0,  beacon_channel_115},
@@ -2219,7 +2218,7 @@ static const OP_CLASS global_op_class[] =
 };
 
 /*Operating Classes in United States*/
-static const OP_CLASS us_op_class[] =
+const static OP_CLASS us_op_class[] =
 {
     {1,   0,  beacon_channel_115},
     {2,   0,  beacon_channel_118},
@@ -2230,7 +2229,7 @@ static const OP_CLASS us_op_class[] =
 };
 
 /*Operating Classes in Europe*/
-static const OP_CLASS eu_op_class[] =
+const static OP_CLASS eu_op_class[] =
 {
     {1,   0,  beacon_channel_115},
     {2,   0,  beacon_channel_118},
@@ -2240,7 +2239,7 @@ static const OP_CLASS eu_op_class[] =
 };
 
 /*Operating Classes in Japan*/
-static const OP_CLASS jp_op_class[] =
+const static OP_CLASS jp_op_class[] =
 {
     {1,   0,  beacon_channel_115},
     {30,  1,  beacon_channel_81},
@@ -2252,6 +2251,6 @@ static const OP_CLASS jp_op_class[] =
 #endif // !DOT11K
 
 void rtk_netdev_status(struct rtl8192cd_priv *priv);
-
+u8 rtw_get_tp_chanutil(struct rtl8192cd_priv *priv);
 #endif // _8192CD_UTIL_H_
 

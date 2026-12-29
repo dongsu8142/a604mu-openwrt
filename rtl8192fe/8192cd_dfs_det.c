@@ -118,14 +118,14 @@ void Scan_BB_PSD(
 	// Turn off TX
 	// Pause TX Queue
 	if (!priv->pmib->dot11DFSEntry.disable_tx)
-		odm_write_1byte(p_dm_odm, 0x522, 0xFF); // REG_TXPAUSE changed to 0x522
+		odm_write_1byte(p_dm_odm, 0x522, 0xFF); //REG_TXPAUSE 改為0x522
 
 	// Turn off CCA
 	if((GET_CHIP_VER(priv) == VERSION_8814A) || (GET_CHIP_VER(priv) == VERSION_8822B)){
-		odm_set_bb_reg(p_dm_odm, 0x838, BIT1, 0x1); // set 0x838[1] = 1
+		odm_set_bb_reg(p_dm_odm, 0x838, BIT1, 0x1); //838[1] 設為1
 	}
 	else{
-		odm_set_bb_reg(p_dm_odm, 0x838, BIT3, 0x1); // set 0x838[3] = 1
+		odm_set_bb_reg(p_dm_odm, 0x838, BIT3, 0x1); //838[3] 設為1
 	}
 	
 	// PHYTXON while loop
@@ -144,11 +144,11 @@ void Scan_BB_PSD(
 	odm_pause_dig(p_dm_odm, PHYDM_PAUSE, PHYDM_PAUSE_LEVEL_2, initial_gain);
 
 	// Turn off 3-wire
-	odm_set_bb_reg(p_dm_odm, 0xC00, BIT1|BIT0, 0x0); // write 0xC00[1:0] = 0
+	odm_set_bb_reg(p_dm_odm, 0xC00, BIT1|BIT0, 0x0); //c00[1:0] 寫0
 
 	// pts value = 128, 256, 512, 1024
-	odm_set_bb_reg(p_dm_odm, 0x910, BIT14|BIT15, 0x1); // set 0x910[15:14] = 1 (256 points)
-	odm_set_bb_reg(p_dm_odm, 0x910, BIT12|BIT13, 0x1); // set 0x910[13:12] = 1 (average 8 times)
+	odm_set_bb_reg(p_dm_odm, 0x910, BIT14|BIT15, 0x1); //910[15:14]設為1, 用256點
+	odm_set_bb_reg(p_dm_odm, 0x910, BIT12|BIT13, 0x1); //910[13:12]設為1, avg 8 次
 
 	// scan in-band PSD
 	channel_org = odm_get_rf_reg(p_dm_odm, RF_PATH_A, RF_CHNLBW, 0x3FF);
@@ -210,7 +210,7 @@ void Scan_BB_PSD(
 	priv->pshare->No_RF_Write = 1;
 
 	// Turn on 3-wire
-	odm_set_bb_reg(p_dm_odm, 0xc00, BIT1|BIT0, 0x3); // write 0xC00[1:0] = 3
+	odm_set_bb_reg(p_dm_odm, 0xc00, BIT1|BIT0, 0x3); //c00[1:0] 寫3
 
 	// Restore Current Settings
 	// Resume DIG
@@ -219,17 +219,17 @@ void Scan_BB_PSD(
 
 	//Turn on CCA
 	if((GET_CHIP_VER(priv) == VERSION_8814A) || (GET_CHIP_VER(priv) == VERSION_8822B)){
-		odm_set_bb_reg(p_dm_odm, 0x838, BIT1, 0); // set 0x838[1] = 0
+		odm_set_bb_reg(p_dm_odm, 0x838, BIT1, 0); //838[1] 設為0
 	}
 	else{
-		odm_set_bb_reg(p_dm_odm, 0x838, BIT3, 0); // set 0x838[3] = 0
+		odm_set_bb_reg(p_dm_odm, 0x838, BIT3, 0); //838[3] 設為0
 	}
 	
 
 	// Turn on TX
 	// Resume TX Queue
 	if (!priv->pmib->dot11DFSEntry.disable_tx)
-		odm_write_1byte(p_dm_odm, 0x522, 0x00); // REG_TXPAUSE changed to 0x522
+		odm_write_1byte(p_dm_odm, 0x522, 0x00); //REG_TXPAUSE 改為0x522
 
 	// CCK on
 	if (priv->pmib->dot11RFEntry.phyBandSelect == PHY_BAND_2G)

@@ -35,7 +35,8 @@ void get_efuse_data(u1Byte offset, u1Byte len, pu1Byte value)
     }
 
     for (i = 0; i < cnt; i++) {
-        memcpy(value, (void *)(REG_EFUSE_P0_0 + offset + i * UNIT), UNIT);
+        //memcpy((void *) REG32(REG_EFUSE_P0_0 + offset + i), value, UNIT);
+	REG32(REG_EFUSE_P0_0 + offset + i) = (*value | (*value << 8) | (*value << 16) | (*value << 24));
         value += UNIT;
     }
 }
@@ -55,7 +56,7 @@ void set_efuse_options(PEFUSE_DATA pefuse_data)
     }
 }
 #endif
-#if FPGA_VERIFY_EFUSE
+#ifdef  FPGA_VERIFY_EFUSE
 void efuse_test_data(void)
 {
     // Note: if you want to write different data, you must reset FPGA
@@ -133,7 +134,7 @@ void dump_efuse_reg_data(u4Byte max_num)
     }
 }
 
-#if EFUSE_WRITE_CMD
+#ifdef EFUSE_WRITE_CMD
 // dataPort: 0~7, dataIdx: 0~3
 u1Byte write_efuse_byte(u4Byte data, u4Byte mask, u4Byte dataPort, u4Byte dataIdx)
 {
@@ -412,3 +413,4 @@ u1Byte load_efuse_data(PEFUSE_DATA pefuse_data, u1Byte bPrint)
     set_rom_progress(ROM_PROGRESS_LOAD_EFUSE_TO_MEM_OK);
     return STATUS_EFUSE_SUCCESS;
 }
+

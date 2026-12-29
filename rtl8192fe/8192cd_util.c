@@ -3164,15 +3164,6 @@ int	free_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 		DEBUG_ERR("illegal free an NULL stat obj\n");
 		return FAIL;
 	}
-
-	/* Remove the STA's static HW L2 entry (installed on association in
-	 * 8192cd_sme.c). Implemented in rtl819x_eth.c; no-op if absent. */
-	{
-		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
-						    int add);
-		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 0);
-	}
-
 #ifdef CONFIG_FON
 	int idx=wlan_find_idx_by_linux_name(priv->dev->name);
 	Fonclient *pFonClient;
@@ -3482,6 +3473,7 @@ unsigned short get_80211frameVlanID(struct rtl8192cd_priv *priv, struct rx_frinf
 {
 	UINT8	*pframe 		= get_pframe(pfrinfo);
 	INT 	payload_offset 	= get_hdrlen(priv, pframe);
+    /* NEED FIX pframe为以太网格式，但这里采用了802.11的偏移  */
 	struct stat_info *pstat = get_stainfo(priv, GetAddr2Ptr(pframe));
 	unsigned int privacy 	= get_sta_encrypt_algthm(priv, pstat);
 	
@@ -4871,66 +4863,6 @@ int get_available_channel(struct rtl8192cd_priv *priv)
 //------------------------------------------------------ 2007-04-14
 
 	return SUCCESS;
-}
-
-/*
- * A604MU: regulatory channel CAPABILITIES of the chip, for SIOCGIWRANGE (rtl_giwrange).
- *
- * get_available_channel() above builds priv->available_chnl from the CURRENT
- * net_work_type: a 5 GHz radio configured as 2.4 (or not opened yet - driver default
- * is BGN) publishes only 2.4 channels. iwinfo/LuCI read that list as the hardware
- * capability, so "5 GHz" and 11ac silently vanish from the UI, and saving ANY LuCI
- * form (even an SSID rename) then writes band=2g over a working config: a self-lock,
- * caught on the board 03.09.2026 and again 18.11.2026 (see iwinfo patch 204 comment).
- *
- * Capabilities must not depend on the current mode. Report the regulatory plan of
- * every band the chip supports, from the same static tables get_available_channel
- * uses. Current band goes first so it stays complete under the wext limit
- * IW_MAX_FREQUENCIES (32); RU = 13 + 16 = 29 channels, fits whole.
- *
- * 5 GHz support is a chip property: VERSION_8812F is dual band, VERSION_8197G is
- * 2.4 only. band5GSelected is NOT a capability mask: it is a MIB whose default is
- * all subbands on every chip. Returns the channel count (0 = caller keeps old list).
- */
-int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max)
-{
-	int reg, i, n = 0, has24 = 1, has5 = 0, cur5;
-
-	reg = priv->pmib->dot11StationConfigEntry.dot11RegDomain;
-	if (reg < DOMAIN_FCC || reg >= DOMAIN_MAX)
-		reg = DOMAIN_FCC;	/* probe-time default, as osdep init uses */
-
-#if defined(CONFIG_WLAN_HAL_8812FE)
-	if (GET_CHIP_VER(priv) == VERSION_8812F)
-		has5 = 1;
-#endif
-#if defined(CONFIG_WLAN_HAL_8822BE)
-	if (GET_CHIP_VER(priv) == VERSION_8822B) {
-		has5 = 1;
-		has24 = 0; /* A604MU: RTL8822BE slot 0 is 5 GHz-only RF */
-	}
-#endif
-
-	cur5 = (priv->pmib->dot11BssType.net_work_type & WIRELESS_11A) != 0;
-
-	if (cur5 && has5) {
-		for (i = 0; i < reg_channel_5g_full_band[reg-1].len && n < max; i++)
-			if (is_available_channel(priv, reg_channel_5g_full_band[reg-1].channel[i]))
-				list[n++] = reg_channel_5g_full_band[reg-1].channel[i];
-	}
-
-	if (has24) {
-		for (i = 0; i < reg_channel_2_4g[reg-1].len && n < max; i++)
-			list[n++] = reg_channel_2_4g[reg-1].channel[i];
-	}
-
-	if (!cur5 && has5) {
-		for (i = 0; i < reg_channel_5g_full_band[reg-1].len && n < max; i++)
-			if (is_available_channel(priv, reg_channel_5g_full_band[reg-1].channel[i]))
-				list[n++] = reg_channel_5g_full_band[reg-1].channel[i];
-	}
-
-	return n;
 }
 
 void set_rts_protect_all(struct rtl8192cd_priv *priv, unsigned char enable)
@@ -6891,14 +6823,19 @@ void checkBandwidth(struct rtl8192cd_priv *priv)
 
 #if	defined(USE_OUT_SRC)
     if(IS_OUTSRC_CHIP(priv)){
-        FA_counter = ODMPTR->false_alm_cnt.cnt_all;
-	#ifdef PHYDM_TDMA_DIG_SUPPORT
-			if (ODMPTR->original_dig_restore == 0) 
-				curr_dig = ODMPTR->dm_dig_table.cur_ig_value_tdma;
-			else
-	#endif
-				curr_dig = ODMPTR->dm_dig_table.cur_ig_value;
-    	}	
+#ifdef PHYDM_TDMA_DIG_SUPPORT
+	if (ODMPTR->original_dig_restore == 0)
+	{
+		curr_dig = ODMPTR->dm_dig_table.cur_ig_value_tdma;
+		FA_counter = ODMPTR->false_alm_cnt_acc.cnt_all_1sec;
+	}
+	else
+#endif
+	{
+		curr_dig = ODMPTR->dm_dig_table.cur_ig_value;
+		FA_counter = ODMPTR->false_alm_cnt.cnt_all;
+	}
+    }
 #endif
 
     if (priv->pmib->dot11RFEntry.phyBandSelect == PHY_BAND_5G)
@@ -7619,11 +7556,11 @@ void restore_backup_sta(struct rtl8192cd_priv *priv, void *pInfo)
 #endif
 					retVal = CamAddOneEntry(priv, pstat->cmn_info.mac_addr, pstat->dot11KeyMapping.keyid,
 						pstat->dot11KeyMapping.dot11Privacy<<2, 0, key_combo);
-					
-					if (retVal)
-						priv->pshare->CamEntryOccupied++;
-					else
-						pstat->dot11KeyMapping.keyInCam = FALSE;
+
+				if (retVal)
+					priv->pshare->CamEntryOccupied++;
+				else
+					pstat->dot11KeyMapping.keyInCam = FALSE;
 #endif					
 				}
 			}
@@ -9884,7 +9821,7 @@ int proxy_arp_handle(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 					if ((pstat = get_stainfo(priv, newskb->data)) != NULL)
 					{
 						//struct sk_buff_head *pqueue;
-					    //struct rtl_legacy_timer *ptimer;
+					    //struct timer_list *ptimer;
 					    //void (*timer_hook)(unsigned long task_priv);
 
 						//if (newskb->dev)
@@ -11107,6 +11044,22 @@ void copy_wps_ie(struct rtl8192cd_priv *priv, unsigned char *wps_ie, unsigned ch
 	}
 }
 
+
+void copy_tp_ie(struct rtl8192cd_priv *priv, unsigned char *tpie_ie)
+{
+
+	unsigned int tpie_ie_len = (tpie_ie[1] + 2);
+
+	if(tpie_ie_len > 256){
+		NDEBUG2("TPIE length > 256 !! Can NOT copy !!\n");
+		return;
+	}
+
+	NDEBUG2("Set TPIE IE[%d]\n",tpie_ie_len);
+	priv->pmib->tp_ie.ie_len = tpie_ie_len;
+	memcpy((void *)priv->pmib->tp_ie.ie, tpie_ie, tpie_ie_len);
+}
+
 /**
  * rtk_get_wps_ie - Search WPS IE from a series of IEs
  * @in_ie: Address of IEs to search
@@ -11318,22 +11271,22 @@ u8* rtk_get_ie_with_oui(u8 *in_ie, int in_len, u8 ie_to_search, u8* oui_input ,i
 #ifdef STA_ASSOC_STATISTIC
 struct tm *get_current_timeInfo ( struct tm * const	tmp, int tz)
 {
-	/* Linux 6.18: timeval and do_gettimeofday were removed; use timespec64 */
-	struct timespec64  time_stamp;
-	const time64_t * const	timep = &(time_stamp.tv_sec);
+	extern void time_to_tm(time_t totalsecs, int offset, struct tm *result);
+	struct timeval	 time_stamp;
+	const time_t * const	timep = &time_stamp;
 	static int padding_digit=0;
-	static struct timespec64 time_stamp_prev;
-	ktime_get_real_ts64(&time_stamp);
-	if(time_stamp.tv_sec == time_stamp_prev.tv_sec && time_stamp.tv_nsec == time_stamp_prev.tv_nsec) {
+	static struct timeval time_stamp_prev;	
+	do_gettimeofday(&time_stamp);
+	if(time_stamp.tv_sec == time_stamp_prev.tv_sec && time_stamp.tv_usec == time_stamp_prev.tv_usec) {
 		if(padding_digit<9)
 			padding_digit++;
 	} else {
 		padding_digit=0;
-		memcpy(&time_stamp_prev, &time_stamp, sizeof(struct timespec64));
+		memcpy(&time_stamp_prev, &time_stamp, sizeof(struct timeval));
 	}	
 	memset(tmp, 0, sizeof(struct tm));
-	time64_to_tm(*timep, SECSPERHOUR *tz, tmp);
-	tmp->tm_yday = (time_stamp.tv_nsec/1000)/1000 + padding_digit;
+	time_to_tm(*timep, SECSPERHOUR *tz, tmp);
+	tmp->tm_yday = time_stamp.tv_usec/1000 + padding_digit;
 	return tmp;
 }
 #endif
@@ -13709,12 +13662,7 @@ int ap_neighbor_add(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 }
 #endif
 
-/* __OSK__ dropped from the vendor guard: the callers (8192cd_hw.c board-type
- * init, 8192cd_proc.c chip string) are guarded by CONFIG_WLAN_HAL_8197F only,
- * so in a plain Linux-module build the reference existed without this
- * definition (modpost: "rtl819x_bond_option" undefined). The bond option
- * (97FN/97FS/97FB package strap) is needed for 8197F package-type detection. */
-#if defined(CONFIG_WLAN_HAL_8197F)
+#if defined(CONFIG_WLAN_HAL_8197F) && defined(__OSK__)
 
 #define SYSTEM_REG_BASE 	0xB8000000
 #define BSP_BOND_OPTION		(SYSTEM_REG_BASE + 0xC)
@@ -14710,3 +14658,43 @@ void rtk_netdev_status(struct rtl8192cd_priv *priv)
 	closeopenlog("netif_running[%d] ; netif_queue_stopped[%d]",netif_running(dev),netif_queue_stopped(dev));
 }
 
+/* get chan_util from baseband
+ *    env->nhm_tx_ratio(TX) + env->clm_ratio(??) + env_rpt->nhm_idle_ratio(IDLE) = 100
+ *    chan_util = 100 - env_rpt->nhm_idle_ratio(IDLE)
+ *
+ *    chan_util [0, 100]
+ */
+#define TP_GET_CHANUTIL_MAX_TRY_CNT 10
+u8 rtw_get_tp_chanutil(struct rtl8192cd_priv *priv)
+{
+	struct env_mntr_rpt env_rpt;
+	unsigned char env_mntr_rpt = 0;
+	unsigned char loop_cnt = 0;
+	unsigned char chanutil = 0;
+
+REDO:
+	env_mntr_rpt = phydm_env_mntr_result(ODMPTR, &env_rpt);
+
+	if ((env_mntr_rpt & NHM_SUCCESS) != NHM_SUCCESS && loop_cnt < TP_GET_CHANUTIL_MAX_TRY_CNT)
+	{
+		loop_cnt++;
+		msleep(10);
+		goto REDO;
+	}
+
+	chanutil = 100 - env_rpt.nhm_idle_ratio;
+
+	if (chanutil > 100)
+	{
+		if (loop_cnt < TP_GET_CHANUTIL_MAX_TRY_CNT)
+		{
+			goto REDO;
+		}
+		else
+		{
+			chanutil = 100;
+		}
+	}
+
+	return chanutil;
+}

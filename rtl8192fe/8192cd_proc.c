@@ -80,12 +80,11 @@ void *PDE_DATA(const struct inode *inode)
 	{ \
 			return(single_open(file, read_proc, PDE_DATA(file_inode(file)))); \
 	} \
-	/* Linux 6.18: /proc uses struct proc_ops (since 5.6) */ \
-	const struct proc_ops read_proc##_fops = { \
-			.proc_open		= read_proc##_open, \
-			.proc_read		= seq_read, \
-			.proc_lseek		= seq_lseek, \
-			.proc_release		= single_release, \
+	struct file_operations read_proc##_fops = { \
+			.open			= read_proc##_open, \
+			.read			= seq_read, \
+			.llseek 		= seq_lseek, \
+			.release		= single_release, \
 	}
 
 #define RTK_DECLARE_WRITE_PROC_FOPS(write_proc) \
@@ -94,8 +93,8 @@ void *PDE_DATA(const struct inode *inode)
 	{ \
 		return write_proc(file, userbuf,count, PDE_DATA(file_inode(file))); \
 	} \
-	const struct proc_ops write_proc##_fops = { \
-			.proc_write		= write_proc##_write, \
+	struct file_operations write_proc##_fops = { \
+			.write			= write_proc##_write, \
 	}
 
 
@@ -109,12 +108,12 @@ void *PDE_DATA(const struct inode *inode)
 	{ \
 			return(single_open(file, read_proc, PDE_DATA(file_inode(file)))); \
 	} \
-	const struct proc_ops read_proc##_fops = { \
-			.proc_open		= read_proc##_open, \
-			.proc_read		= seq_read, \
-			.proc_write		= read_proc##_write, \
-			.proc_lseek		= seq_lseek, \
-			.proc_release		= single_release, \
+	struct file_operations read_proc##_fops = { \
+			.open			= read_proc##_open, \
+			.read			= seq_read, \
+			.write			= read_proc##_write, \
+			.llseek 		= seq_lseek, \
+			.release		= single_release, \
 	}
 
 
@@ -1025,7 +1024,7 @@ static int rtl8192cd_proc_mib_txbf(char *buf, char **start, off_t offset,
 #endif
 
 #ifdef DFS
-struct rtl_legacy_timer *get_channel_timer(struct rtl8192cd_priv *priv, int channel)
+struct timer_list *get_channel_timer(struct rtl8192cd_priv *priv, int channel)
 {
 	switch(channel) {
 		case 52:
@@ -1095,7 +1094,7 @@ static int rtl8192cd_proc_mib_DFS(char *buf, char **start, off_t offset,
 	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
 	int pos = 0;
 	int i;
-	struct rtl_legacy_timer *ch_timer;
+	struct timer_list *ch_timer;
 	unsigned long rem_time;
 
 	PRINT_ONE("  Dot11DFSEntry...", "%s", 1);
@@ -5396,25 +5395,6 @@ static int rtl8192cd_proc_err_access(char *buf, char **start, off_t offset,
 
 
 #ifdef AUTO_TEST_SUPPORT
-/*
- * A604MU: trigger a site survey by writing to /proc/wlanX/SS_Result.
- * Standard paths (iwpriv at_ss, SIOCGIWRTLSCANREQ 0x8B33) rely on WEXT,
- * which is absent in Linux 6.18. Invokes the same rtl8192cd_ss_req().
- */
-/* declaration in headers.h is guarded by CONFIG_RTL_COMAPI_WLTOOLS */
-extern int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len);
-static int rtl8192cd_proc_SSR_write(struct file *file, const char *buffer,
-				unsigned long count, void *data)
-{
-	struct net_device *dev = (struct net_device *)data;
-	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
-	int rc = rtl8192cd_ss_req(priv, NULL, 0);
-
-	if (rc)
-		printk("%s: site survey not started (%d)\n", dev->name, rc);
-	return count;
-}
-
 #ifdef CONFIG_RTL_PROC_NEW
 static int rtl8192cd_proc_SSR_read(struct seq_file *s, void *data)
 #else
@@ -8010,33 +7990,9 @@ static int rtl8192cd_proc_stats(char *buf, char **start, off_t offset,
 
 #ifdef CH_LOAD_CAL
 	/*reference IEEE,Std 802.11-2012,page567,use 0~255 to representing 0~100%*/
-	PRINT_SINGL_ARG("    ch_utilization:	", ODMPTR->dm_ccx_info.clm_ratio, "%u");
+	PRINT_SINGL_ARG("    ch_utilization:	", rtw_get_tp_chanutil(priv), "%u");
 	PRINT_SINGL_ARG("    tx_time:       ", priv->ext_stats.tx_time, "%lu");
 	PRINT_SINGL_ARG("    rx_time:       ", priv->ext_stats.rx_time, "%lu");
-#endif
-#if defined(CONFIG_WLAN_HAL_8197F)
-	if (GET_CHIP_VER(priv) == VERSION_8197F) {
-		/* A604MU-DIAG: live MAC register state for the TX/RX-dead 2.4G
-		 * radio. RXPKT_NUM(0x284) separates "MAC never received" (stuck
-		 * at 0 despite a busy channel) from "MAC received but the DMA
-		 * never delivered" (rising). Same pattern as the 8814B block
-		 * above (register reads in proc context are established here).
-		 * HIMR/HISR (0xB0-0xBD): interrupt mask vs pending status —
-		 * /proc/interrupts showed ZERO wlan0 IRQs while the 5G (same
-		 * core, PCIe) ran at 19k+: if HIMR0 holds the expected
-		 * RXOK|HISR1_IND mask yet HISR0 stays 0, the MAC itself never
-		 * signals (radio dead at BB/RF); if HISR0 shows pending bits
-		 * the chain is masked or the SoC IRQ routing is broken. */
-		PRINT_SINGL_ARG("    mac_rxpkt_num: ", RTL_R32(0x284), "%lu");
-		PRINT_SINGL_ARG("    mac_func_en:   ", (unsigned int)RTL_R16(0x02), "%u");
-		PRINT_SINGL_ARG("    mac_r5d1:      ", (unsigned int)RTL_R8(0x5d1), "%u");
-		PRINT_SINGL_ARG("    mcufw_ctrl:    ", RTL_R32(0x80), "%lu");
-		PRINT_SINGL_ARG("    afe_ctrl5:     ", RTL_R32(0x94), "%lu");
-		PRINT_SINGL_ARG("    HIMR0:         ", RTL_R32(0x00B0), "%lu");
-		PRINT_SINGL_ARG("    HISR0:         ", RTL_R32(0x00B4), "%lu");
-		PRINT_SINGL_ARG("    HIMR1:         ", RTL_R32(0x00B8), "%lu");
-		PRINT_SINGL_ARG("    HISR1:         ", RTL_R32(0x00BC), "%lu");
-	}
 #endif
 	PRINT_SINGL_ARG("    tx_packets:    ", priv->net_stats.tx_packets, "%lu");
 #ifdef TRX_DATA_LOG
@@ -8554,7 +8510,9 @@ static int rtl8192cd_proc_rfft(char *buf, char **start, off_t offset,
 	}
 #endif
 	PRINT_SINGL_ARG("    mc2u_drop_unknown: ", priv->pshare->rf_ft_var.mc2u_drop_unknown, "%d");
-	PRINT_SINGL_ARG("    mc2u_flood_ctrl: ", priv->pshare->rf_ft_var.mc2u_flood_ctrl, "%d");
+
+#if defined(USER_RESERVED_MAC_TO_FLOOD_M2U)
+	PRINT_SIsNGL_ARG("    mc2u_flood_ctrl: ", priv->pshare->rf_ft_var.mc2u_flood_ctrl, "%d");
 	if(priv->pshare->rf_ft_var.mc2u_flood_ctrl)
 	{
 		PRINT_SINGL_ARG("    mc2u_flood_mac_num: ", priv->pshare->rf_ft_var.mc2u_flood_mac_num, "%d");
@@ -8563,6 +8521,7 @@ static int rtl8192cd_proc_rfft(char *buf, char **start, off_t offset,
 			PRINT_ARRAY_ARG(tmpbuf,	priv->pshare->rf_ft_var.mc2u_flood_mac[i].macAddr, "%02x", 6);
 		}
 	}
+#endif
 #endif
 
 #ifdef	HIGH_POWER_EXT_PA
@@ -10148,7 +10107,7 @@ static int rtl8192cd_proc_atm(char *buf, char **start, off_t offset,
 	//RTK_DECLARE_WRITE_PROC_FOPS(rtl8192cd_proc_led);
 	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_led_r, rtl8192cd_proc_led);
 #ifdef AUTO_TEST_SUPPORT
-	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+	RTK_DECLARE_READ_PROC_FOPS(rtl8192cd_proc_SSR_read);
 #endif
 #if defined(RTLWIFINIC_GPIO_CONTROL)
 	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_gpio_ctrl_read, rtl8192cd_proc_gpio_ctrl_write);
@@ -10557,7 +10516,7 @@ void MDL_DEVINIT rtl8192cd_proc_init(struct net_device *dev)
 		RTK_CREATE_PROC_READ_WRITE_ENTRY(p, "led", rtl8192cd_proc_led_r, rtl8192cd_proc_led);
 
 #ifdef AUTO_TEST_SUPPORT
-		RTK_CREATE_PROC_READ_WRITE_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+		RTK_CREATE_PROC_READ_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read);
 #endif
 
 #if defined(THERMAL_CONTROL) && !defined(THERMAL_CONTROL_DAEMON)

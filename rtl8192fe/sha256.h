@@ -1,7 +1,3 @@
-/* A604MU: taken verbatim from rtl8192fe/rtl8192fe-openwrt (GPL-2.0),
- * rtl8192cd/sha256.h - the rtl8192fe donor ships sha256.c without its header. Only change:
- * hmac_sha256 -> rtl_hmac_sha256, as already in our sha256.c (kernel 6.18 has its own
- * hmac_sha256 in lib/crypto). */
 /*
  * SHA256 hash implementation and interface functions
  * Copyright (c) 2003-2006, Jouni Malinen <j@w1.fi>
@@ -108,7 +104,7 @@ int sha256_vector(size_t num_elem, const unsigned char *addr[], const size_t *le
 int hmac_sha256_vector(const unsigned char *key, size_t key_len, size_t num_elem,
 		      const unsigned char *addr[], const size_t *len, unsigned char *mac);
 #ifndef __ECOS
-int rtl_hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
+int hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
 		 size_t data_len, unsigned char *mac);
 #endif
 void sha256_prf(const unsigned char *key, size_t key_len, const char *label,

@@ -773,18 +773,19 @@ unsigned char a4_rx_check_reuse(struct rtl8192cd_priv *priv, struct rx_frinfo *p
                     	return reuse;
                     }
                     fdb = fdb_find_for_driver(port->br, pfrinfo->sa);
-	                if(fdb) {                       
-	                    /*if sa is recorded in other interface, it may be a loop packet, drop it*/
-	                    if(fdb->dst && fdb->dst->dev) {
+                    if(fdb) {                       
+                        /*if sa is recorded in other interface, it may be a loop packet, drop it*/
+                        if(fdb->dst && fdb->dst->dev) {
 #if (defined(RTK_MULTI_AP) && (EASYMESH_VERSION >= MULTI_AP_VERSION(2,0,0)))
-	                        if(wlan_dev && strcmp(fdb->dst->dev->name, wlan_dev->name))
+                            if(wlan_dev && strcmp(fdb->dst->dev->name, wlan_dev->name))
 #else
-	                        if(strcmp(fdb->dst->dev->name, priv->dev->name))
+                            if(strcmp(fdb->dst->dev->name, priv->dev->name))
 #endif
-	                            reuse = 1;
-						} else if(fdb->is_local==1) {
-							reuse = 1;
-						}
+                                if(!a4_l2uf_pkt_check(priv, pfrinfo, pstat))
+                                     reuse = 1;
+                        } else if(fdb->is_local==1) {
+                            reuse = 1;
+                        }
                     }
                 }
                 else if(isEqualMACAddr(pfrinfo->da, myhwaddr)){ /*unicast*/

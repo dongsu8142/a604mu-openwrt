@@ -103,8 +103,8 @@ void phydm_init_hw_info_by_rfe_type_8197g(struct dm_struct *dm)
 				  ODM_BOARD_DEFAULT);
 		odm_set_bb_reg(dm, R_0x4c, BIT(24), 0x0); /*GPIO setting*/
 		odm_set_bb_reg(dm, R_0x64, 0x30000000, 0x0); /*GPIO setting*/
-	} else if ( dm->rfe_type == 3 || dm->rfe_type == 4 || dm->rfe_type == 6) {
-		panic_printk("[97G] RFE type 3,4,6 PHY paratemters: internal with TRSW\n");
+	} else if (dm->rfe_type == 3 || dm->rfe_type == 4 || dm->rfe_type == 6 || dm->rfe_type == 8) {
+		panic_printk("[97G] RFE type 3,4,6,8 PHY paratemters: internal with TRSW\n");
 		odm_cmn_info_init(dm, ODM_CMNINFO_BOARD_TYPE,
 				  ODM_BOARD_EXT_TRSW);
 		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_TRSW, 1);
@@ -118,11 +118,12 @@ void phydm_init_hw_info_by_rfe_type_8197g(struct dm_struct *dm)
 		odm_set_bb_reg(dm, R_0x64, 0x30000000, 0x3);
 		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_LNA, false);
 		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_PA, false);
-	} else if (dm->rfe_type == 1 || dm->rfe_type == 5) {
+	} else if (dm->rfe_type == 1 || dm->rfe_type == 5 || dm->rfe_type == 7) {
 		panic_printk("[97G] RFE type 1,5 PHY paratemters: internal with TRSW\n");
 		odm_cmn_info_init(dm, ODM_CMNINFO_BOARD_TYPE,
 				  ODM_BOARD_EXT_TRSW);
 		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_TRSW, 1);
+		/*select Pin usecase ID: E9*/
 		odm_set_bb_reg(dm, R_0x40, 0xf000000, 0x5);
 		odm_set_bb_reg(dm, R_0x4c, BIT(23), 0x0);
 		odm_set_bb_reg(dm, R_0x4c, BIT(24), 0x1);
@@ -131,7 +132,7 @@ void phydm_init_hw_info_by_rfe_type_8197g(struct dm_struct *dm)
 		odm_set_bb_reg(dm, R_0x4c, 0x7800000, 0x2);
 		odm_set_bb_reg(dm, R_0x64, 0x30000000, 0x3);
 		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_LNA, false);
-			odm_cmn_info_init(dm, ODM_CMNINFO_EXT_PA, true);
+		odm_cmn_info_init(dm, ODM_CMNINFO_EXT_PA, true);
 	}
 
 	dm->is_init_hw_info_by_rfe = true;
@@ -876,9 +877,9 @@ phydm_config_cck_tx_path_8197g(struct dm_struct *dm, enum bb_path tx_path)
 	else /* @if (tx_path == BB_PATH_AB)*/
 		odm_set_bb_reg(dm, R_0x1a04, 0xf0000000, 0xc);
 
-#ifdef CONFIG_PATH_DIVERSITY
+	#ifdef CONFIG_PATH_DIVERSITY
 	if (!dm->dm_path_div.path_div_in_progress)
-		phydm_bb_reset_8197g(dm);
+		phydm_bb_reset_88197g(dm);
 #else
 	phydm_bb_reset_8197g(dm);
 #endif
@@ -1135,7 +1136,7 @@ config_phydm_trx_mode_8197g(struct dm_struct *dm, enum bb_path tx_path_en,
 	 * @RFE Type 1 & 3 Control Pin Configuration
 	 * @RFM signal will keep last state when pathB turn off
 	 */
-	if (dm->rfe_type == 1 || dm->rfe_type == 3 || dm->rfe_type == 4) {
+	if (dm->rfe_type == 1 || dm->rfe_type == 3 || dm->rfe_type == 4 || dm->rfe_type == 8) {
 		if (tx_path_en == BB_PATH_A && rx_path == BB_PATH_A) {
 			odm_set_bb_reg(dm, R_0x4140, MASKBYTE0, 0x77);
 			odm_set_bb_reg(dm, R_0x4144, 0xf0, 0x7);
@@ -1149,7 +1150,7 @@ config_phydm_trx_mode_8197g(struct dm_struct *dm, enum bb_path tx_path_en,
 			odm_set_bb_reg(dm, R_0x4144, 0xf0, 0x2);
 			odm_set_bb_reg(dm, R_0x1840, 0xf0000, 0x2);
 		}
-	} else if (dm->rfe_type == 5 || dm->rfe_type == 6) {
+	} else if (dm->rfe_type == 5 || dm->rfe_type == 6 || dm->rfe_type == 7) {
 		if (tx_path_en == BB_PATH_A && rx_path == BB_PATH_A) {
 			odm_set_bb_reg(dm, R_0x4140, MASKBYTE0, 0x77);
 			odm_set_bb_reg(dm, R_0x413c, BIT(1), 0);
@@ -1239,7 +1240,7 @@ phydm_ofdm_agc_tab_set_8197g(struct dm_struct *dm)
 {
 	struct phydm_dig_struct *dig_tab = &dm->dm_dig_table;
 
-	if (dm->rfe_type == 0) {
+	if (dm->rfe_type == 0 || dm->rfe_type == 2) {
 		if (dm->support_ability & ODM_BB_ANT_DIV) {
 			odm_set_bb_reg(dm, R_0x18ac, 0x1f0, 9);
 			odm_set_bb_reg(dm, R_0x41ac, 0x1f0, 2);
@@ -1257,14 +1258,10 @@ phydm_ofdm_agc_tab_set_8197g(struct dm_struct *dm)
 			dig_tab->agc_table_idx = 2;
 		}
 
-	} else if (dm->rfe_type == 1 || dm->rfe_type == 3 || dm->rfe_type == 4 || dm->rfe_type == 5 || dm->rfe_type == 6) {
+	} else {
 		odm_set_bb_reg(dm, R_0x18ac, 0x1f0, 3);
 		odm_set_bb_reg(dm, R_0x41ac, 0x1f0, 3);
 		dig_tab->agc_table_idx = 3;
-	} else {
-		odm_set_bb_reg(dm, R_0x18ac, 0x1f0, 2);
-		odm_set_bb_reg(dm, R_0x41ac, 0x1f0, 2);
-		dig_tab->agc_table_idx = 2;
 	}
 }
 

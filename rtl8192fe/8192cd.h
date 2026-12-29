@@ -2833,7 +2833,7 @@ struct stat_info {
 #endif
 
 #ifdef DOT11K
-    struct rtl_legacy_timer	rm_timer;
+    struct timer_list	rm_timer;
 #endif
 	unsigned char		tx_bw_bak;	//backup station's bwndwidth ever used, keep tracking unless freed
 #if defined(AP_SWPS_OFFLOAD) 
@@ -2887,10 +2887,11 @@ struct stat_info {
     unsigned char       manual_controlSWPS;
     unsigned char       manual_EnSWPS;
 #endif
-/* A604MU: the vendor declared SA_timer twice in stat_info under
- * CONFIG_IEEE80211W (here and next to SA_TID below) - "duplicate member" once 802.11w is
- * enabled. The same double is in the donor rtl8192fe 3.8.0; rtl8192fe's 8192cd has one, next
- * to SA_TID. This copy is removed, the one with the rest of the SA query state stays. */
+#ifdef CONFIG_IEEE80211W
+#ifndef  RTK_NL80211
+	struct timer_list		SA_timer;	//SA_timer: Security Association 
+#endif
+#endif
 
 	/****************************************************************
 	 * from here on, data will be clear in init_stainfo() except "aid" and "hwaddr"  *
@@ -3359,7 +3360,7 @@ struct stat_info {
 	unsigned char 			isPMF;
 #ifndef  RTK_NL80211
 	unsigned short 			SA_TID[SA_QUERY_MAX_NUM+1];     // Security Association Transaction ID
-	struct rtl_legacy_timer		SA_timer;	//SA_timer: Security Association timer
+	struct timer_list		SA_timer;	//SA_timer: Security Association timer
 	unsigned long			sa_query_end;
 	int						sa_query_timed_out;
 	int						sa_query_count;
@@ -3533,6 +3534,7 @@ struct stat_info {
 	u8 owe_rsn_resp_len;
 #endif
 	u8 assoc_type;
+	unsigned int		alive_check_start_timestamp;
 };
 
 #ifdef NHM_ACS2_SUPPORT
@@ -3976,9 +3978,13 @@ struct rf_finetune_var {
 	unsigned char		igmp_deny;
 #endif
 	unsigned char 		mc2u_drop_unknown;
+	unsigned char		mc2u_ipv6_logo;
+
+#if defined(USER_RESERVED_MAC_TO_FLOOD_M2U)
 	unsigned int		mc2u_flood_ctrl;
 	struct mc2u_flood_mac_entry mc2u_flood_mac[MAX_FLOODING_MAC_NUM];
 	unsigned int		mc2u_flood_mac_num __attribute__ ((packed));
+#endif
 
 #ifdef CONFIG_RTK_MESH
     unsigned char       mc2u_drop_unknown_mesh;
@@ -4400,6 +4406,9 @@ struct rf_finetune_var {
 	unsigned char		n_add40m,n_del40m;
 #endif
 	unsigned char		pwr_by_rate;
+#if defined(PWR_BY_RATE_92E_PG_OLD)
+	unsigned char		pwr_by_rate_old;
+#endif
 #ifdef _TRACKING_TABLE_FILE
 	unsigned char		pwr_track_file;
 #ifdef CONFIG_WLAN_HAL_8881A
@@ -5172,7 +5181,7 @@ struct stactrl_data {
     struct rtl8192cd_priv   *stactrl_rootpriv_sc;      
     struct rtl8192cd_priv   *stactrl_priv_sc;  
 #if STA_CONTROL_ALGO == STA_CONTROL_ALGO2
-    struct rtl_legacy_timer        stactrl_timer;    
+    struct timer_list        stactrl_timer;    
 #endif
 
 #ifdef SMP_SYNC
@@ -5341,9 +5350,9 @@ struct mclone_sta_info {
 	unsigned char       isTimerInit;			// timer initialized or not
 	unsigned short		aid;
 	struct mclone_timer_data timer_data;
-	struct rtl_legacy_timer	reauth_timer;
+	struct timer_list	reauth_timer;
 	int					reauth_count;
-	struct rtl_legacy_timer	reassoc_timer;
+	struct timer_list	reassoc_timer;
 	int					reassoc_count;
 	int 				auth_seq;
 	unsigned int		opmode;
@@ -5364,7 +5373,7 @@ struct channel_utilization_info {
     unsigned int            cu_initialcnt;
     unsigned int            cu_cntdwn;
     int                     chbusytime;
-    struct rtl_legacy_timer       cu_cntdwn_timer;
+    struct timer_list       cu_cntdwn_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	cu_cntdwn_timer_event;
 #endif
@@ -5590,7 +5599,7 @@ struct priv_shared_info {
 	volatile unsigned long need_sched_xmit;
 	unsigned long low_traffic_xmit;
 	unsigned int low_traffic_xmit_stats[MAX_STA_TX_SERV_QUEUE];
-	struct rtl_legacy_timer xmit_check_timer;
+	struct timer_list xmit_check_timer;
 	
 	struct tasklet_struct xmit_tasklet;
 	
@@ -5603,7 +5612,7 @@ struct priv_shared_info {
 	_queue rx_mgt_queue;
 #if defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT)
 	_queue h2c_cmd_queue;
-	struct rtl_legacy_timer chk_h2c_buf_timer;
+	struct timer_list chk_h2c_buf_timer;
 #endif
 	unsigned long pending_cmd[BITS_TO_LONGS(MAX_RTW_CMD_CODE)];
 #ifdef CMD_THREAD_FUNC_DEBUG
@@ -5612,7 +5621,7 @@ struct priv_shared_info {
 	
 	_queue timer_evt_queue;
 #if defined(CONFIG_RTL_92C_SUPPORT) || (!defined(CONFIG_SUPPORT_USB_INT) || !defined(CONFIG_INTERRUPT_BASED_TXBCN))
-	struct rtl_legacy_timer beacon_timer;
+	struct timer_list beacon_timer;
 	struct timer_event_entry beacon_timer_event;
 	#if defined(CONFIG_ADAPTIVE_SOML)
     struct timer_event_entry adaptive_soml_event;
@@ -5630,7 +5639,7 @@ struct priv_shared_info {
 	u8 offload_function_ctrl;
 	u8 ps_ctrl;
 	u8 pwr_state;
-	struct rtl_legacy_timer ps_timer;
+	struct timer_list ps_timer;
 	unsigned long ps_timer_expires;
 	unsigned long offload_prohibited;
 	_lock offload_lock;
@@ -5696,7 +5705,7 @@ struct priv_shared_info {
 	volatile unsigned long need_sched_xmit;
 	unsigned long low_traffic_xmit;
 	unsigned int low_traffic_xmit_stats[MAX_STA_TX_SERV_QUEUE];
-	struct rtl_legacy_timer xmit_check_timer;
+	struct timer_list xmit_check_timer;
 	
 #ifdef __ECOS
 	int xmit_tasklet;
@@ -5745,12 +5754,12 @@ struct priv_shared_info {
 #endif
 	
 	_queue timer_evt_queue;
-	struct rtl_legacy_timer beacon_timer;
+	struct timer_list beacon_timer;
 	struct timer_event_entry beacon_timer_event;
 #endif // CONFIG_SDIO_HCI
 
 #if defined(MULTI_STA_REFINE)
-	struct rtl_legacy_timer PktAging_timer;
+	struct timer_list PktAging_timer;
 #endif
 #if	1/*defined(CONCURRENT_MODE) || defined(CONFIG_RTL_92D_SUPPORT)*/
 	int						wlandev_idx;
@@ -6214,7 +6223,7 @@ struct priv_shared_info {
 #ifdef RTK_NL80211
 	/*remain on channel  related*/
 	int rtk_remain_on_channel;
-	struct rtl_legacy_timer remain_on_ch_timer;
+	struct timer_list remain_on_ch_timer;
 	u8 remain_on_ch_u8;
 	struct ieee80211_channel remain_on_ch_channel;
 	u64 remain_on_ch_cookie;
@@ -6254,25 +6263,25 @@ struct priv_shared_info {
 	char				IC_support_MU;
 #endif 
 
-	struct rtl_legacy_timer		LED_Timer;		// for SW LED
+	struct timer_list		LED_Timer;		// for SW LED
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	LED_Timer_event;
 #endif
-	struct rtl_legacy_timer		rc_sys_timer;
+	struct timer_list		rc_sys_timer;
 #ifdef SW_TX_QUEUE
-	struct rtl_legacy_timer		swq_sw_timer;
+	struct timer_list		swq_sw_timer;
 #endif
-	struct rtl_legacy_timer		amsdu_sw_timer;
+	struct timer_list		amsdu_sw_timer;
 #ifdef ADAPTIVITY_STATS_DEBUG
-	struct rtl_legacy_timer		ada_stats_timer;
+	struct timer_list		ada_stats_timer;
 #endif
 
 #if (BEAMFORMING_SUPPORT == 1)
-	struct rtl_legacy_timer		BeamformingTimer;
+	struct timer_list		BeamformingTimer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	BeamformingTimer_event;
 #endif
-	struct rtl_legacy_timer		BFSoundingTimeoutTimer;
+	struct timer_list		BFSoundingTimeoutTimer;
 #endif
 
 	/*********************************************************
@@ -6350,7 +6359,7 @@ struct priv_shared_info {
 	unsigned char			ThermalValue_DPKstore;
 	unsigned char			ThermalValue_DPKtrack;
 	unsigned char			bDPKworking;
-	struct rtl_legacy_timer		DPKTimer;
+	struct timer_list		DPKTimer;
 	unsigned char			bDPKdone[2];
 	unsigned char			bDPKstore;
 	short					index_mapping_DPK_current[4][index_mapping_DPK_NUM];
@@ -6367,14 +6376,6 @@ struct priv_shared_info {
 	unsigned int			RegCB0;
 	unsigned int			RegEB0;
 	unsigned int			RegCB4;
-	unsigned int			regeb4;	/* A604MU: saved/restored by 8822BE MP RFE routine */
-	/* 8197F RF-path tracking / IQK register cache: unconditional in the
-	 * RTL8197F reference (halrf_8197f.c + halphyrf_ap.c read these). This
-	 * drop only had them under the 92D/92C/88E guard, which this build
-	 * does not define. */
-	unsigned int			rege94;
-	unsigned int			rege9c;
-	unsigned int			regebc;
 	
 #endif
 
@@ -6468,7 +6469,7 @@ struct priv_shared_info {
 #endif
 	// MP DIG
 #ifdef CONFIG_RTL_92D_SUPPORT		
-	struct rtl_legacy_timer		MP_DIGTimer;
+	struct timer_list		MP_DIGTimer;
 #endif
 	unsigned char			mp_dig_on;
 	unsigned char			mp_dig_reg_backup;
@@ -6836,7 +6837,7 @@ struct priv_shared_info {
 
 #ifdef RTK_ATM
     UINT32                      atm_swq_current_timeout;
-    struct rtl_legacy_timer           atm_swq_sw_timer;    
+    struct timer_list           atm_swq_sw_timer;    
     unsigned char               atm_swq_use_hw_timer;
 
     unsigned int                atm_min_burstsize;
@@ -6992,7 +6993,7 @@ struct priv_shared_info {
 #ifdef SW_ANT_SWITCH
 	struct _sw_antenna_switch_				DM_SWAT_Table;
 	struct	stat_info  *RSSI_target;
-	struct rtl_legacy_timer	swAntennaSwitchTimer;
+	struct timer_list	swAntennaSwitchTimer;
 
 	unsigned int		RSSI_sum_R;
 	unsigned int		RSSI_cnt_R;
@@ -7083,7 +7084,7 @@ struct priv_shared_info {
 #endif
 
 #ifdef RTK_NL80211 //wrt-adhoc
-	struct rtl_legacy_timer	vxd_ibss_beacon; //timer to issue beacon for vxd_adhoc
+	struct timer_list	vxd_ibss_beacon; //timer to issue beacon for vxd_adhoc
 #endif
 
 #ifdef CONFIG_WLAN_HAL_8192EE
@@ -7286,6 +7287,13 @@ typedef struct rtl8192cd_priv {
 	u32 registered_nl80211_mgmt_frame_type;
 	enum NL80211_STATE		nl80211_state;
 	struct work_struct cfg80211_cmd_queue;
+	/*support wpa3 r3 RSN Extension element*/
+	u8 rsn_xe[3];
+	u8 rsn_xe_len;
+	u8 hapd_supp_rates[10];
+	u8 hapd_supp_rates_len;
+	u8 hapd_ext_supp_rates[10];
+	u8 hapd_ext_supp_rates_len;
 #endif
 
 	struct wifi_mib 		*pmib;
@@ -7372,22 +7380,22 @@ typedef struct rtl8192cd_priv {
 	/*
 	 *	timer for the blocked channel if radar detected
 	 */
-	struct rtl_legacy_timer		ch52_timer;
-	struct rtl_legacy_timer		ch56_timer;
-	struct rtl_legacy_timer		ch60_timer;
-	struct rtl_legacy_timer		ch64_timer;
-	struct rtl_legacy_timer		ch100_timer;
-	struct rtl_legacy_timer		ch104_timer;
-	struct rtl_legacy_timer		ch108_timer;
-	struct rtl_legacy_timer		ch112_timer;
-	struct rtl_legacy_timer		ch116_timer;
-	struct rtl_legacy_timer		ch120_timer;
-	struct rtl_legacy_timer		ch124_timer;
-	struct rtl_legacy_timer		ch128_timer;
-	struct rtl_legacy_timer		ch132_timer;
-	struct rtl_legacy_timer		ch136_timer;
-	struct rtl_legacy_timer		ch140_timer;
-	struct rtl_legacy_timer		ch144_timer;
+	struct timer_list		ch52_timer;
+	struct timer_list		ch56_timer;
+	struct timer_list		ch60_timer;
+	struct timer_list		ch64_timer;
+	struct timer_list		ch100_timer;
+	struct timer_list		ch104_timer;
+	struct timer_list		ch108_timer;
+	struct timer_list		ch112_timer;
+	struct timer_list		ch116_timer;
+	struct timer_list		ch120_timer;
+	struct timer_list		ch124_timer;
+	struct timer_list		ch128_timer;
+	struct timer_list		ch132_timer;
+	struct timer_list		ch136_timer;
+	struct timer_list		ch140_timer;
+	struct timer_list		ch144_timer;
 
 	/*
 	 *	blocked channel will be removed from available_chnl[32] and placed in this list
@@ -7445,7 +7453,7 @@ typedef struct rtl8192cd_priv {
 #endif // defined(DOT11K) && defined(CONFIG_IEEE80211V)
 #endif // STA_CONTROL_BAND_TRANSITION
 #ifdef SUPPORT_MONITOR
-	struct rtl_legacy_timer		chan_switch_timer;
+	struct timer_list		chan_switch_timer;
 	BOOLEAN 				is_monitor_mode;
 	unsigned int 			chan_num;
 #endif
@@ -7535,7 +7543,7 @@ typedef struct rtl8192cd_priv {
 	unsigned char allzero[MBEDTLS_DIGEST_LENGTH];
 #endif
 #ifdef CONFIG_RTK_MESH
-    struct rtl_legacy_timer       mesh_expire_timer;
+    struct timer_list       mesh_expire_timer;
     struct wlan_ethhdr_t    ethhdr;
 
 
@@ -7637,7 +7645,7 @@ typedef struct rtl8192cd_priv {
 	UINT32                 mesh_CSA_blocking;
 #endif
 #ifdef MESH_BOOTSEQ_AUTH
-	struct rtl_legacy_timer		mesh_auth_timer;		///< for unestablish (And establish to unestablish) MP mesh_auth_hdr
+	struct timer_list		mesh_auth_timer;		///< for unestablish (And establish to unestablish) MP mesh_auth_hdr
 
 	// mesh_auth_hdr:
 	//  It is a list structure, only stores unAuth MP entry
@@ -7646,7 +7654,7 @@ typedef struct rtl8192cd_priv {
 	struct list_head		mesh_auth_hdr;
 #endif
 
-	struct rtl_legacy_timer		mesh_peer_link_timer;	///< for unestablish (And establish to unestablish) MP mesh_unEstablish_hdr
+	struct timer_list		mesh_peer_link_timer;	///< for unestablish (And establish to unestablish) MP mesh_unEstablish_hdr
 
 	// mesh_unEstablish_hdr:
 	//  It is a list structure, only stores unEstablish (or Establish -> unEstablish [MP_HOLDING])MP entry
@@ -7735,7 +7743,7 @@ typedef struct rtl8192cd_priv {
 	uint16				wapiWaiTxSeq;
 	wapiKey				wapiMCastKey[2];
 	unsigned long			wapiMCastKeyUpdateCnt;
-	struct rtl_legacy_timer		waiMCastKeyUpdateTimer;
+	struct timer_list		waiMCastKeyUpdateTimer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	waiMCastKeyUpdateTimerEvent;
 #endif
@@ -7846,6 +7854,8 @@ typedef struct rtl8192cd_priv {
 	u8 owe_transition_ie[48];
 	u8 owe_transition_ie_len;
 #endif
+	unsigned char func_off_backup;
+
 #if defined(RTK_MULTI_AP) && (EASYMESH_VERSION >= MULTI_AP_VERSION(3,0,0)) // retain SP info after reinit.
 	unsigned char  service_priority_enabled;
 	unsigned char  service_priority_output;
@@ -7853,57 +7863,57 @@ typedef struct rtl8192cd_priv {
 	unsigned char  dscp_pcp_table[64];
 #endif //(EASYMESH_VERSION >= MULTI_AP_VERSION(3,0,0))
 
-	struct rtl_legacy_timer		frag_to_filter;
-	struct rtl_legacy_timer		expire_timer;
+	struct timer_list		frag_to_filter;
+	struct timer_list		expire_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	expire_timer_event; 
 #endif
-	struct rtl_legacy_timer		ss_timer;	//ss_timer: site_survey timer
+	struct timer_list		ss_timer;	//ss_timer: site_survey timer
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	ss_timer_event;
 #endif
 #ifdef RTK_MULTI_AP
-	struct rtl_legacy_timer		multiap_backhaul_steer_timer;
-	struct rtl_legacy_timer		multiap_unassoc_sta_timer;
+	struct timer_list		multiap_backhaul_steer_timer;
+	struct timer_list		multiap_unassoc_sta_timer;
 #if (EASYMESH_VERSION >= MULTI_AP_VERSION(2,0,0))
-	struct rtl_legacy_timer		multiap_cac_process_timer;
+	struct timer_list		multiap_cac_process_timer;
 #endif
 #endif
 #if defined(CONFIG_PCI_HCI) && (defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT))
-	struct rtl_legacy_timer		add_ps_timer;
+	struct timer_list		add_ps_timer;
 #endif
-	struct rtl_legacy_timer		MIC_check_timer;		// for MIC check
-	struct rtl_legacy_timer		assoc_reject_timer;
+	struct timer_list		MIC_check_timer;		// for MIC check
+	struct timer_list		assoc_reject_timer;
 #ifdef CLIENT_MODE
-	struct rtl_legacy_timer		reauth_timer;
+	struct timer_list		reauth_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	reauth_timer_event;
 #endif
-	struct rtl_legacy_timer		reassoc_timer;
+	struct timer_list		reassoc_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	reassoc_timer_event;
 #endif
-	struct rtl_legacy_timer		idle_timer;
+	struct timer_list		idle_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	idle_timer_event;
 #endif
 #ifdef DFS
-	struct rtl_legacy_timer		dfs_cntdwn_timer;
+	struct timer_list		dfs_cntdwn_timer;
 #endif
 #endif // CLIENT_MODE
 
 #ifdef TCP_ACK_ACC
-	struct rtl_legacy_timer		tcpack_timer;
+	struct timer_list		tcpack_timer;
 #endif
 
 #ifdef DFS
-	struct rtl_legacy_timer		DFS_timer;			/* timer for radar detection */
-	struct rtl_legacy_timer		DFS_TXPAUSE_timer;	/* timer for checking whether restarting TX or not*/
-	struct rtl_legacy_timer		ch_avail_chk_timer; /* timer for channel availability check */
+	struct timer_list		DFS_timer;			/* timer for radar detection */
+	struct timer_list		DFS_TXPAUSE_timer;	/* timer for checking whether restarting TX or not*/
+	struct timer_list		ch_avail_chk_timer; /* timer for channel availability check */
 #ifdef CONFIG_RTL_92D_SUPPORT
-	struct rtl_legacy_timer		dfs_chk_timer;		/* timer for dfs trigger */
+	struct timer_list		dfs_chk_timer;		/* timer for dfs trigger */
 #endif
-	struct rtl_legacy_timer		dfs_det_chk_timer;	/* timer for channel busy check under dfs */
+	struct timer_list		dfs_det_chk_timer;	/* timer for channel busy check under dfs */
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	 struct timer_event_entry	 DFS_timer_event;
 	 struct timer_event_entry	 DFS_TXPAUSE_timer_event;
@@ -7916,19 +7926,24 @@ typedef struct rtl8192cd_priv {
 #endif
 
 #ifdef GBWC
-	struct rtl_legacy_timer		GBWC_timer;
+	struct timer_list		GBWC_timer;
 #endif
 #ifdef SBWC
-	struct rtl_legacy_timer		SBWC_timer;
+	struct timer_list		SBWC_timer;
 #endif
 #ifdef RTK_STA_BWC
-	struct rtl_legacy_timer		sta_bwc_timer;
+	struct timer_list		sta_bwc_timer;
 #endif
 #ifdef DOT11K
-	struct rtl_legacy_timer		rm_delay_timer;
+	struct timer_list		rm_delay_timer;
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
 	struct timer_event_entry	rm_delay_timer_event;
 #endif
+#endif
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+	struct timer_list		auto_rf_cal_timer;
+	struct work_struct		auto_rf_cal_work;
+	int				last_cal_temp;
 #endif
 
 	/*********************************************************
@@ -7947,7 +7962,7 @@ typedef struct rtl8192cd_priv {
 	unsigned int			frag_to;
 
 #if defined(PCIE_POWER_SAVING) || defined(RF_MIMO_SWITCH)
-	struct rtl_legacy_timer		ps_timer;
+	struct timer_list		ps_timer;
 #endif
 
 	unsigned int			auth_to;	// second. time to expire in authenticating
@@ -8061,11 +8076,11 @@ typedef struct rtl8192cd_priv {
 	unsigned int			ProbeReqEntryNum;	
 
 #ifdef RTK_SMART_ROAMING
-	struct rtl_legacy_timer		send_timer_wlan0;
-	struct rtl_legacy_timer		send_timer_wlan1;
+	struct timer_list		send_timer_wlan0;
+	struct timer_list		send_timer_wlan1;
 #if defined(MBSSID)
-	struct rtl_legacy_timer		send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
-	struct rtl_legacy_timer		send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
+	struct timer_list		send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
+	struct timer_list		send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
 #endif
 	unsigned char			neighbor_clear_flag;
 	unsigned char			vapid;	//0: root
@@ -8075,9 +8090,9 @@ typedef struct rtl8192cd_priv {
 	unsigned char			csa_request;
 	/* ******************************************* */
 #if defined(CONFIG_RTL_TRIBAND_SUPPORT)
-	struct rtl_legacy_timer		send_timer_wlan2;
+	struct timer_list		send_timer_wlan2;
 #if defined(MBSSID)
-	struct rtl_legacy_timer		send_timer_wlan2_vap[RTL8192CD_NUM_VWLAN];
+	struct timer_list		send_timer_wlan2_vap[RTL8192CD_NUM_VWLAN];
 #endif
 #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
     struct timer_event_entry    send_timer_wlan2_event;
@@ -8166,13 +8181,13 @@ typedef struct rtl8192cd_priv {
 #ifdef CONFIG_PCI_HCI
 	// to avoid add RAtid fail
 #if defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT)
-	struct rtl_legacy_timer		add_RATid_timer;
-	struct rtl_legacy_timer		add_rssi_timer;
+	struct timer_list		add_RATid_timer;
+	struct timer_list		add_rssi_timer;
 #endif
 #endif // CONFIG_PCI_HCI
 
 #if defined(CONFIG_RTL_92D_SUPPORT) && defined(CONFIG_RTL_NOISE_CONTROL)
-	struct rtl_legacy_timer		dnc_timer;
+	struct timer_list		dnc_timer;
 #endif
 
 	unsigned short			timoffset;
@@ -8272,7 +8287,7 @@ typedef struct rtl8192cd_priv {
 	unsigned int			reassoc_count;
 
 #ifdef HS2_SUPPORT
-	struct rtl_legacy_timer		disassoc_timer;
+	struct timer_list		disassoc_timer;
 #endif
 	unsigned int			join_req_ongoing;
 	int						join_index;
@@ -8644,10 +8659,6 @@ typedef struct rtl8192cd_priv {
 	int	chan_backup;
 	int	bw_backup;
 	int	offset_backup;
-#endif
-#if defined(SWITCH_CHAN) || defined(UNIVERSAL_REPEATER)
-	/* A604MU: repeater (WPS on vxd) saves and restores func_off even without
-	 * SWITCH_CHAN; vendor only declared this field under SWITCH_CHAN */
 	int func_backup;
 #endif
 #if defined(CONFIG_RTL_8812_SUPPORT)||defined(CONFIG_WLAN_HAL_8881A)||defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_RTL_8723B_SUPPORT) ||defined(CONFIG_WLAN_HAL_8822BE)||defined(CONFIG_WLAN_HAL_8197F) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE) ||defined(CONFIG_WLAN_HAL_8822CE) ||defined(CONFIG_WLAN_HAL_8812FE)|| defined(CONFIG_WLAN_HAL_8197G)
@@ -8769,6 +8780,8 @@ typedef struct _sta_info_2_web {
 #ifdef RTK_MULTI_AP
     unsigned char multiap_profile;
 #endif
+	unsigned long   current_tx_rate;
+	unsigned long   current_rx_rate;
 } sta_info_2_web;
 typedef struct _sta_extra_info_2_web {
 	unsigned short	aid;

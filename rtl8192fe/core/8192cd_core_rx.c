@@ -5066,10 +5066,10 @@ static int process_datafrme(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrin
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
 			if (priv->pmib->dot11OperationEntry.guest_access && priv->pmib->dot11OperationEntry.guest_access!=2)
 			{
-				RTL_SKB_GUEST_MARK(pskb, 0xe5);
+				pskb->__unused = 0xe5;
 #ifdef CONFIG_RTK_MESH
 				if (priv->pmib->dot11OperationEntry.guest_access == 2)
-					RTL_SKB_GUEST_MARK(pskb, 0);
+					pskb->__unused = 0;
 #endif
 			}
 #endif
@@ -5225,7 +5225,7 @@ mcast_netif_rx:
 							{
 								if(is_dest_mesh_dev_tx(da))
 									{
-										RTL_SKB_GUEST_MARK(pskb, 0);
+										pskb->__unused = 0;
 								}
 								else
 								{
@@ -5251,13 +5251,13 @@ mcast_netif_rx:
 #endif
 					}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
-					RTL_SKB_GUEST_MARK(pskb, 0xe5);
+					pskb->__unused = 0xe5;
 #endif
 					//printk("guest packet, addr: %0x2:%02x:%02x:%02x:%02x:%02x\n",da[0],da[1],da[2],da[3],da[4],da[5]);
 				}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
 				else
-					RTL_SKB_GUEST_MARK(pskb, 0);
+					pskb->__unused = 0;
 #endif
 #if (defined(RTK_MULTI_AP) && (EASYMESH_VERSION >= MULTI_AP_VERSION(2,0,0)))
 	if (GET_MAP_PROFILE(priv) == MAP_PROFILE_TWO) {
@@ -5326,7 +5326,7 @@ mcast_netif_rx:
 					}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))					
 					else
-						RTL_SKB_GUEST_MARK(pskb, 0xe5);
+						pskb->__unused = 0xe5;
 #endif					
 				}
 #endif
@@ -6030,7 +6030,7 @@ __IRAM_IN_865X
 		unsigned long txb = 0; /* Current tx bytes */
 		unsigned long totalb = 0; /* Total tx/rx bytes */
 		struct net_device_stats *ns;
-		extern struct rtl_legacy_timer G5_rx_drop_timer;
+		extern struct timer_list G5_rx_drop_timer;
 #endif
 	/*AR018*/
 	unsigned char	*pbuf=0;
@@ -7365,7 +7365,7 @@ int rtl8192cd_rx_dispatch_offload(struct rtl8192cd_priv *priv, struct rx_frinfo 
 
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
 			if (priv->pmib->dot11OperationEntry.guest_access)
-				RTL_SKB_GUEST_MARK(pskb, 0xe5);
+				pskb->__unused = 0xe5;
 #endif
 
 #ifdef __KERNEL__
@@ -7537,13 +7537,13 @@ mcast_netif_rx_go:
 						return FAIL;
 					}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
-					RTL_SKB_GUEST_MARK(pskb, 0xe5);
+					pskb->__unused = 0xe5;
 #endif
 					//printk("guest packet, addr: %0x2:%02x:%02x:%02x:%02x:%02x\n",da[0],da[1],da[2],da[3],da[4],da[5]);
 				}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))
 				else
-					RTL_SKB_GUEST_MARK(pskb, 0);
+					pskb->__unused = 0;
 #endif
 
 #ifdef __LINUX_2_6__
@@ -7599,7 +7599,7 @@ mcast_netif_rx_go:
 					}
 #if !defined(NOT_RTK_BSP) && !defined(CONFIG_OPENWRT_SDK) && !(defined(CONFIG_RTL8672) && defined(__LINUX_3_18__))					
 					else
-						RTL_SKB_GUEST_MARK(pskb, 0xe5);
+						pskb->__unused = 0xe5;
 #endif					
 				}
 #endif
@@ -9051,16 +9051,6 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
 	cur_host_idx = cur_q->cur_host_idx;
 	hw_idx       = cur_q->hw_idx;
 
-	/* A604MU (captured crash 2026-12-23): an out-of-range ring index read
-	 * rx_infoL[] past NUM_RX_DESC and the recovery path dereferenced the
-	 * garbage. Clamp into the array before any rx_infoL access. */
-	if (cur_host_idx < 0 || cur_host_idx >= NUM_RX_DESC) {
-		printk("rtl88XX_rx_isr: OOB cur_host_idx %d (max %d), reset\n",
-		       cur_host_idx, NUM_RX_DESC - 1);
-		cur_host_idx = 0;
-		cur_q->cur_host_idx = 0;
-	}
-
 	while (cur_host_idx != hw_idx)
 	{
 #if defined(CP3_WIFI_RX) && defined(TAROKO_0)	
@@ -9119,36 +9109,26 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
 #if 1
 		if ((((unsigned long)pskb & 0x80000000) != 0x80000000) || 
 			(((unsigned long)pskb->data & 0x80000000) != 0x80000000)|| (pskb->end < pskb->head)) {
-			/* A604MU (captured crash 2026-12-23): when pskb itself is an
-			 * invalid pointer (corrupted ring slot), the vendor diagnostics
-			 * below dereference pskb->data/head/tail/end and crash on the
-			 * very corruption they exist to recover from. Print them only
-			 * when pskb is a plausible kernel address; otherwise go straight
-			 * to the realloc recovery. */
-			if (((unsigned long)pskb & 0x80000000) == 0x80000000) {
-				panic_printk("[%s %d][%s] skb: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb);
-				if (pskb->data == NULL) {
-					panic_printk("[%s %d][%s] skb->data: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
-				} else {
-					panic_printk("[%s %d][%s] skb->data: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->data);
-				}
-				if (pskb->head == NULL) {
-					panic_printk("[%s %d][%s] skb->head: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
-				} else {
-					panic_printk("[%s %d][%s] skb->head: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->head);
-				}
-				if (pskb->tail == NULL) {
-					panic_printk("[%s %d][%s] skb->tail: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
-				} else {
-					panic_printk("[%s %d][%s] skb->tail: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->tail);
-				}
-				if (pskb->end == NULL) {
-					panic_printk("[%s %d][%s] skb->end: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
-				} else {
-					panic_printk("[%s %d][%s] skb->end: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->end);
-				}
+			panic_printk("[%s %d][%s] skb: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb);
+			if (pskb->data == NULL) {
+				panic_printk("[%s %d][%s] skb->data: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
 			} else {
-				printk_ratelimited(KERN_WARNING "rtl8192cd: rx_isr invalid pskb %px idx %d, realloc\n", pskb, cur_host_idx);
+				panic_printk("[%s %d][%s] skb->data: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->data);
+			}
+			if (pskb->head == NULL) {
+				panic_printk("[%s %d][%s] skb->head: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+			} else {
+				panic_printk("[%s %d][%s] skb->head: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->head);
+			}
+			if (pskb->tail == NULL) {
+				panic_printk("[%s %d][%s] skb->tail: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+			} else {
+				panic_printk("[%s %d][%s] skb->tail: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->tail);
+			}
+			if (pskb->end == NULL) {
+				panic_printk("[%s %d][%s] skb->end: NULL\n", __FUNCTION__, __LINE__, priv->dev->name);
+			} else {
+				panic_printk("[%s %d][%s] skb->end: %p\n", __FUNCTION__, __LINE__, priv->dev->name, pskb->end);
 			}
 
 			new_skb = rtl_dev_alloc_skb(priv, RX_BUF_LEN, _SKB_RX_, 0);
@@ -9640,7 +9620,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
 			if (cmp_flags) {
 				DEBUG_WARN("out of skb_buff\n");
 				priv->ext_stats.rx_reuse++;
-				printk("%s(%d), reuse(0x%x)\n", __FUNCTION__, __LINE__, (unsigned int)priv->ext_stats.rx_reuse);
+				DEBUG_WARN("%s(%d), reuse(0x%x)\n", __FUNCTION__, __LINE__, (unsigned int)priv->ext_stats.rx_reuse);
 				priv->ext_stats.reused_skb++;
 				pskb->data -= skb_shift_size; // skb_shift_size is sizeof(RX_DESC_88XX)
 				skb_reset_tail_pointer(pskb); // skb_shift_size is sizeof(RX_DESC_88XX)
@@ -9969,8 +9949,9 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
 			}
 #endif
 			new_skb = rtl_dev_alloc_skb(priv, RX_BUF_LEN, _SKB_RX_, 0);
+			/* ASSERT(new_skb); */
 			if(new_skb == NULL) {
-//				printk("not enough memory...\n");
+				printk_ratelimited(KERN_WARNING "%s %d skb malloc failed...\n", __func__, __LINE__);
 				refill = 0;
 				goto rx_done;
 			}
@@ -10132,16 +10113,7 @@ rx_reuse:
 rx_done:
 
 		{
-			/* A604MU: keep the index inside rx_infoL[] whatever total_rxbd_num
-			 * holds (0 would be a modulo-by-zero; > NUM_RX_DESC an OOB read —
-			 * see the NUM_RX_DESC_2G fix in 8192cd_cfg.h and the crash note at
-			 * the loop entry). */
-			unsigned int wrap = cur_q->total_rxbd_num;
-			if (wrap == 0 || wrap > NUM_RX_DESC)
-				wrap = NUM_RX_DESC;
-			cur_host_idx = (cur_q->cur_host_idx + 1) % wrap;
-			if (cur_host_idx >= NUM_RX_DESC)
-				cur_host_idx = 0;
+			cur_host_idx = (cur_q->cur_host_idx + 1) % cur_q->total_rxbd_num;
 			cur_q->cur_host_idx = cur_host_idx;
 		}
 

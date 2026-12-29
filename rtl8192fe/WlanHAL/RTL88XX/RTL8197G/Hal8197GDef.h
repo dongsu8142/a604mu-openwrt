@@ -62,7 +62,13 @@ extern u1Byte *data_TxPowerTrack_AP_8197GBP_intpa_start, *data_TxPowerTrack_AP_8
 extern u1Byte *data_TxPowerTrack_AP_8197GN_extpa_start, *data_TxPowerTrack_AP_8197GN_extpa_end;
 
 extern u1Byte *data_PHY_REG_PG_8197Gmp_start, *data_PHY_REG_PG_8197Gmp_end;
+#ifdef PWR_BY_RATE_92E_PG_OLD
+extern u1Byte *data_PHY_REG_PG_8197Gmp_Old_start, *data_PHY_REG_PG_8197Gmp_Old_end;
+#endif
 extern u1Byte *data_PHY_REG_PG_8197Gmp_Type0_start, *data_PHY_REG_PG_8197Gmp_Type0_end;
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+extern u1Byte *data_PHY_REG_PG_8197Gmp_JP_start, *data_PHY_REG_PG_8197Gmp_JP_end;
+#endif
 #if CFG_HAL_HIGH_POWER_EXT_PA
 extern u1Byte *data_PHY_REG_PG_8197Gmp_Type1_start, *data_PHY_REG_PG_8197Gmp_Type1_end;
 extern u1Byte *data_PHY_REG_PG_8197Gmp_Type2_start, *data_PHY_REG_PG_8197Gmp_Type2_end;

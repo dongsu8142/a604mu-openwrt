@@ -1752,5 +1752,5 @@ __inline static u8 is_eapol_key_pkt(struct sk_buff *pskb, u8 vlan_tagged)
 	return 0;
 }
 #endif
-
+u8 a4_l2uf_pkt_check(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo, struct stat_info *pstat);
 #endif

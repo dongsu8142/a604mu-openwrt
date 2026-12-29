@@ -389,7 +389,7 @@ Example:
 0x1998 = 0x12801151
 0x1998[7:0]=0x51: TX_RATE VHT 4ss mcs7
 0x1998[9:8]=path_idx=1: path B (path A/B/C/D -> 0/1/2/3)
-0x1998[12] = 1 for 8813/8814.
+0x1998[12]¢FDy3¢FG?n1, |b8813!LS|3!¡Ó@¢FDI.
 0x1998[23]=1: write
 0x1998[31:24]=0x12: txagc codeword
 */

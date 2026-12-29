@@ -1,6 +1,10 @@
-#
-# Wireless LAN device configuration
-#
+menuconfig WLAN_8192FE
+	tristate "Realtek PCIE 8192fe"
+	help
+	  Help message of WLAN_8192FE
+
+if WLAN_8192FE
+
 config RTL8192CD
 	tristate "RTL8192C/D 802.11b/g/n support"
 	select WIRELESS_EXT
@@ -54,7 +58,7 @@ choice
 
 	config SOC_RFE_TYPE_1
 	depends on (WLAN_HAL_8197F || WLAN_HAL_8198F)
-	bool "Type 1: external PA/LNA (SKY85309)"
+	bool "Type 1: external PA/LNA (SKY85337)"
 	select SOC_EXT_PA
 	select SOC_EXT_LNA
 
@@ -69,19 +73,30 @@ choice
 
 	config SOC_RFE_TYPE_4
 	depends on WLAN_HAL_8197F
-	bool "Type 4: internal PA + external LNA(BFU725F/N1) "
+	bool "Type 4: internal PA + external LNA(RTC5613) "
 	select SOC_EXT_LNA
 
 	config SOC_RFE_TYPE_5
 	depends on (WLAN_HAL_8197F || WLAN_HAL_8197G)
-	bool "Type 5: external PA/LNA (SKY85325)"
+	bool "Type 5: external PA/LNA (SKY85303)"
 	select SOC_EXT_PA
 	select SOC_EXT_LNA
 
 	config SOC_RFE_TYPE_6
 	depends on (WLAN_HAL_8197F || WLAN_HAL_8197G)
-	bool "Type 6: internal PA + external LNA(BFU725F/N1) 2-LAYER "
+	bool "Type 6: internal PA + external LNA(MXD7220CT) 2-LAYER "
 	select SOC_EXT_LNA
+
+        config SOC_RFE_TYPE_7
+        depends on (WLAN_HAL_8197F || WLAN_HAL_8197G)
+        bool "Type 7: external PA/LNA (KCT8227B)"
+        select SOC_EXT_PA
+        select SOC_EXT_LNA
+
+        config SOC_RFE_TYPE_8
+        depends on (WLAN_HAL_8197F || WLAN_HAL_8197G)
+        bool "Type 8: internal PA + external LNA (KCT4221L)"
+        select SOC_EXT_LNA
 endchoice
 
 config SOC_TX_BEAMFORMING
@@ -109,6 +124,10 @@ config SOC_ENABLE_EFUSE
 	bool "eFUSE Support for WiSoC"
 	depends on WLAN_HAL_8197F
 	select ENABLE_EFUSE
+	default n
+
+config AUTO_RF_CAL_WITH_TEMP
+	bool "Auto rf cal whith temprature change"
 	default n
 ##########################################################################
 # Select WiFi device on PCIe slot 0
@@ -932,6 +951,11 @@ config RF_KFREE_SUPPORT
 	depends on (WLAN_HAL_8197F || WLAN_HAL_8198F  || WLAN_HAL_8822BE)
 	default n
 
+config WLAN_LOAD_PHYREG_BASED_ON_REGION
+	bool "[8192CD]Load phy_reg file based on region"
+	depends on (WLAN_HAL_8197G)
+	default n
+
 config RTL_TAROKO_OFFLOAD
 	depends on RTL8192CD
 	bool "[8192CD]RTK PE(Taroko) offload support"
@@ -1382,6 +1406,14 @@ config HAPD_DPP_SUPPORT
 	bool "[8192CD] HostAP DPP Protocol Support"
 	default y
 
+config OLD_PWR_BY_RATE
+	bool "Using Old ByRate Power Support"
+	default n
+	help
+		This is for ax12v1, to adapt OLD EU product which didn't use
+		the new power limit way, to help it success upgrading to new 
+		power way, but still can use old way
+
 ##########################################################################
 # Shared Wi-Fi LED in DUAL BAND
 ##########################################################################
@@ -1449,3 +1481,5 @@ config RTL_DISABLE_WLAN_MIPS16
     default y
 	depends on RTL8192CD && !(RTL_8196E && (WLAN_HAL_8192EE || WLAN_HAL_8192FE)) && !(RTL8672)
 
+
+endif

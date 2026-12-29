@@ -105,6 +105,10 @@ void phydm_sta_rssi_init(void *dm_void, u8 macid, u8 init_rssi)
 	PHYDM_DBG(dm, DBG_RSSI_MNTR, "%s ======>\n", __func__);
 
 	sta = dm->phydm_sta_info[macid];
+
+	if (!is_sta_active(sta))
+		return;
+
 	rssi_t = &sta->rssi_stat;
 
 	rssi_t->rssi_acc = (init_rssi << RSSI_MA);

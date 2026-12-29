@@ -947,37 +947,16 @@ int rtl_giwrange(struct net_device *dev,
 	range->encoding_size[1]=13;
 	range->num_encoding_sizes = 2;
 	range->max_encoding_tokens = 4;
-	/*
-	 * A604MU: SIOCGIWRANGE must report the chip's regulatory CAPABILITIES, not the
-	 * plan of the current mode (priv->available_chnl). Otherwise a 5 GHz radio running
-	 * 2.4 - or still down at boot, driver default BGN - looks 2.4-only to iwinfo/LuCI,
-	 * the 5 GHz band and 11ac disappear from the UI, and any LuCI save (even an SSID
-	 * rename) writes band=2g over the working config: self-lock, 03.09 and 18.11.2026.
-	 * rtl_reg_cap_channels() reads the same regulatory tables as get_available_channel
-	 * for every band the chip supports. Fallback to the old list if it returns 0.
-	 */
-	{
-		unsigned int cap_chnl[IW_MAX_FREQUENCIES];
-		int cap_n = rtl_reg_cap_channels(priv, cap_chnl, IW_MAX_FREQUENCIES);
-		const unsigned int *chnl = (cap_n > 0) ? cap_chnl : priv->available_chnl;
-		int chnl_num = (cap_n > 0) ? cap_n : priv->available_chnl_num;
-
-		range->num_channels = chnl_num;
-		range->num_frequency = chnl_num;
-
-		for (i = 0; i < chnl_num && i < IW_MAX_FREQUENCIES; i++) {
-			u32 m = 0;
-			/*
-			 * Was `range->freq[i].i = i + 1` (array index instead of channel number).
-			 * On 2.4 GHz it matched by coincidence, but on 5 GHz channel 36 was
-			 * reported as "1", making libiwinfo treat the 5 GHz radio as 2.4 GHz.
-			 */
-			range->freq[i].i = chnl[i];
-			//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
-			MAP_CHANNEL_ID_TO_KHZ(chnl[i], m);
-			range->freq[i].m = m* 100;
-			range->freq[i].e = 1;
-		}
+	range->num_channels = priv->available_chnl_num;
+	range->num_frequency = priv->available_chnl_num;
+	
+	for (i = 0; i < priv->available_chnl_num && i < IW_MAX_FREQUENCIES; i++) {
+		u32 m = 0;
+		range->freq[i].i = i + 1;
+		//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
+		MAP_CHANNEL_ID_TO_KHZ(priv->available_chnl[i], m);
+		range->freq[i].m = m* 100;
+		range->freq[i].e = 1;
 	}
 
 // Commented by Albert 2009/10/13
@@ -1351,42 +1330,6 @@ int rtl_siwrate(struct net_device *dev,
     return 0;
 }
 
-/*
- * SIOCGIWRATE previously returned the internal rate ID multiplied by 1000000
- * instead of the actual bitrate (legacy in 500 kbps units, HT = 0x80 + MCS,
- * VHT = 0xA0 + 10*(NSS-1) + MCS), causing LuCI to show bogus values like
- * 143 Mbps for HT MCS15 or 179 Mbps for VHT NSS2 MCS9.
- * Convert rate ID -> bps using the same table as /proc/wlanX/sta_info.
- */
-static unsigned int rtl_rate_id_to_bps(struct rtl8192cd_priv *priv, unsigned int id)
-{
-#ifdef RTK_AC_SUPPORT
-	extern const u2Byte VHT_MCS_DATA_RATE[4][2][40];
-	unsigned int bw = MIN_NUM(priv->pshare->is_40m_bw, 3);
-	unsigned int sgi = (priv->pshare->ht_current_tx_info & BIT(1)) ? 1 : 0;
-
-	if (id >= VHT_RATE_ID) {
-		unsigned int idx = id - VHT_RATE_ID;
-
-		if (idx >= 40)
-			return 0;
-		return VHT_MCS_DATA_RATE[bw][sgi][idx] * 500000;
-	}
-	if (is_HT_rate((unsigned char)id)) {
-		unsigned int mcs = id - HT_RATE_ID;
-
-		if (mcs >= 16)
-			return 0;
-		return VHT_MCS_DATA_RATE[MIN_NUM(bw, 1)][sgi][(mcs < 8) ? mcs : mcs + 2]
-		       * 500000;
-	}
-#else
-	if (id >= HT_RATE_ID)
-		return 0;
-#endif
-	return id * 500000;
-}
-
 int rtl_giwrate(struct net_device *dev,
 			       struct iw_request_info *info,
 			       union iwreq_data *wrqu, char *extra)
@@ -1416,7 +1359,7 @@ int rtl_giwrate(struct net_device *dev,
 		txRate = get_rate_from_bit_value(priv->pmib->dot11StationConfigEntry.fixedTxRate);
 
 	//printk ("txRate = %d\n", txRate);
-	wrqu->bitrate.value = rtl_rate_id_to_bps(priv, txRate);
+	wrqu->bitrate.value = txRate * 1000000;
     wrqu->bitrate.disabled = 0;
 
     return 0;
@@ -2327,7 +2270,7 @@ int rtl_giwscan(struct net_device *dev,
     end_buf = extra + IW_SCAN_MAX_DATA;
 #endif
 
-	for (i = 0; i < priv->site_survey->count; i++) 
+	for (i = 0; i < priv->site_survey->count_backup; i++) 
 	{
 		if (current_ev >= end_buf)
         {
@@ -2343,7 +2286,7 @@ int rtl_giwscan(struct net_device *dev,
 		memset(&iwe, 0, sizeof(iwe));
 		iwe.cmd = SIOCGIWAP;
 		iwe.u.ap_addr.sa_family = ARPHRD_ETHER;
-				memcpy(iwe.u.ap_addr.sa_data, &priv->site_survey->bss[i].bssid, MACADDRLEN);
+				memcpy(iwe.u.ap_addr.sa_data, &priv->site_survey->bss_backup[i].bssid, MACADDRLEN);
 
         previous_ev = current_ev;
 		current_ev = IWE_STREAM_ADD_EVENT(info, current_ev,end_buf, &iwe, IW_EV_ADDR_LEN);
@@ -2369,7 +2312,7 @@ int rtl_giwscan(struct net_device *dev,
 		iwe.cmd = SIOCGIWNAME;
 
 	{
-		struct bss_desc *pBss=&priv->site_survey->bss[i];
+		struct bss_desc *pBss=&priv->site_survey->bss_backup[i];
 		//int rateCnt=0;
 
 		if (pBss->network==WIRELESS_11B)
@@ -2405,11 +2348,11 @@ int rtl_giwscan(struct net_device *dev,
 
 		//printk("ESSID %s %d\n",priv->site_survey->bss[i].ssid, priv->site_survey->bss[i].ssidlen);
 		iwe.cmd = SIOCGIWESSID;
-		iwe.u.data.length = priv->site_survey->bss[i].ssidlen;
+		iwe.u.data.length = priv->site_survey->bss_backup[i].ssidlen;
 		iwe.u.data.flags = 1;
  
         previous_ev = current_ev;
-		current_ev = IWE_STREAM_ADD_POINT(info, current_ev, end_buf, &iwe, (char *)priv->site_survey->bss[i].ssid);
+		current_ev = IWE_STREAM_ADD_POINT(info, current_ev, end_buf, &iwe, (char *)priv->site_survey->bss_backup[i].ssid);
         if (current_ev == previous_ev)
 #if WIRELESS_EXT >= 17
             return -E2BIG;
@@ -2421,15 +2364,15 @@ int rtl_giwscan(struct net_device *dev,
 		//================================
 		memset(&iwe, 0, sizeof(iwe));
 		iwe.cmd = SIOCGIWMODE;
-		if (priv->site_survey->bss[i].bsstype & WIFI_ADHOC_STATE)
+		if (priv->site_survey->bss_backup[i].bsstype & WIFI_ADHOC_STATE)
 		{
 			iwe.u.mode = IW_MODE_ADHOC;
 		}
-		else if (priv->site_survey->bss[i].bsstype & WIFI_STATION_STATE)
+		else if (priv->site_survey->bss_backup[i].bsstype & WIFI_STATION_STATE)
 		{
 			iwe.u.mode = IW_MODE_INFRA;
 		}
-		else if (priv->site_survey->bss[i].bsstype & WIFI_AP_STATE)
+		else if (priv->site_survey->bss_backup[i].bsstype & WIFI_AP_STATE)
 		{
 			iwe.u.mode = IW_MODE_MASTER;
 		}
@@ -2453,7 +2396,7 @@ int rtl_giwscan(struct net_device *dev,
 		memset(&iwe, 0, sizeof(iwe));
 		iwe.cmd = SIOCGIWFREQ;
 		{
-			u8 ch = priv->site_survey->bss[i].channel;
+			u8 ch = priv->site_survey->bss_backup[i].channel;
 			//u32	m = 0;
 			//MAP_CHANNEL_ID_TO_KHZ(ch, m);
 			//iwe.u.freq.m = m * 100;
@@ -2475,7 +2418,7 @@ int rtl_giwscan(struct net_device *dev,
         //================================
         memset(&iwe, 0, sizeof(iwe));
     	iwe.cmd = IWEVQUAL;
-		iwe.u.qual.qual = priv->site_survey->bss[i].rssi;
+		iwe.u.qual.qual = priv->site_survey->bss_backup[i].rssi;
 
 		// not sure about signal level and noise level
 		//iwe.u.qual.level = (u8) priv->site_survey->bss[i].sq;  
@@ -2494,7 +2437,7 @@ int rtl_giwscan(struct net_device *dev,
 		//================================
 		memset(&iwe, 0, sizeof(iwe));
 		iwe.cmd = SIOCGIWENCODE;
-		if (priv->site_survey->bss[i].capability & 0x0010)
+		if (priv->site_survey->bss_backup[i].capability & 0x0010)
 			iwe.u.data.flags =IW_ENCODE_ENABLED | IW_ENCODE_NOKEY;
 		else
 			iwe.u.data.flags = IW_ENCODE_DISABLED;
@@ -2519,36 +2462,36 @@ int rtl_giwscan(struct net_device *dev,
 			/* No Encryption */
 			sprintf(p, "OPEN");
 		} else {
-			if (priv->site_survey->bss[i].t_stamp[0] == 0) {
+			if (priv->site_survey->bss_backup[i].t_stamp[0] == 0) {
 				/* WEP */
 				sprintf(p, "WEP");
 			} else {
 				int wpa_exist = 0;
-				if (priv->site_survey->bss[i].t_stamp[0] & 0x0000ffff) {
+				if (priv->site_survey->bss_backup[i].t_stamp[0] & 0x0000ffff) {
 					/* WPA */
 					p += sprintf(p, "WPA");
-					if (((priv->site_survey->bss[i].t_stamp[0] & 0x0000f000) >> 12) == 0x4) {
+					if (((priv->site_survey->bss_backup[i].t_stamp[0] & 0x0000f000) >> 12) == 0x4) {
 						/* WPA-PSK*/
 						p += sprintf(p, "-PSK");
 					}
 					wpa_exist = 1;
 				}
-				if ((priv->site_survey->bss[i].t_stamp[0] & 0xf0000000) ||
-					(priv->site_survey->bss[i].bss_akm_suite & 0x00000004) ||
-					(!((priv->site_survey->bss[i].t_stamp[1] & 0x00000800) ||
-					(priv->site_survey->bss[i].bss_akm_suite & 0x00000100)) &&
-					(priv->site_survey->bss[i].t_stamp[0] & 0xffff0000))) {
+				if ((priv->site_survey->bss_backup[i].t_stamp[0] & 0xf0000000) ||
+					(priv->site_survey->bss_backup[i].bss_akm_suite & 0x00000004) ||
+					(!((priv->site_survey->bss_backup[i].t_stamp[1] & 0x00000800) ||
+					(priv->site_survey->bss_backup[i].bss_akm_suite & 0x00000100)) &&
+					(priv->site_survey->bss_backup[i].t_stamp[0] & 0xffff0000))) {
 					if (wpa_exist)
 						p += sprintf(p, "/");
 					/* WPA2*/
 					p += sprintf(p, "WPA2");
-					if (((priv->site_survey->bss[i].t_stamp[0] & 0xf0000000) >> 28) == 0x4 || (priv->site_survey->bss[i].bss_akm_suite & 0x00000004)){
+					if (((priv->site_survey->bss_backup[i].t_stamp[0] & 0xf0000000) >> 28) == 0x4 || (priv->site_survey->bss_backup[i].bss_akm_suite & 0x00000004)){
 						/*WPA2-PSK*/
 						p += sprintf(p, "-PSK");
 					}
 					wpa_exist = 2;
 				}
-				if((priv->site_survey->bss[i].t_stamp[1] & 0x00000800) || (priv->site_survey->bss[i].bss_akm_suite & 0x00000100))
+				if((priv->site_survey->bss_backup[i].t_stamp[1] & 0x00000800) || (priv->site_survey->bss_backup[i].bss_akm_suite & 0x00000100))
 				{
 					if (wpa_exist)
 						p += sprintf(p, "/");
@@ -2579,7 +2522,7 @@ int rtl_giwscan(struct net_device *dev,
 
 		u8 wpa_ie[255] = {0}, rsn_ie[255] = {0};
 		u16 wpa_len = 0, rsn_len = 0;
-		rtw_get_sec_ie(priv->site_survey->bss[i].WholeFrame ,priv->site_survey->bss[i].WholeFrameLength, rsn_ie, &rsn_len, wpa_ie, &wpa_len);
+		rtw_get_sec_ie(priv->site_survey->bss_backup[i].WholeFrame ,priv->site_survey->bss_backup[i].WholeFrameLength, rsn_ie, &rsn_len, wpa_ie, &wpa_len);
 
 		//WPAIE
 		if(wpa_len > 0){

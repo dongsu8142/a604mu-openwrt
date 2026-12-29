@@ -1822,7 +1822,7 @@ void phydm_tdma_dig_sta_check(void *dm_void)
 			PHYDM_DBG(dm, DBG_CMN, "STA[%d] rx_moving_average_tp=%d, rssi=%d\n",
 			  i, sta->rx_current_tp, sta->rssi_stat.rssi);
 
-			if (sta->rx_current_tp >= 5) {
+			if (sta->rx_current_tp >= 5 || sta->tx_current_tp >= 5) {
 				active_sta_num++;
 				atcive_rssi = sta->rssi_stat.rssi;
 			}

@@ -232,7 +232,12 @@ run_in_build '
 	rm -rf "$WORK_DIR/openwrt/package/kernel/rtl8192cd"
 	mkdir -p "$WORK_DIR/openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless"
 '
-copy_to_build "$PORT_DIR/rtl8192fe" "openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless/rtl8192fe"
+copy_to_build "$PORT_DIR/rtl8192fe" "a604mu-port/rtl8192fe"
+copy_to_build "$PORT_DIR/tools/prepare_rtl8192fe.py" "a604mu-port/prepare_rtl8192fe.py"
+run_in_build '
+	python3 "$WORK_DIR/a604mu-port/prepare_rtl8192fe.py" "$WORK_DIR/a604mu-port" \
+		"$WORK_DIR/openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless/rtl8192fe"
+'
 # OpenWrt applies the numbered patches to its kernel build tree.
 for driver_patch in "$PORT_DIR"/patches/rtl8192fe/[0-9][0-9][0-9]-*.patch; do
 	copy_to_build "$driver_patch" "openwrt/target/linux/rtl819x/patches-6.18/${driver_patch##*/}"

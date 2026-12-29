@@ -2348,9 +2348,9 @@ s8 phydm_get_tssi_trim_de_8197g(void *dm_void, u8 path)
 
 	if (channel >= 1 && channel <= 3)
 		group = 0;
-	else if (channel >= 4 && channel <= 9)
+	else if (channel >= 4 && channel <= 8)
 		group = 1;
-	else if (channel >= 10 && channel <= 14)
+	else if (channel >= 9 && channel <= 14)
 		group = 2;
 	else {
 		RF_DBG(dm, DBG_RF_MP, "[kfree] Channel(%d) is not exist in Group\n",

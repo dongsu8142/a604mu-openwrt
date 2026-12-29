@@ -1068,7 +1068,6 @@ u8 phy_lut_sram_read_8197f(
 
 	return 1;
 #endif
-	return 0;
 }
 
 void phy_lut_sram_write_8197f(
@@ -1662,7 +1661,6 @@ u8 _dpk_calibrate_8197f(
 		rfcal_info->is_dp_path_bok = 1;
 	}
 #endif
-	return dpk_info->dpk_path_ok & BIT(path);
 }
 
 void _dpk_on_8197f(
@@ -1895,20 +1893,20 @@ void phy_dpk_track_8197f(
 
 	for (i = 0; i < THERMAL_DPK_AVG_NUM; i++) {
 		if (dpk_info->thermal_dpk_avg[0][i]) {
-			thermal_dpk_avg += dpk_info->thermal_dpk_avg[0][i];
+			thermal_dpk_avg += dpk_info->thermal_dpk_avg[i];
 			thermal_dpk_avg_count++;
 		}
 	}
 
 
 	if (thermal_dpk_avg_count) { /*Calculate Average ThermalValue after average enough times*/
-		RF_DBG(dm, DBG_RF_DPK_TRACK,
+		RF_DBG(dm, DBG_RF_DPK,
 		       "[DPK_track] ThermalValue_DPK_AVG = %d  ThermalValue_DPK_AVG_count = %d\n",
 		       thermal_dpk_avg, thermal_dpk_avg_count);
 
 		thermal_value = (u8)(thermal_dpk_avg / thermal_dpk_avg_count);
 
-		RF_DBG(dm, DBG_RF_DPK_TRACK,
+		RF_DBG(dm, DBG_RF_DPK,
 		       "[DPK_track] AVG Thermal Meter = %d, PG Thermal Meter = %d\n",
 		       thermal_value, rf->eeprom_thermal);
 	}
@@ -1927,11 +1925,11 @@ void phy_dpk_track_8197f(
 	pwsf_a = dpk_info->pwsf_2g[0][k];
 	pwsf_b = dpk_info->pwsf_2g[1][k];
 
-	RF_DBG(dm, DBG_RF_DPK_TRACK,
+	RF_DBG(dm, DBG_RF_DPK,
 	       "[DPK track] delta_DPK = %d, offset = %d, track direction is %s\n",
 	       delta_dpk, offset, (is_increase ? "Plus" : "Minus"));
 
-	RF_DBG(dm, DBG_RF_DPK_TRACK,
+	RF_DBG(dm, DBG_RF_DPK,
 	       "[DPK track] pwsf_a default is 0x%x, pwsf_b default is 0x%x\n",
 	       pwsf_a, pwsf_b);
 
@@ -1951,12 +1949,13 @@ void phy_dpk_track_8197f(
 
 	odm_set_bb_reg(dm, R_0xb68, 0x00007C00, pwsf_a);
 	odm_set_bb_reg(dm, R_0xb6c, 0x00007C00, pwsf_b);
-	RF_DBG(dm, DBG_RF_DPK_TRACK,
+	RF_DBG(dm, DBG_RF_DPK,
 	       "[DPK track] pwsf_a after tracking is %d (0x%x), 0xb68 = 0x%x\n",
 	       pwsf_a, (pwsf_a & 0x1f), odm_get_bb_reg(dm, R_0xb68, MASKDWORD));
-	RF_DBG(dm, DBG_RF_DPK_TRACK,
+	RF_DBG(dm, DBG_RF_DPK,
 	       "[DPK track] pwsf_b after tracking is %d (0x%x), 0xb6c = 0x%x\n",
 	       pwsf_b, (pwsf_b & 0x1f), odm_get_bb_reg(dm, R_0xb6c, MASKDWORD));
 }
 
 #endif
+

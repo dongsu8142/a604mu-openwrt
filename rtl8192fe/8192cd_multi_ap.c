@@ -1089,6 +1089,78 @@ int rtk_multi_ap_get_link_metric(struct rtl8192cd_priv *priv, unsigned char *tlv
 	return ret;
 }
 
+int rtk_multi_ap_get_sta_info(struct rtl8192cd_priv *priv, unsigned char *tlv_buffer, const unsigned short limit, int *processed_bytes)
+{
+	int ret = -1;
+	struct list_head *phead, *plist;
+	struct stat_info *pstat;
+	unsigned char *p = NULL;
+	unsigned char sta_size = 0, sta_num = 0;
+	unsigned int link_time = 0;
+#ifdef SMP_SYNC
+	unsigned long flags = 0;
+#endif
+
+	if (!(priv->drv_state & DRV_STATE_OPEN)) {
+		printk("[%s]%s device error(%u)\n", __FUNCTION__, priv->dev->name, priv->drv_state);
+		goto fail;
+	}
+
+	memset(tlv_buffer, 0, limit);
+	sta_size         = (6 + 4 + 1);
+	phead            = &priv->asoc_list;
+	p                = tlv_buffer;
+	p++; //reserve the first byte for sta number
+	*processed_bytes = 1;
+
+#ifdef SMP_SYNC
+	SMP_LOCK_ASOC_LIST(flags);
+#endif
+
+	rtw_list_for_each(plist, phead) {
+		pstat = list_entry(plist, struct stat_info, asoc_list);
+		if ((pstat->state & WIFI_ASOC_STATE) && (pstat->expire_to > 0)
+#ifdef WDS
+			&& !(pstat->state & WIFI_WDS)
+#endif
+		) {
+
+			if((*processed_bytes + sta_size) > limit) {//to avoid overflow
+				printk("[%s]Buffer is not enough\n", __FUNCTION__);
+#ifdef SMP_SYNC
+				SMP_UNLOCK_ASOC_LIST(flags);
+#endif
+				goto fail;
+			}
+			memcpy(p, pstat->cmn_info.mac_addr, 6);
+			p += ETH_ALEN;
+
+			link_time = pstat->link_time;
+			memcpy(p, &link_time, 4);
+			p += 4;
+
+			*p = pstat->multiap_profile;
+			p++;
+
+			sta_num++;
+			*processed_bytes += sta_size;
+		}
+	}
+	*tlv_buffer = sta_num;
+
+#ifdef SMP_SYNC
+    SMP_UNLOCK_ASOC_LIST(flags);
+#endif
+
+	ret = 0;
+	return ret;
+
+fail:
+	*processed_bytes = 0;
+	*tlv_buffer      = 0;
+	return ret;
+}
+
 int rtk_multi_ap_getApHECapability(struct rtl8192cd_priv *priv, unsigned char** result_buf2){
 	int len = -1;
 

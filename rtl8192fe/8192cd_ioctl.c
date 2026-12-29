@@ -131,6 +131,7 @@ enum MAP_GENERAL_OPERATION {
 	MAP_SET_GENERAL,
 	MAP_SEND_5G_BSS_MACS,
 	MAP_GET_LINK_METRICS,
+	MAP_GET_STA_INFO,
 };
 
 #define SIOCGIWRTLSTAINFO		0x8B30
@@ -562,15 +563,8 @@ int g_port_mapping=FALSE;
 #endif
 
 #if defined(GENERAL_EVENT)
-/*
- * A604MU: vendor 0x8B20/0x8B22 collide with standard WEXT SIOCSIWRATE /
- * SIOCSIWRTS in the same switch when RTL_COMAPI_WLTOOLS is enabled ("duplicate
- * case value"). Remapped to 0x9005/0x9006 outside the WEXT range.
- * Unused by our userspace (rtlmib only uses SIOCDEVPRIVATE).
- * SIOCDEVPRIVATE+1/+2).
- */
-#define SIOCSIWRTLSETGENERALPID	0x9005
-#define SIOCGIGENERALGETEVENT	0x9006
+#define SIOCSIWRTLSETGENERALPID	0x8B20
+#define SIOCGIGENERALGETEVENT	0x8B22
 #endif
 #ifdef ROAMING_SUPPORT
 #define SIOCGIROAMINGBSSTRANSREQ	0x8B23
@@ -1078,53 +1072,6 @@ extern int rtl_giwpower(struct net_device *dev,
 
 #endif
 
-#ifndef WIFI_WPAS_CLI
-/*
- * SIOCGIWNAME handler for AP mode.
- *
- * The vendor slot was NULL (causing the kernel to return -EOPNOTSUPP), which
- * made libiwinfo (wext_probe) ignore the interface so LuCI showed no wireless
- * info. Vendor rtl_wx_get_name() is client-only (WIFI_WPAS_CLI disables the
- * built-in WPA2-PSK authenticator).
- */
-static int rtl_giwname(struct net_device *dev,
-			struct iw_request_info *info,
-			union iwreq_data *wrqu, char *extra)
-{
-	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
-	struct wifi_mib *pmib;
-	unsigned char type;
-	char buf[32];
-	int len = 0;
-
-	if (priv == NULL)
-		return -ENETDOWN;
-
-	pmib = GET_MIB(priv);
-	if (pmib == NULL)
-		return -ENETDOWN;
-
-	type = pmib->dot11BssType.net_work_type;
-
-	len += scnprintf(buf + len, sizeof(buf) - len, "IEEE 802.11");
-	if (type & WIRELESS_11A)
-		len += scnprintf(buf + len, sizeof(buf) - len, "a");
-	if (type & WIRELESS_11B)
-		len += scnprintf(buf + len, sizeof(buf) - len, "b");
-	if (type & WIRELESS_11G)
-		len += scnprintf(buf + len, sizeof(buf) - len, "g");
-	if (type & WIRELESS_11N)
-		len += scnprintf(buf + len, sizeof(buf) - len, "n");
-	if (type & WIRELESS_11AC)
-		len += scnprintf(buf + len, sizeof(buf) - len, "ac");
-
-	strncpy(wrqu->name, buf, IFNAMSIZ);
-	wrqu->name[IFNAMSIZ - 1] = '\0';
-
-	return 0;
-}
-#endif /* !WIFI_WPAS_CLI */
-
 static const iw_handler rtl_iwhandler[] =
 {
 	(iw_handler) NULL,						/* SIOCSIWCOMMIT */
@@ -1133,7 +1080,7 @@ static const iw_handler rtl_iwhandler[] =
 	(iw_handler) rtl_wx_dummy,                              /* SIOCSIWNWID   */
 	(iw_handler) rtl_wx_dummy,                              /* SIOCGIWNWID   */
 #else
-	(iw_handler) rtl_giwname,				/* SIOCGIWNAME	 */
+	(iw_handler) NULL /* supported */,		/* SIOCGIWNAME	 */
 	(iw_handler) NULL,						/* SIOCSIWNWID	 */
 	(iw_handler) NULL,						/* SIOCGIWNWID	 */
 #endif
@@ -1450,7 +1397,7 @@ static struct iwpriv_arg mib_table[] = {
 	{"disable_scan_ch14",	INT_T,	_OFFSET(dot11RFEntry.disable_scan_ch14), _SIZE(dot11RFEntry.disable_scan_ch14), 1},
 	{"disable_ch1213",	INT_T,	_OFFSET(dot11RFEntry.disable_ch1213), _SIZE(dot11RFEntry.disable_ch1213), 1},
 	{"xcap",		INT_T,	_OFFSET(dot11RFEntry.xcap), _SIZE(dot11RFEntry.xcap), 0},
-	{"share_xcap",		INT_T,	_OFFSET(dot11RFEntry.share_xcap), _SIZE(dot11RFEntry.share_xcap), 0},
+	{"share_xcap",		INT_T,	_OFFSET(dot11RFEntry.share_xcap), _SIZE(dot11RFEntry.share_xcap), 1},
 	{"tssi1",		INT_T,	_OFFSET(dot11RFEntry.tssi1), _SIZE(dot11RFEntry.tssi1), 0},
 	{"tssi2",		INT_T,	_OFFSET(dot11RFEntry.tssi2), _SIZE(dot11RFEntry.tssi2), 0},
 #ifdef WIFI_RX_PROCESS_ALL_QUEUE_OFFLOAD
@@ -1668,7 +1615,7 @@ static struct iwpriv_arg mib_table[] = {
     {"lifetime",	INT_T,		_OFFSET(dot11OperationEntry.lifetime), _SIZE(dot11OperationEntry.lifetime), 0}, //unit: millisecond, 0: disable this feature
 #endif
 
-	{"expired_time",INT_T,		_OFFSET(dot11OperationEntry.expiretime), _SIZE(dot11OperationEntry.expiretime), 30000}, /*in 10ms*/
+	{"expired_time",INT_T,		_OFFSET(dot11OperationEntry.expiretime), _SIZE(dot11OperationEntry.expiretime), 7000}, /*in 10ms*/
 #if defined(CONFIG_RTL8672)
 	{"led_type",	INT_T,		_OFFSET(dot11OperationEntry.ledtype), _SIZE(dot11OperationEntry.ledtype), LEDTYPE_SW_LED2_GPIO8_LINKTXRX},
 #else
@@ -1733,7 +1680,7 @@ static struct iwpriv_arg mib_table[] = {
 
 	// struct erp_mib
 #if defined(CONFIG_PCI_HCI) || defined(CONFIG_RTL_TRIBAND_SUPPORT)
-	{"cts2self",	INT_T,		_OFFSET(dot11ErpInfo.ctsToSelf), _SIZE(dot11ErpInfo.ctsToSelf), 1},
+	{"cts2self",	INT_T,		_OFFSET(dot11ErpInfo.ctsToSelf), _SIZE(dot11ErpInfo.ctsToSelf), 0},
 #elif defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
     /*In TRIBAND case, CONFIG_USB_HCI/CONFIG_SDIO_HCI set value in set_mib_default */
 	{"cts2self",	INT_T,		_OFFSET(dot11ErpInfo.ctsToSelf), _SIZE(dot11ErpInfo.ctsToSelf), 0},
@@ -1837,12 +1784,14 @@ static struct iwpriv_arg mib_table[] = {
 	{"ss_score_timeout", INT_T,		_OFFSET(miscEntry.ss_score_timeout), _SIZE(miscEntry.ss_score_timeout), 15},
 #ifdef DFS
 	{"passive_ss_int",  INT_T,  _OFFSET(miscEntry.passive_ss_int), _SIZE(miscEntry.passive_ss_int), 120},
+#endif
+
 #if defined(RTK_NL80211)
 	{"ss_delay",    INT_T,      _OFFSET(miscEntry.ss_delay), _SIZE(miscEntry.ss_delay), 500},
 #else
 	{"ss_delay",    INT_T,      _OFFSET(miscEntry.ss_delay), _SIZE(miscEntry.ss_delay), 3000},
 #endif
-#endif
+
 	{"acs",    INT_T,      _OFFSET(miscEntry.auto_channel), _SIZE(miscEntry.auto_channel), 0},
 #ifdef AUTOCH_SS_SPEEDUP
 	{"autoch_ss_to",  INT_T,  _OFFSET(miscEntry.autoch_ss_to), _SIZE(miscEntry.autoch_ss_to), 0},
@@ -2271,6 +2220,9 @@ static struct iwpriv_arg mib_table[] = {
 #ifdef DEL_EXPIRE_STA
 		{"del_expire_sta",			INT_T,	_OFFSET(dot11StationConfigEntry.del_expire_station), _SIZE(dot11StationConfigEntry.del_expire_station), 1},
 #endif
+	{"fast_leave_thr",				BYTE_T, _OFFSET(dot11StationConfigEntry.fast_leave_thr),	_SIZE(dot11StationConfigEntry.fast_leave_thr),	30},
+	{"alive_check_protect_time",			BYTE_T, _OFFSET(dot11StationConfigEntry.alive_check_protect_time), _SIZE(dot11StationConfigEntry.alive_check_protect_time), 30},
+
 	// for RF debug
 	{"ofdm_1ss_oneAnt",	RFFT_T,	_OFFSET_RFFT(ofdm_1ss_oneAnt), _SIZE_RFFT(ofdm_1ss_oneAnt), 0},// 1ss and ofdm rate using one ant
 	{"pathB_1T",		RFFT_T,	_OFFSET_RFFT(pathB_1T), _SIZE_RFFT(pathB_1T), 0},// using pathB as 1T2R/1T1R tx path
@@ -2430,9 +2382,12 @@ static struct iwpriv_arg mib_table[] = {
 #ifdef SUPPORT_TX_MCAST2UNI
 	{"mc2u_disable",	RFFT_T,	_OFFSET_RFFT(mc2u_disable), _SIZE_RFFT(mc2u_disable), 0},
 	{"mc2u_drop_unknown",	RFFT_T,	_OFFSET_RFFT(mc2u_drop_unknown), _SIZE_RFFT(mc2u_drop_unknown), 0},
+	{"mc2u_ipv6_logo",	RFFT_T,	_OFFSET_RFFT(mc2u_ipv6_logo), _SIZE_RFFT(mc2u_ipv6_logo), 0},
+#if defined(USER_RESERVED_MAC_TO_FLOOD_M2U)
 	{"mc2u_flood_ctrl",	RFFT_T,	_OFFSET_RFFT(mc2u_flood_ctrl), _SIZE_RFFT(mc2u_flood_ctrl), 0},
 	{"mc2u_flood_mac_num",	RFFT_T,		_OFFSET_RFFT(mc2u_flood_mac_num), _SIZE_RFFT(mc2u_flood_mac_num), 0},
 	{"mc2u_flood_mac",		RFFT_ACL_T,		_OFFSET_RFFT(mc2u_flood_mac), _SIZE_RFFT(mc2u_flood_mac), 0},
+#endif
 #if defined(USER_RESERVED_MAC_TO_DISABLE_M2U)
 	{"mc2u_reserved_mac_num",	RFFT_T,		_OFFSET_RFFT(mc2u_reserved_mac_num), _SIZE_RFFT(mc2u_reserved_mac_num), 0},
 	{"mc2u_reserved_mac",	RFFT_M2U_T,		_OFFSET_RFFT(mc2u_reserved_mac), _SIZE_RFFT(mc2u_reserved_mac), 0},
@@ -2971,6 +2926,9 @@ static struct iwpriv_arg mib_table[] = {
 #endif
 #endif
 	{"pwr_by_rate",        RFFT_T, _OFFSET_RFFT(pwr_by_rate), _SIZE_RFFT(pwr_by_rate), 0},
+#ifdef PWR_BY_RATE_92E_PG_OLD
+	{"pwr_by_rate_old",        RFFT_T, _OFFSET_RFFT(pwr_by_rate_old), _SIZE_RFFT(pwr_by_rate_old), 0},	
+#endif
 #ifdef _TRACKING_TABLE_FILE
 	{"pwr_track_file",        RFFT_T, _OFFSET_RFFT(pwr_track_file), _SIZE_RFFT(pwr_track_file), 1},
 #endif
@@ -3475,10 +3433,13 @@ static struct iwpriv_arg mib_table[] = {
 #ifdef CONFIG_WLAN_HAL_8197G
 	{"dbf_rotation",		BYTE_ARRAY_T, _OFFSET(dot11RFEntry.dbf_rotation), _SIZE(dot11RFEntry.dbf_rotation), 0},
 #endif
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+	{"auto_rf_cal_ther",	INT_T,	_OFFSET(dot11RFEntry.auto_rf_cal_ther), _SIZE(dot11RFEntry.auto_rf_cal_ther), 0},
+#endif
 };
 
 #ifdef _DEBUG_RTL8192CD_
-unsigned long rtl8192cd_debug_err=0xffffffff;
+unsigned long rtl8192cd_debug_err=0;
 unsigned long rtl8192cd_debug_info=0;
 unsigned long rtl8192cd_debug_trace=0;
 unsigned long rtl8192cd_debug_warn=0;
@@ -3623,13 +3584,10 @@ int _atoi(char *s, int base)
 {
 	int k = 0;
 	int sign = 1;
-	char *diag_start;	/* DIAGNOSTIC (A604MU) */
-
 	if (NULL == s){
 		return 0;
 	}
 
-	diag_start = s;
 	k = 0;
 	if (base == 10) {
 		if(*s== '-') {
@@ -3653,10 +3611,6 @@ int _atoi(char *s, int base)
 				v = *s - 'A' + 10;
 			else {
 				_DEBUG_ERR("error hex format!\n");
-				/* DIAGNOSTIC (A604MU): 16 silent parse failures during ifup
-				 * corrupt MIB params (driver returns a partial value without
-				 * erroring, so rtlmib/handler see success). Print the value. */
-				printk("error hex format! value='%s' base=%d\n", diag_start, base);
 #if 1/*defined(CONFIG_RTL_8812_SUPPORT) || defined(CONFIG_RTL_88E_SUPPORT) || defined(CONFIG_WLAN_HAL_8192EE) //TXPWR_LMT_8812 TXPWR_LMT_88E*/
 				return k;
 #else
@@ -3675,13 +3629,11 @@ unsigned long long _atoi_u8(char *s, int base)
 {
 	unsigned long long k = 0;
 	int sign = 1;
-	char *diag_start;	/* DIAGNOSTIC (A604MU) */
 
 	if (NULL == s){
 		return 0;
 	}
 
-	diag_start = s;
 	k = 0;
 	if (base == 10) {
 		if(*s== '-') {
@@ -3705,8 +3657,6 @@ unsigned long long _atoi_u8(char *s, int base)
 				v = *s - 'A' + 10;
 			else {
 				_DEBUG_ERR("error hex format!\n");
-				/* DIAGNOSTIC (A604MU): print the offending value */
-				printk("error hex format! value='%s' base=%d\n", diag_start, base);
 				return 0;
 			}
 			k = 16 * k + v;
@@ -4437,6 +4387,18 @@ int set_mib(struct rtl8192cd_priv *priv, unsigned char *data)
 				sae_initialize(priv);
 				log("group be changed,clean pmkid_cache");
 				memset(&priv->wpa_global_info->pmkid_cache,0,sizeof(struct pmkid_caching));
+			}
+		}
+#endif
+		if (strcmp(entry->name, "func_off") == 0) {
+				priv->func_off_backup = priv->pmib->miscEntry.func_off;
+		}
+
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+		if (strcmp(entry->name, "auto_rf_cal_ther") == 0) {
+			if (int_val > 0) {
+				harlfr_auto_cal_reduce_electric_current(priv);
+				harlrf_auto_cal_trigger(priv);
 			}
 		}
 #endif
@@ -6254,10 +6216,10 @@ int del_mclone_addr(struct rtl8192cd_priv *priv, char *buf)
 
 //_TXPWR_REDEFINE
 
-#define POWER_MIN_CHECK(a,b)            (((a) > (b)) ? (b) : (a))
-#define POWER_MIN_INDEX(a)            (((a) > 0) ? (a) : 0)
-#define POWER_RANGE_CHECK(val)		(((val) > 0x3f)? 0x3f : ((val < 0) ? 0 : val))
-#define COUNT_SIGN_OFFSET(val, oft)	(((oft & 0x08) == 0x08)? (val - (0x10 - oft)) : (val + oft))
+//#define POWER_MIN_CHECK(a,b)            (((a) > (b)) ? (b) : (a))
+//#define POWER_MIN_INDEX(a)            (((a) > 0) ? (a) : 0)
+//#define POWER_RANGE_CHECK(val)		(((val) > 0x3f)? 0x3f : ((val < 0) ? 0 : val))
+//#define COUNT_SIGN_OFFSET(val, oft)	(((oft & 0x08) == 0x08)? (val - (0x10 - oft)) : (val + oft))
 
 #define ASSIGN_TX_POWER_OFFSET(offset, setting) { \
 	if (setting != 0x7f) \
@@ -8793,6 +8755,8 @@ static void get_sta_info(struct rtl8192cd_priv *priv, sta_info_2_web *pInfo, int
 	struct list_head *phead, *plist;
 	struct stat_info *pstat;
 	int i;
+	unsigned char *rate;
+	unsigned long current_rate;
 #ifdef SMP_SYNC
 	unsigned long flags = 0;
 #endif
@@ -8839,6 +8803,27 @@ static void get_sta_info(struct rtl8192cd_priv *priv, sta_info_2_web *pInfo, int
 				pInfo->flags |= STA_INFO_FLAG_ASLEEP;
 			pInfo->TxOperaRate = pstat->current_tx_rate;
 			pInfo->RxOperaRate = pstat->rx_rate;
+
+			current_rate = pstat->current_tx_rate;
+			if (is_MCS_rate(current_rate)) {
+				rate = (unsigned char *)MCS_DATA_RATEStr[(pstat->ht_current_tx_info&BIT(0))?1:0][(pstat->ht_current_tx_info&BIT(1))?1:0][(current_rate - HT_RATE_ID)];
+				pInfo->current_tx_rate = (unsigned long)_atoi(rate,10);
+			}
+			else
+			{
+				pInfo->current_tx_rate = current_rate/2;
+			}
+
+			current_rate = pstat->rx_rate;
+			if (is_MCS_rate(current_rate)) {
+				rate = (unsigned char *)MCS_DATA_RATEStr[pstat->rx_bw&0x01][pstat->rx_splcp&0x01][(current_rate - HT_RATE_ID)];
+				pInfo->current_rx_rate = (unsigned long)_atoi(rate,10);
+			}
+			else
+			{
+				pInfo->current_rx_rate = current_rate/2;
+			}
+
 #ifdef TLN_STATS
 			pInfo->enc_type = pstat->dot11KeyMapping.dot11Privacy;
 
@@ -12204,7 +12189,7 @@ char * strtok2(char *s1, const char *delimit)
 }
 
 
-static struct rtl_legacy_timer tickfn;
+static struct timer_list tickfn;
 static u1Byte loop_countr = 0;
 static u1Byte Q_empty=0;
 void KeepIssueVOPkt(struct rtl8192cd_priv *priv);
@@ -13682,7 +13667,9 @@ void rtl8192cd_SSReq_SeachAndWait(struct net_device* net_dev, int sec)
 }
 #endif
 
-/* A604MU: non-static — called on writes to /proc/wlanX/SS_Result (8192cd_proc.c) */
+#ifndef CONFIG_RTL_COMAPI_WLTOOLS
+static
+#endif
 int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len)
 {
 	 INT8 ret = 0;
@@ -16402,14 +16389,6 @@ exit_cmd_to_user_ie:
 
 #endif
 
-/* A604MU: Linux 5.15+ routes private ioctls here; the driver reads data from
- * wrq->u.data.pointer itself, so simply forward ifr. */
-int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
-			     void __user *data, int cmd)
-{
-	return rtl8192cd_ioctl(dev, ifr, cmd);
-}
-
 int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 {
 	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
@@ -16560,9 +16539,11 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 	case SIOCGIWRATE: //get default bit rate (bps)
 		ret = rtl_giwrate(dev, NULL, &wrq->u, NULL);
 		break;
+#if !defined(GENERAL_EVENT) && defined(CONFIG_HAPD_DOT11K_SUPPORT) && defined(CONFIG_HAPD_DOT11V_SUPPORT)
 	case SIOCSIWRATE:  //set default bit rate (bps)
 		ret = rtl_siwrate(dev, NULL, &wrq->u, NULL);
 		break;
+#endif
 	case SIOCGIWRANGE: //Range of Parameters
 	{
 		struct iw_point *data = &wrq->u.data;
@@ -16580,6 +16561,7 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 		ret = rtl_giwscan(dev, NULL, &wrq->u, data->pointer);
 		break;
 	}
+#if !defined(GENERAL_EVENT) && defined(CONFIG_HAPD_DOT11K_SUPPORT) && defined(CONFIG_HAPD_DOT11V_SUPPORT)
 	case SIOCGIWRTS:  // get RTS/CTS threshold (bytes)
 	{
 		ret = rtl_giwrts(dev, NULL, &wrq->u, NULL);
@@ -16590,6 +16572,7 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 		ret = rtl_siwrts(dev, NULL, &wrq->u, NULL);
 		break;
 	}
+#endif
 	case SIOCGIWFRAG:  //get fragmentation thr (bytes)
 	{
 		ret = rtl_giwfrag(dev, NULL, &wrq->u, NULL);
@@ -16657,7 +16640,8 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 #if defined(VXD_DIFF_MAC_DRV)
 		if(IS_VXD_INTERFACE(priv) && IS_HAL_CHIP(priv))
 			memcpy(GET_MY_HWADDR, hwaddr, MACADDRLEN);
-#endif		
+#endif
+		priv->func_off_backup = priv->pmib->miscEntry.func_off;
 		break;
 	}
 
@@ -16685,7 +16669,7 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 #ifdef __OSK__
 #define VERIFY_WRITE 1
 #endif
-			ret = access_ok((void *)wrq->u.data.pointer, sizeof(privtab));
+			ret = access_ok(VERIFY_WRITE, (void *)wrq->u.data.pointer, sizeof(privtab));
 			if (!ret) {
 				ret = -EFAULT;
 				DEBUG_ERR("user space valid check error!\n");
@@ -17261,6 +17245,9 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 		case MAP_GET_LINK_METRICS:
 			ret = rtk_multi_ap_get_link_metric(priv, tmpbuf, sizeof_tmpbuf, &i);
 			break;
+		case MAP_GET_STA_INFO:
+			ret = rtk_multi_ap_get_sta_info(priv, tmpbuf, sizeof_tmpbuf, &i);
+			break;
 		default:
 			printk("[8192fe] operation type is not defined. \n");
 			break;
@@ -17274,8 +17261,8 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 				break;
 			}
 			if (MAP_GET_GENERAL == *((unsigned char *)wrq->u.data.pointer) ||
-				MAP_GET_LINK_METRICS == *((unsigned char *)wrq->u.data.pointer)) {
-				wrq->u.data.length = i;
+				MAP_GET_LINK_METRICS == *((unsigned char *)wrq->u.data.pointer) ||
+				MAP_GET_STA_INFO == *((unsigned char *)wrq->u.data.pointer)) {
 				if (ioctl_copy_to_user((void *)wrq->u.data.pointer, tmpbuf, i)) {
 					wrq->u.data.length = 0;
 					break;

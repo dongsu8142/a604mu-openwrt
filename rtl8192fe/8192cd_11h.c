@@ -202,7 +202,7 @@ static const BAND_TABLE_ELEMENT country_ie_channel_2_4g[] = {
     /* (3) ETSI */		    {1, {{1, 13, 30}}},
     /* (4) SPAIN */		    {1, {{1, 13, 30}}},
     /* (5) FRANCE */        {1, {{10, 4, 30}}},
-    /* (6) MKK */           {1, {{1, 14, 30}}},
+    /* (6) MKK */           {1, {{1, 13, 30}}},
     /* (7) ISRAEL */        {1, {{3, 11, 30}}},
     /* (8) MKK1 */          {1, {{1, 14, 30}}},
     /* (9) MKK2 */          {1, {{1, 14, 30}}},
@@ -388,6 +388,49 @@ unsigned char search_country_txpower(struct rtl8192cd_priv *priv, unsigned char 
 
     return 0;
 
+}
+
+bool check_channel_enable(struct rtl8192cd_priv *priv, u32 channel)
+{
+	const COUNTRY_IE_ELEMENT * country_ie = NULL;
+	const BAND_TABLE_ELEMENT * band_table = NULL;
+	int i;
+	int step;
+
+	for (i = 0; i < ARRAY_SIZE(countryIEArray); i++) {
+		if (!memcmp(priv->pmib->dot11dCountry.dot11CountryString, countryIEArray[i].countryA2, 2)) {
+			country_ie = &countryIEArray[i];
+			break;
+		}
+	}
+
+	if (!country_ie)
+		return false;
+
+	if (priv->pmib->dot11RFEntry.phyBandSelect & PHY_BAND_2G) {
+		if (country_ie->G_Band_Region) {
+			band_table = &(country_ie_channel_2_4g[country_ie->G_Band_Region-1]);
+			step = 1;
+		}
+	}
+	else {
+		if (country_ie->A_Band_Region) {
+			band_table = &(country_ie_channel_5g[country_ie->A_Band_Region-1]);
+			step = 4;
+		}
+	}
+
+	if (!band_table)
+		return false;
+
+	for(i = 0; i < band_table->channel_set_number; i++) {
+		if(band_table->channel_set[i].firstChannel <= channel  &&
+				channel < band_table->channel_set[i].firstChannel + band_table->channel_set[i].numberOfChannel*step) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 #endif

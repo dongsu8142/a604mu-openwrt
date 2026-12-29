@@ -1040,9 +1040,8 @@ Beamforming_InitEntry(
 	
 
 	// The current setting does not support Beaforming
-	if (priv->pmib->dot11RFEntry.txbf == 0) {
+	if (priv->pmib->dot11RFEntry.txbf == 0)
 		return FALSE;
-	}
 
 	//dbg_print("%s => 2\n", __FUNCTION__);
 
@@ -1058,15 +1057,12 @@ Beamforming_InitEntry(
 		WirelessMode = pSTA->wireless_mode;
 		BW = pSTA->tx_bw;
 	} else	// Client mode
-	{
 		return FALSE;
-	}
 
 	PHYDM_DBG(ODMPTR, DBG_TXBF, "%s, WirelessMode = %x, txbf_cap = %08x\n", __FUNCTION__, WirelessMode, cpu_to_le32(pSTA->ht_cap_buf.txbf_cap));
 
-	if ( WirelessMode < WIRELESS_MODE_N_24G) {
+	if ( WirelessMode < WIRELESS_MODE_N_24G)
 		return FALSE;
-	}
 	else 
 	{
 
@@ -1088,7 +1084,7 @@ Beamforming_InitEntry(
 #ifdef RTK_AC_SUPPORT			
 		if(WirelessMode & WIRELESS_MODE_AC_5G || WirelessMode & WIRELESS_MODE_AC_24G)
 		{
-			if(pSTA->vht_cap_len && (cpu_to_le32(pSTA->vht_cap_buf.vht_cap_info) & BIT(SU_BFEE_S)) && (priv->pmib->dot11RFEntry.txbfer == 1))  // AC does not filter by bfer/bfee yet
+			if(pSTA->vht_cap_len && (cpu_to_le32(pSTA->vht_cap_buf.vht_cap_info) & BIT(SU_BFEE_S)) && (priv->pmib->dot11RFEntry.txbfer == 1))  // ACÁÙ¨S¨Ì¾Úbfer or bfee¾×
 			{
 			BeamformCap |=BEAMFORMER_CAP_VHT_SU;
 			CompSteeringNumofBFer = (u1Byte)((cpu_to_le32(pSTA->vht_cap_buf.vht_cap_info) & (BIT(MAX_ANT_SUPP_S)|BIT(MAX_ANT_SUPP_S+1)|BIT(MAX_ANT_SUPP_E)))>>MAX_ANT_SUPP_S);
@@ -1103,14 +1099,7 @@ Beamforming_InitEntry(
 				
 				u1Byte bfer_permit = 0;
 #ifdef RTK_AC_SUPPORT
-				/* A604MU: allow 2x2 clients as MU partners -- the original
-				 * 1T1R-only gate excluded every real-world client (traced
-				 * 2026-12-23: mimo=2 permit=0 for iPhone/2x2 devices, so
-				 * no entry ever got BEAMFORM_CAP_VHT_MU_BFER and the FW
-				 * could not group). The 8814B branch below already allows
-				 * 1T1R||2T2R; mirror it for 8822B/8812F. */
-				if ((GET_CHIP_VER(priv) == VERSION_8822B || GET_CHIP_VER(priv) == VERSION_8812F) &&
-					(get_sta_vht_mimo_mode(pSTA) == RF_1T1R || get_sta_vht_mimo_mode(pSTA) == RF_2T2R))
+				if ((GET_CHIP_VER(priv) == VERSION_8822B || GET_CHIP_VER(priv) == VERSION_8812F) && get_sta_vht_mimo_mode(pSTA) == RF_1T1R)
 					bfer_permit = 1;
 				else if (GET_CHIP_VER(priv) == VERSION_8814B && 
 					(get_sta_vht_mimo_mode(pSTA) == RF_1T1R || get_sta_vht_mimo_mode(pSTA) == RF_2T2R))
@@ -2764,7 +2753,7 @@ Beamforming_Init(
 				);
 		}
 
-		priv->pshare->BeamformingTimer.function = (void (*)(unsigned long))beamform_SoundingTimerCallback;
+		priv->pshare->BeamformingTimer.function = beamform_SoundingTimerCallback;
 		beamform_InitSoundingVars(priv);
 	}
 	else

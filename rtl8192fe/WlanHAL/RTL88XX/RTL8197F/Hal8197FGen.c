@@ -30,14 +30,6 @@ Major Change History:
 #include "../../../data_MAC_REG_8197F.c"
 #include "../../../data_PHY_REG_8197F.c"
 
-static void Hal8197FNoopPHYUpdateBBRFVal(
-    HAL_PADAPTER Adapter, u1Byte channel, s4Byte offset)
-{
-    (void)Adapter;
-    (void)channel;
-    (void)offset;
-}
-
 
 VAR_MAPPING(AGC_TAB_8197F, AGC_TAB_8197F);
 VAR_MAPPING(MAC_REG_8197F, MAC_REG_8197F);
@@ -108,11 +100,7 @@ VAR_MAPPING(TXPWR_LMT_8197Fmp_Type5,TXPWR_LMT_8197Fmp_Type5);
 #endif
 #endif
 
-/* TXBF power-limit table: no data_TXPWR_LMT_8197Fmp_TXBF.c exists in this drop
- * (nor in the RTL8197F reference). TXPWR_LMT_8197F is disabled in 8192cd_cfg.h
- * for the same reason (no 8197F TXPWR_LMT family data), so keep this include
- * tied to it; Hal88XXGen.c's 8197F TXBF references are compiled out with it. */
-#if defined(BEAMFORMING_AUTO) && defined(TXPWR_LMT_8197F)
+#ifdef BEAMFORMING_AUTO
 #include "../../../data_TXPWR_LMT_8197Fmp_TXBF.c"
 VAR_MAPPING(TXPWR_LMT_8197Fmp_TXBF,TXPWR_LMT_8197Fmp_TXBF);
 #endif
@@ -248,11 +236,6 @@ hal_Associate_8197F(
     pHalFunc->StopSWHandler         = StopSW88XX;
     pHalFunc->DisableVXDAPHandler   = DisableVXDAP88XX;
     pHalFunc->StopMBIDCAMHandler    = StopMBIDCAM88XX;
-    /* A604MU: rtl8192cd_open() calls ResetHWForSurpriseHandler when MAC IO is
-     * already enabled (interface re-open after a first open). The field was
-     * NULL -> epc=0 panic (netconsole-captured 2026-12-23). 8192EU/ES use the
-     * same generic handler; the drop's 8197F/8197G associates omit it. */
-    pHalFunc->ResetHWForSurpriseHandler = ResetHWForSurprise88XX;
 
 
     //
@@ -290,7 +273,7 @@ hal_Associate_8197F(
     pHalFunc->GetShortCutTxBuffSizeHandler  = GetShortCutTxBuffSize88XX_V1;
     pHalFunc->SetShortCutTxBuffSizeHandler  = SetShortCutTxBuffSize88XX_V1;    
     pHalFunc->CopyShortCutTxDescHandler     = CopyShortCutTxDesc88XX;
-    pHalFunc->FillShortCutTxHwCtrlHandler   = (NicFillShortCutTxHwCtrlHandler)FillShortCutTxHwCtrl88XX;    
+    pHalFunc->FillShortCutTxHwCtrlHandler   = (NicFillShortCutTxHwCtrlHandler)FillShortCutTxHwCtrl88XX;
 #if CFG_HAL_HW_TX_SHORTCUT_REUSE_TXDESC        
     pHalFunc->FillHwShortCutTxDescHandler   = FillHwShortCutTxDesc88XX_V1;        
 #endif
@@ -346,7 +329,7 @@ hal_Associate_8197F(
     //
     pHalFunc->PHYSetCCKTxPowerHandler       = PHYSetCCKTxPower88XX_N;
     pHalFunc->PHYSetOFDMTxPowerHandler      = PHYSetOFDMTxPower88XX_N;
-    pHalFunc->PHYUpdateBBRFValHandler       = Hal8197FNoopPHYUpdateBBRFVal;
+    pHalFunc->PHYUpdateBBRFValHandler       = HalGeneralDummy;
     pHalFunc->PHYSwBWModeHandler            = SwBWMode88XX_97F;
     // TODO: 8197F Power Tracking should be done
     pHalFunc->TXPowerTrackingHandler        = TXPowerTracking_ThermalMeter_Tmp8197F;
@@ -395,4 +378,5 @@ hal_Associate_8197F(
     
     return  RT_STATUS_SUCCESS;    
 }
+
 

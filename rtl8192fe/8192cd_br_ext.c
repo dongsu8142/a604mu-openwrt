@@ -13,7 +13,7 @@
 #ifdef __KERNEL__
 #include <linux/if_arp.h>
 #include <net/ip.h>
-/* net/ipx.h was removed in Linux 5.15; wire definitions live in compat_kernel.h */
+#include <net/ipx.h>
 #include <linux/atalk.h>
 #include <linux/udp.h>
 #include <linux/if_pppox.h>
@@ -507,6 +507,11 @@ static unsigned char *scan_tlv(unsigned char *data, int len, unsigned char tag, 
 	while (len > 0) {
 		if (*data == tag && *(data+1) == len8b && len >= len8b*8)
 			return data+2;
+
+		if (0 == *(data + 1)) {
+			printk("%s: debug.keye, 2G driver: detect len = 0 in tlv, fixed.\n", __FUNCTION__);
+			return NULL;
+		}
 
 		len -= (*(data+1))*8;
 		data += (*(data+1))*8;
@@ -2597,6 +2602,7 @@ void dhcp_flag_bcast(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 
 	if(!priv->pmib->ethBrExtInfo.dhcp_bcst_disable) {
 		iph = (struct iphdr*)rtl_get_skb_ip_header(skb, 1);
+		unsigned char * srcMac = (unsigned char *)(skb->data + ETH_ALEN);
 		if(iph) {
 
 			if(iph->protocol == IPPROTO_UDP) {
@@ -2613,13 +2619,17 @@ void dhcp_flag_bcast(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 					if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
 #endif
 					{
-						if(!(dhcph->flags & htons(BROADCAST_FLAG))) {
+						/* 参考TPOS无线驱动MATProto_IP_Tx()处理，把非DUT发的DHCP报文转成广播 */
+						if (!(dhcph->flags & htons(BROADCAST_FLAG)) && !ether_addr_equal(priv->br_mac, srcMac) )
+						{
 							DEBUG_INFO("DHCP: change flag of DHCP request to broadcast.\n");
 							// or BROADCAST flag
 							dhcph->flags |= htons(BROADCAST_FLAG);
 							udp_check_recalc++;
 						}
 
+/* 5G无线驱动里没有这个逻辑，其他方案也没有看到，暂时注释掉 */
+#if 0
 #ifdef __ECOS
 						if (rtk_get_unaligned_u32((char *)&dhcph->ciaddr) && memcmp(dhcph->chaddr, GET_MY_HWADDR, MACADDRLEN))
 #elif defined(__OSK__)
@@ -2643,6 +2653,7 @@ void dhcp_flag_bcast(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 								udp_check_recalc++;
 							}
 						}
+#endif
 					}
 				}
 
@@ -2722,7 +2733,6 @@ void dhcp_dst_bcast(struct rtl8192cd_priv * priv,struct sk_buff * skb)
 				if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
 #endif
 				{
-
 					unsigned char *daddr = (unsigned char *)&(iph->daddr);
 					if((daddr[0] != 0xff))
 					{
@@ -2744,7 +2754,6 @@ void dhcp_dst_bcast(struct rtl8192cd_priv * priv,struct sk_buff * skb)
 						ip_check_recalc++;
 						udp_check_recalc++;
 					}
-					
 				}
 			}
 
@@ -2808,115 +2817,129 @@ int mclone_dhcp_caddr(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 	if(skb == NULL)
 		return 0;
 
-	iph = (struct iphdr *) rtl_get_skb_ip_header(skb, 0);
+	/* fix bug748973, 参考dhcp_flag_bcast()添加macclone_enable判断条件, 目前设置值是0，
+	*  防止MULTI_MAC_CLONE宏打开后，无线驱动修改上层构造的dhcp报文。
+	*/
+	if(priv->pmib->ethBrExtInfo.macclone_enable) {
 
-	if(iph->protocol == IPPROTO_UDP)
-	{
-		udph = (udphdr *)((unsigned int)iph + (iph->ihl << 2));
-		if((udph->source == __constant_htons(CLIENT_PORT))
-			&& (udph->dest == __constant_htons(SERVER_PORT))) // BootP request
+		iph = (struct iphdr *) rtl_get_skb_ip_header(skb, 0);
+
+		if(iph->protocol == IPPROTO_UDP)
 		{
-			dhcph = (struct dhcpMessage *)((unsigned int)udph + sizeof(udphdr));
-			if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
+			udph = (udphdr *)((unsigned int)iph + (iph->ihl << 2));
+			if((udph->source == __constant_htons(CLIENT_PORT))
+				&& (udph->dest == __constant_htons(SERVER_PORT))) // BootP request
 			{
-				active_id = mclone_find_address(priv, dhcph->chaddr, skb, MAC_CLONE_SA_FIND);
-				if ((active_id>0) && (priv->pshare->mclone_sta[active_id-1].usedStaAddrId!=0xff)) {
-					caddr = priv->pshare->mclone_sta[active_id-1].hwaddr;
-					udp_check_recalc++;
-					DEBUG_INFO("BootP Request: (active_id %d) %02x:%02x:%02x:%02x:%02x:%02x => %02x:%02x:%02x:%02x:%02x:%02x\n",
-						active_id, dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
-						caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
-				}
-				else if (!memcmp(dhcph->chaddr, priv->br_mac, ETH_ALEN)) {
-					caddr = GET_MY_HWADDR;
-					udp_check_recalc++;
-					DEBUG_INFO("BootP Request: (br_mac)%02x:%02x:%02x:%02x:%02x:%02x => %02x:%02x:%02x:%02x:%02x:%02x\n",
-						dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
-						caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+				dhcph = (struct dhcpMessage *)((unsigned int)udph + sizeof(udphdr));
+				if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
+				{
+					active_id = mclone_find_address(priv, dhcph->chaddr, skb, MAC_CLONE_SA_FIND);
+					if ((active_id>0) && (priv->pshare->mclone_sta[active_id-1].usedStaAddrId!=0xff)) {
+						caddr = priv->pshare->mclone_sta[active_id-1].hwaddr;
+						udp_check_recalc++;
+						DEBUG_INFO("BootP Request: (active_id %d) %02x:%02x:%02x:%02x:%02x:%02x => %02x:%02x:%02x:%02x:%02x:%02x\n",
+							active_id, dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
+							caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+					}
+					else if (!memcmp(dhcph->chaddr, priv->br_mac, ETH_ALEN)) {
+						caddr = GET_MY_HWADDR;
+						udp_check_recalc++;
+						DEBUG_INFO("BootP Request: (br_mac)%02x:%02x:%02x:%02x:%02x:%02x => %02x:%02x:%02x:%02x:%02x:%02x\n",
+							dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
+							caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+					}
 				}
 			}
-		}
-		else if((udph->source == __constant_htons(SERVER_PORT))
-			&& (udph->dest == __constant_htons(CLIENT_PORT))) // BootP reply
-		{
-			dhcph = (struct dhcpMessage *)((unsigned int)udph + sizeof(udphdr));
-			if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
+			else if((udph->source == __constant_htons(SERVER_PORT))
+				&& (udph->dest == __constant_htons(CLIENT_PORT))) // BootP reply
 			{
-				active_id = mclone_find_address(priv, dhcph->chaddr, skb, MAC_CLONE_SA_FIND);
-				if ((active_id>0) && (priv->pshare->mclone_sta[active_id-1].usedStaAddrId!=0xff)) {
-					caddr = priv->pshare->mclone_sta[active_id-1].sa_addr;
-					udp_check_recalc++;
-					DEBUG_INFO("BootP Response: %02x:%02x:%02x:%02x:%02x:%02x => (active_id %d)%02x:%02x:%02x:%02x:%02x:%02x\n",
-						dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
-						active_id, caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
-				}
-				else if (!memcmp(dhcph->chaddr, GET_MY_HWADDR, ETH_ALEN) && memcmp(priv->br_mac, NULL_MAC_ADDR, ETH_ALEN)) {
-					caddr = priv->br_mac;
-					udp_check_recalc++;
-					DEBUG_INFO("BootP Response: %02x:%02x:%02x:%02x:%02x:%02x => (br_mac)%02x:%02x:%02x:%02x:%02x:%02x\n",
-						dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
-						caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+				dhcph = (struct dhcpMessage *)((unsigned int)udph + sizeof(udphdr));
+				if(dhcph->cookie == __constant_htonl(DHCP_MAGIC))
+				{
+					active_id = mclone_find_address(priv, dhcph->chaddr, skb, MAC_CLONE_SA_FIND);
+					if ((active_id>0) && (priv->pshare->mclone_sta[active_id-1].usedStaAddrId!=0xff)) {
+						caddr = priv->pshare->mclone_sta[active_id-1].sa_addr;
+						udp_check_recalc++;
+						DEBUG_INFO("BootP Response: %02x:%02x:%02x:%02x:%02x:%02x => (active_id %d)%02x:%02x:%02x:%02x:%02x:%02x\n",
+							dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
+							active_id, caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+					}
+					else if (!memcmp(dhcph->chaddr, GET_MY_HWADDR, ETH_ALEN) && memcmp(priv->br_mac, NULL_MAC_ADDR, ETH_ALEN)) {
+						caddr = priv->br_mac;
+						udp_check_recalc++;
+						DEBUG_INFO("BootP Response: %02x:%02x:%02x:%02x:%02x:%02x => (br_mac)%02x:%02x:%02x:%02x:%02x:%02x\n",
+							dhcph->chaddr[0], dhcph->chaddr[1], dhcph->chaddr[2], dhcph->chaddr[3], dhcph->chaddr[4], dhcph->chaddr[5],
+							caddr[0], caddr[1], caddr[2], caddr[3], caddr[4], caddr[5]);
+					}
 				}
 			}
-		}
 
-		if (udp_check_recalc) {
-                memcpy(oldchaddr,dhcph->chaddr,ETH_ALEN);
-                memcpy(dhcph->chaddr, caddr, ETH_ALEN);
-                if (((opt61=get_dhcp_option(dhcph, DHCP_CLIENT_ID))!=NULL)
-                	&& (*(unsigned char *)(opt61-1)==7) && (opt61[0]==1)) {
-                	DEBUG_INFO("DHCP opt61: %d %02x:%02x:%02x:%02x:%02x:%02x\n", opt61[0], opt61[1], opt61[2], opt61[3], opt61[4], opt61[5], opt61[6]);
+			if (udp_check_recalc) {
+				memcpy(oldchaddr,dhcph->chaddr,ETH_ALEN);
+				memcpy(dhcph->chaddr, caddr, ETH_ALEN);
+				if (((opt61=get_dhcp_option(dhcph, DHCP_CLIENT_ID))!=NULL)
+					&& (*(unsigned char *)(opt61-1)==7) && (opt61[0]==1)) {
+					DEBUG_INFO("DHCP opt61: %d %02x:%02x:%02x:%02x:%02x:%02x\n", opt61[0], opt61[1], opt61[2], opt61[3], opt61[4], opt61[5], opt61[6]);
 
-                	if(0 != ((opt61+1-dhcph->options)%2))
-                		 posOdd=1;
-                	if(posOdd)
-                		memcpy(oldopt61, opt61, ETH_ALEN+2);
-                	else
-                		memcpy(oldopt61, opt61+1, ETH_ALEN);
-                	
-                	memcpy(opt61+1, caddr, ETH_ALEN);
-                	opt61changed =1;
-			}
-			if (udph->check) {
-          #ifdef __ECOS
-                u16 *p1 = (u16 *)dhcph->chaddr;
-                u16 *p2 = (u16 *)oldchaddr;
-                ADJUST_CHKSUM(*p1++, *p2++, udph->check);
-                ADJUST_CHKSUM(*p1++, *p2++, udph->check);
-                ADJUST_CHKSUM(*p1, *p2, udph->check);
+					if(0 != ((opt61+1-dhcph->options)%2)) {
+						posOdd=1;
+					}
+					if(posOdd) {
+						memcpy(oldopt61, opt61, ETH_ALEN+2);
+					}
+					else {
+						memcpy(oldopt61, opt61+1, ETH_ALEN);
+					}
 
-                if(1==opt61changed)  {
-                	if(posOdd)
-                		p1 = (u16 *) opt61;
-                	else
-                		p1 = (u16 *) (opt61+1);
-                	p2 = (u16 *)oldopt61;
-                	ADJUST_CHKSUM(*p1++, *p2++, udph->check);
-                	ADJUST_CHKSUM(*p1++, *p2++, udph->check);
-                	if(posOdd) ADJUST_CHKSUM(*p1++, *p2++, udph->check);
-                	ADJUST_CHKSUM(*p1, *p2, udph->check);
-			    }
-#elif defined(__OSK__)
-				//jim 20130106 fix dhcp transform  error.
-				uint8   phdr[12];	/* pesudo header */
-				uint16  res;
-				memcpy(phdr, &iph->saddr, 8);	/* saddr, daddr */
-				phdr[8] = 0;			/* zero */
-				phdr[9] = IPPROTO_UDP;	/* proto */
-				//phdr[10] = htons(udph->len);	/*len*/
-				htonas(&phdr[10], udph->len);
-				res = ipcsum((uint16 *)phdr, 12, 0);
-				udph->check = 0;
-				res = ipcsum((uint16 *)udph, udph->len, res);
-				//udph->check = htons(~res);
-				htonas(&(udph->check) , ~res);
-          #else
-				udph->check = 0;
-				udph->check = csum_tcpudp_magic(iph->saddr, iph->daddr, htons(udph->len), IPPROTO_UDP,
+					memcpy(opt61+1, caddr, ETH_ALEN);
+					opt61changed =1;
+				}
+				if (udph->check) {
+					#ifdef __ECOS
+					u16 *p1 = (u16 *)dhcph->chaddr;
+					u16 *p2 = (u16 *)oldchaddr;
+					ADJUST_CHKSUM(*p1++, *p2++, udph->check);
+					ADJUST_CHKSUM(*p1++, *p2++, udph->check);
+					ADJUST_CHKSUM(*p1, *p2, udph->check);
+
+					if(1==opt61changed)  {
+						if(posOdd) {
+							p1 = (u16 *) opt61;
+						}
+						else {
+							p1 = (u16 *) (opt61+1);
+						}
+						p2 = (u16 *)oldopt61;
+						ADJUST_CHKSUM(*p1++, *p2++, udph->check);
+						ADJUST_CHKSUM(*p1++, *p2++, udph->check);
+						if(posOdd) {
+							ADJUST_CHKSUM(*p1++, *p2++, udph->check);
+						}
+						ADJUST_CHKSUM(*p1, *p2, udph->check);
+					}
+					#elif defined(__OSK__)
+					//jim 20130106 fix dhcp transform  error.
+					uint8   phdr[12];	/* pesudo header */
+					uint16  res;
+					memcpy(phdr, &iph->saddr, 8);	/* saddr, daddr */
+					phdr[8] = 0;			/* zero */
+					phdr[9] = IPPROTO_UDP;	/* proto */
+					//phdr[10] = htons(udph->len);	/*len*/
+					htonas(&phdr[10], udph->len);
+					res = ipcsum((uint16 *)phdr, 12, 0);
+					udph->check = 0;
+					res = ipcsum((uint16 *)udph, udph->len, res);
+					//udph->check = htons(~res);
+					htonas(&(udph->check) , ~res);
+					#else
+					udph->check = 0;
+					udph->check = csum_tcpudp_magic(iph->saddr, iph->daddr, htons(udph->len), IPPROTO_UDP,
 					csum_partial((char *)udph, htons(udph->len), 0));
-          #endif
+					#endif
+				}
 			}
 		}
+
 	}
 
 	return 1;

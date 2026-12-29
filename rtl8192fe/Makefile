@@ -1,6 +1,3 @@
-# A604MU: in-tree build - config instead of make command line
-include $(src)/a604mu.mk
-
 #
 # drivers/net/rtl8192cd
 #
@@ -8,6 +5,21 @@ include $(src)/a604mu.mk
 #############################sync g6
 MODULE_NAME := rtl8192cd
 #############################sync g6
+ifneq ($(CONFIG_BACKPORT_CFG80211),)
+ifeq ($(src),)
+export src ?= $(shell pwd)
+endif
+
+#AX1500 ENV
+ROOTDIR ?= $(DIR_ROOT)
+EXTRA_CFLAGS += -DCONFIG_AX1500 -DCPTCFG_CFG80211_MODULE -DCPTCFG_VERSION
+EXTRA_CFLAGS += -Wno-unused
+EXTRA_LDFLAGS += --strip-debug
+
+##### get git info############
+$(shell $(src)/git_info_gen.sh )
+
+else
 ifeq ($(BACKPORT_DIR),)
 #LUNA ENV
 export LINUX_PATH=$(shell pwd)
@@ -31,6 +43,8 @@ EXTRA_LDFLAGS += --strip-debug
 $(shell $(src)/git_info_gen.sh )
 
 endif
+endif
+
 #for HW vendor IO
 #rtl8192cd-objs += wifi_drv_event.o
 
@@ -233,6 +247,8 @@ ifeq ($(CONFIG_RTK_SMART_ROAMING),y)
 	rtl8192cd-objs += 8192cd_smart_roaming.o
 endif
 endif
+
+rtl8192cd-objs += rtw_cfgvendor.o
 
 ifeq ($(CONFIG_RTK_COMMON_NETLINK),y)
 	rtl8192cd-objs += 8192cd_netlink.o
@@ -493,7 +509,7 @@ ifeq ($(CONFIG_PACP_SUPPORT),y)
 endif
 endif
 
-ifneq ($(CONFIG_CFG80211),)
+ifneq ($(CONFIG_CFG80211)$(CONFIG_BACKPORT_CFG80211),)
         rtl8192cd-objs += 8192cd_net80211.o
         rtl8192cd-objs += 8192cd_psk_hapd.o
         rtl8192cd-objs += 8192cd_cfg80211.o
@@ -526,10 +542,12 @@ ifeq ($(CONFIG_WLAN_HAL_88XX),y)
 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX -I$(src)/WlanHAL/HalMac88XX -I$(src)/core/WlanHAL/RTL88XX
 	rtl8192cd-objs += WlanHAL/RTL88XX/Hal88XXFirmware.o \
 										WlanHAL/RTL88XX/Hal88XXGen.o \
+										WlanHAL/RTL88XX/Hal88XXHWImg.o \
 										WlanHAL/RTL88XX/Hal88XXIsr.o	\
 										WlanHAL/RTL88XX/Hal88XXPwrSeqCmd.o \
 										WlanHAL/RTL88XX/Hal88XXRxDesc.o \
 										WlanHAL/RTL88XX/Hal88XXTxDesc.o \
+										WlanHAL/RTL88XX/Hal88XXVerify.o \
 										WlanHAL/RTL88XX/Hal88XXPhyCfg.o \
 										WlanHAL/RTL88XX/Hal88XXDM.o
 endif
@@ -599,13 +617,15 @@ endif
 endif
 
 ifeq ($(CONFIG_WLAN_HAL_8197F),y)
-	# Slim 8197F HAL ported from the RTL8197F reference (same structure as the
-	# 8197G block below). The drop's original block here listed old-generation
-	# objects (Hal8197FFirmware/HWImg/Isr/RxDesc/TxDesc/Verify) that do not
-	# exist in this tree. efuse_97f is not referenced by any of these files.
-	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8197F
-	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.o \
+	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8197F -I$(src)/efuse_97f
+	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8197F/Hal8197FFirmware.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FHWImg.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FIsr.o \
 										WlanHAL/RTL88XX/RTL8197F/Hal8197FPwrSeqCmd.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FRxDesc.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FTxDesc.o \
+										WlanHAL/RTL88XX/RTL8197F/Hal8197FVerify.o \
 										WlanHAL/RTL88XX/RTL8197F/Hal8197FPhyCfg.o \
 										WlanHAL/RTL88XX/RTL8197F/RTL8197FE/Hal8197FEGen.o
 endif
@@ -625,11 +645,18 @@ ifeq ($(CONFIG_WLAN_HAL_8198F),y)
 endif
 
 ifeq ($(CONFIG_WLAN_HAL_8197G),y)
-	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8197G
-	rtl8192cd-objs +=										WlanHAL/RTL88XX/RTL8197G/Hal8197GGen.o \
+	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8197G -I$(src)/efuse_97f
+	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8197G/Hal8197GFirmware.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GGen.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GHWImg.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GIsr.o \
 										WlanHAL/RTL88XX/RTL8197G/Hal8197GPwrSeqCmd.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GRxDesc.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GTxDesc.o \
+										WlanHAL/RTL88XX/RTL8197G/Hal8197GVerify.o \
 										WlanHAL/RTL88XX/RTL8197G/Hal8197GPhyCfg.o \
-										WlanHAL/RTL88XX/RTL8197G/RTL8197GE/Hal8197GEGen.o
+										WlanHAL/RTL88XX/RTL8197G/RTL8197GE/Hal8197GEGen.o \
+										efuse_97f/efuse.o
 endif
 
 ifeq ($(CONFIG_WLAN_HAL_8814AE),y)
@@ -643,7 +670,7 @@ endif
 
 ifeq ($(CONFIG_WLAN_HAL_8822BE),y)
 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8822B
-	rtl8192cd-objs += \
+	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8822B/Hal8822BFirmware.o \
 										WlanHAL/RTL88XX/RTL8822B/RTL8822BE/Hal8822BEGen.o \
 										WlanHAL/RTL88XX/RTL8822B/Hal8822BGen.o \
 										WlanHAL/RTL88XX/RTL8822B/Hal8822BPwrSeqCmd.o \
@@ -663,7 +690,8 @@ endif
 
 ifeq ($(CONFIG_WLAN_HAL_8812FE),y)
 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8812F
-	rtl8192cd-objs +=										WlanHAL/RTL88XX/RTL8812F/RTL8812FE/Hal8812FEGen.o \
+	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8812F/Hal8812FFirmware.o \
+										WlanHAL/RTL88XX/RTL8812F/RTL8812FE/Hal8812FEGen.o \
 										WlanHAL/RTL88XX/RTL8812F/Hal8812FGen.o \
 										WlanHAL/RTL88XX/RTL8812F/Hal8812FPwrSeqCmd.o \
 										WlanHAL/RTL88XX/RTL8812F/Hal8812FPhyCfg.o \
@@ -874,15 +902,27 @@ endif
 ########### Ther Control  ##########################
 THER_CTRL := $(shell if grep -q 'CPTCFG_THER_CTRL=m' $(ROOTDIR)/backports-5.2.8-1/.config ; \
 				then echo 1; else echo 0; fi)
+
+ifneq ($(CONFIG_THER_CTRL),)
+THER_CTRL = 1
+endif
+
 ifeq ($(THER_CTRL), 1)
 ifeq ($(CONFIG_RTL_8197F_VG),y)
-EXTRA_CFLAGS += -I$(DIR_ROOT)/linux-4.4/drivers/net/wireless/realtek/ther_ctrl/
+EXTRA_CFLAGS += -I$(srctree)/drivers/net/wireless/realtek/ther_ctrl/
 else
-EXTRA_CFLAGS += -I$(ROOTDIR)/linux-4.4.x/drivers/net/wireless/realtek/ther_ctrl/
+EXTRA_CFLAGS += -I$(srctree)/drivers/net/wireless/realtek/ther_ctrl/
 endif
 EXTRA_CFLAGS += -DWIFI5_THER_CTRL
 endif
 ####################################################
+
+# Localize all symbols
+extra-y = localize
+$(obj)/localize: $(obj)/built-in.o
+	$(Q)$(OBJCOPY)  $(obj)/built-in.o $(obj)/built-in.o
+
+.PHONY: $(obj)/localize
 
 #
 #Build C code for TXT or BIN file
@@ -1037,32 +1077,3 @@ menuconfig:
 	@sed -i 's/=/\ /g' config_8192cd.h
 	@sed -i 's/CONFIG_/#define CONFIG_/g' config_8192cd.h
 
-
-# Kernel 6.x does not read EXTRA_CFLAGS
-ccflags-y += $(EXTRA_CFLAGS)
-
-# --- Linux 6.18 port: build rules and compatibility shims ---
-ccflags-y += -Wno-error=missing-prototypes -Wno-error=unused-variable
-ccflags-y += -Wno-error=unused-function -Wno-error=unused-but-set-variable
-ccflags-y += -Wno-error=undef -Wno-error=address -Wno-error=enum-conversion
-ccflags-y += -Wno-error=misleading-indentation -Wno-error=unused-label
-ccflags-y += -Wno-error=format -Wno-error=empty-body
-ccflags-y += -Wno-error=format-extra-args -Wno-error=dangling-else
-ccflags-y += -include $(src)/compat_dma.h
-ccflags-y += -include $(src)/compat_timer.h
-ccflags-y += -include $(src)/compat_kernel.h
-# Do not treat vendor code warnings as errors (duplicate register #defines in
-# halmac_*.h, old-style declarations); real compiler errors remain errors.
-ccflags-y += -Wno-error
-ccflags-y += -I$(src)/compat
-
-# Legacy timers over modern kernel timers (see compat_legacy_timer.h)
-ccflags-y += -include $(src)/compat_legacy_timer.h
-
-# DMA cache maintenance (kernel 6.18 does not export it to modules)
-# Kernel provides its own _dma_cache_* (c-r4k): rtl8192cd-objs += compat_dma_cache.o
-rtl8192cd-objs += compat_bsp_glue.o
-rtl8192cd-objs += compat_dma_dev.o
-# A604MU: stock OpenWrt kernel does not EXPORT the MIPS _dma_cache_* pointers
-# (a604mu used patches-6.18/738 instead); provide them in-module instead.
-rtl8192cd-objs += compat_dma_cache.o

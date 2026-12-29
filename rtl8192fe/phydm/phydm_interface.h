@@ -181,6 +181,7 @@ void odm_set_rf_reg(struct dm_struct *dm, u8 e_rf_path, u32 reg_addr,
 u32 odm_get_rf_reg(struct dm_struct *dm, u8 e_rf_path, u32 reg_addr,
 		   u32 bit_mask);
 
+u32 odm_convert_to_le32(u32 value);
 /*@
  * Memory Relative Function.
  */

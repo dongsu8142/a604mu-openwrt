@@ -542,6 +542,20 @@ const u32 array_mp_8197g_radioa[] = {
 		0x033, 0x00004004,
 		0x033, 0x00000001,
 		0x0EE, 0x00000000,
+	0x91000007,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000008,
+		0x033, 0x00028039,
+		0x033, 0x00024036,
+		0x033, 0x00020033,
+		0x033, 0x0001C030,
+		0x033, 0x0001802D,
+		0x033, 0x0001402A,
+		0x033, 0x00010027,
+		0x033, 0x0000C024,
+		0x033, 0x00008007,
+		0x033, 0x00004004,
+		0x033, 0x00000001,
+		0x0EE, 0x00000000,
 	0xA0000000,	0x00000000,
 		0x0EE, 0x00000008,
 		0x033, 0x000280F8,
@@ -586,6 +600,34 @@ const u32 array_mp_8197g_radioa[] = {
 		0x033, 0x00000049,
 		0x0EE, 0x00000000,
 	0x91000006,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000004,
+		0x033, 0x000287EF,
+		0x033, 0x000243EF,
+		0x033, 0x000203E9,
+		0x033, 0x0001C3E3,
+		0x033, 0x000183DD,
+		0x033, 0x000143D7,
+		0x033, 0x000103D1,
+		0x033, 0x0000C3CB,
+		0x033, 0x000083C5,
+		0x033, 0x000040D7,
+		0x033, 0x000000D1,
+		0x0EE, 0x00000000,
+	0x91000007,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000004,
+		0x033, 0x000283E1,
+		0x033, 0x000241E7,
+		0x033, 0x000201E1,
+		0x033, 0x0001C1DB,
+		0x033, 0x000181D5,
+		0x033, 0x000141CF,
+		0x033, 0x000101C9,
+		0x033, 0x0000C0CF,
+		0x033, 0x000080C9,
+		0x033, 0x0000404F,
+		0x033, 0x00000049,
+		0x0EE, 0x00000000,
+	0x91000008,	0x00000000,	0x40000000,	0x00000000,
 		0x0EE, 0x00000004,
 		0x033, 0x000287EF,
 		0x033, 0x000243EF,
@@ -758,7 +800,7 @@ odm_read_and_config_mp_8197g_radioa(struct dm_struct *dm)
 u32
 odm_get_version_mp_8197g_radioa(void)
 {
-		return 19;
+		return 22;
 }
 
 /******************************************************************************
@@ -968,6 +1010,20 @@ const u32 array_mp_8197g_radiob[] = {
 		0x033, 0x00004004,
 		0x033, 0x00000001,
 		0x0EE, 0x00000000,
+	0x91000007,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000008,
+		0x033, 0x00028039,
+		0x033, 0x00024036,
+		0x033, 0x00020033,
+		0x033, 0x0001C030,
+		0x033, 0x0001802D,
+		0x033, 0x0001402A,
+		0x033, 0x00010027,
+		0x033, 0x0000C024,
+		0x033, 0x00008007,
+		0x033, 0x00004004,
+		0x033, 0x00000001,
+		0x0EE, 0x00000000,
 	0xA0000000,	0x00000000,
 		0x0EE, 0x00000008,
 		0x033, 0x000280F8,
@@ -1012,6 +1068,34 @@ const u32 array_mp_8197g_radiob[] = {
 		0x033, 0x00000049,
 		0x0EE, 0x00000000,
 	0x91000006,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000004,
+		0x033, 0x000287EF,
+		0x033, 0x000243EF,
+		0x033, 0x000203E9,
+		0x033, 0x0001C3E3,
+		0x033, 0x000183DD,
+		0x033, 0x000143D7,
+		0x033, 0x000103D1,
+		0x033, 0x0000C3CB,
+		0x033, 0x000083C5,
+		0x033, 0x000040D7,
+		0x033, 0x000000D1,
+		0x0EE, 0x00000000,
+	0x91000007,	0x00000000,	0x40000000,	0x00000000,
+		0x0EE, 0x00000004,
+		0x033, 0x000283E1,
+		0x033, 0x000241E7,
+		0x033, 0x000201E1,
+		0x033, 0x0001C1DB,
+		0x033, 0x000181D5,
+		0x033, 0x000141CF,
+		0x033, 0x000101C9,
+		0x033, 0x0000C0CF,
+		0x033, 0x000080C9,
+		0x033, 0x0000404F,
+		0x033, 0x00000049,
+		0x0EE, 0x00000000,
+	0x91000008,	0x00000000,	0x40000000,	0x00000000,
 		0x0EE, 0x00000004,
 		0x033, 0x000287EF,
 		0x033, 0x000243EF,
@@ -1155,7 +1239,7 @@ odm_read_and_config_mp_8197g_radiob(struct dm_struct *dm)
 u32
 odm_get_version_mp_8197g_radiob(void)
 {
-		return 19;
+		return 22;
 }
 
 /******************************************************************************
@@ -2090,6 +2174,240 @@ odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_p,
 		DELTA_SWINGIDX_SIZE * 3);
 odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_n,
 		(void *)delta_swingidx_mp_5gb_n_txpwrtrk_type6_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+#endif
+}
+
+/******************************************************************************
+ *                           txpowertrack_type7.TXT
+ ******************************************************************************/
+
+#ifdef CONFIG_8197G_TYPE7
+const u8 delta_swingidx_mp_5gb_n_txpwrtrk_type7_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5gb_p_txpwrtrk_type7_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5ga_n_txpwrtrk_type7_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5ga_p_txpwrtrk_type7_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_2gb_n_txpwrtrk_type7_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2gb_p_txpwrtrk_type7_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2ga_n_txpwrtrk_type7_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2ga_p_txpwrtrk_type7_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_b_n_txpwrtrk_type7_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_b_p_txpwrtrk_type7_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_a_n_txpwrtrk_type7_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_a_p_txpwrtrk_type7_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+#endif
+
+void
+odm_read_and_config_mp_8197g_txpowertrack_type7(struct dm_struct *dm)
+{
+#ifdef CONFIG_8197G_TYPE7
+
+struct dm_rf_calibration_struct  *cali_info = &dm->rf_calibrate_info;
+
+PHYDM_DBG(dm, ODM_COMP_INIT, "===> ODM_ReadAndConfig_MP_mp_8197g\n");
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2ga_p,
+		(void *)delta_swingidx_mp_2ga_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2ga_n,
+		(void *)delta_swingidx_mp_2ga_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2gb_p,
+		(void *)delta_swingidx_mp_2gb_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2gb_n,
+		(void *)delta_swingidx_mp_2gb_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_a_p,
+		(void *)delta_swingidx_mp_2g_cck_a_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_a_n,
+		(void *)delta_swingidx_mp_2g_cck_a_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_b_p,
+		(void *)delta_swingidx_mp_2g_cck_b_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_b_n,
+		(void *)delta_swingidx_mp_2g_cck_b_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE);
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5ga_p,
+		(void *)delta_swingidx_mp_5ga_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5ga_n,
+		(void *)delta_swingidx_mp_5ga_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_p,
+		(void *)delta_swingidx_mp_5gb_p_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_n,
+		(void *)delta_swingidx_mp_5gb_n_txpwrtrk_type7_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+#endif
+}
+
+/******************************************************************************
+ *                           txpowertrack_type8.TXT
+ ******************************************************************************/
+
+#ifdef CONFIG_8197G_TYPE8
+const u8 delta_swingidx_mp_5gb_n_txpwrtrk_type8_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5gb_p_txpwrtrk_type8_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5ga_n_txpwrtrk_type8_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_5ga_p_txpwrtrk_type8_8197g[][D_S_SIZE] = {
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+	{0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7,
+	 7, 8, 8, 8, 9, 9, 9, 10, 10, 11, 11, 12, 12},
+};
+
+const u8 delta_swingidx_mp_2gb_n_txpwrtrk_type8_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2gb_p_txpwrtrk_type8_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2ga_n_txpwrtrk_type8_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2ga_p_txpwrtrk_type8_8197g[]    = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_b_n_txpwrtrk_type8_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_b_p_txpwrtrk_type8_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_a_n_txpwrtrk_type8_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+const u8 delta_swingidx_mp_2g_cck_a_p_txpwrtrk_type8_8197g[] = {
+	0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
+	 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5};
+#endif
+
+void
+odm_read_and_config_mp_8197g_txpowertrack_type8(struct dm_struct *dm)
+{
+#ifdef CONFIG_8197G_TYPE8
+
+struct dm_rf_calibration_struct  *cali_info = &dm->rf_calibrate_info;
+
+PHYDM_DBG(dm, ODM_COMP_INIT, "===> ODM_ReadAndConfig_MP_mp_8197g\n");
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2ga_p,
+		(void *)delta_swingidx_mp_2ga_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2ga_n,
+		(void *)delta_swingidx_mp_2ga_n_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2gb_p,
+		(void *)delta_swingidx_mp_2gb_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2gb_n,
+		(void *)delta_swingidx_mp_2gb_n_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_a_p,
+		(void *)delta_swingidx_mp_2g_cck_a_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_a_n,
+		(void *)delta_swingidx_mp_2g_cck_a_n_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_b_p,
+		(void *)delta_swingidx_mp_2g_cck_b_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_2g_cck_b_n,
+		(void *)delta_swingidx_mp_2g_cck_b_n_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE);
+
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5ga_p,
+		(void *)delta_swingidx_mp_5ga_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5ga_n,
+		(void *)delta_swingidx_mp_5ga_n_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_p,
+		(void *)delta_swingidx_mp_5gb_p_txpwrtrk_type8_8197g,
+		DELTA_SWINGIDX_SIZE * 3);
+odm_move_memory(dm, cali_info->delta_swing_table_idx_5gb_n,
+		(void *)delta_swingidx_mp_5gb_n_txpwrtrk_type8_8197g,
 		DELTA_SWINGIDX_SIZE * 3);
 #endif
 }
@@ -5946,6 +6264,980 @@ odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type6(struct dm_struct *dm)
 	u32	array_len =
 			sizeof(array_mp_8197g_txpwr_lmt_8197gmp_type6) / sizeof(u8 *);
 	u8	**array = (u8 **)array_mp_8197g_txpwr_lmt_8197gmp_type6;
+#endif
+
+#if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
+	void	*adapter = dm->adapter;
+	HAL_DATA_TYPE	*hal_data = GET_HAL_DATA(((PADAPTER)adapter));
+
+	odm_memory_set(dm, hal_data->BufOfLinesPwrLmt, 0,
+		       MAX_LINES_HWCONFIG_TXT *
+		       MAX_BYTES_LINE_HWCONFIG_TXT);
+	hal_data->nLinesReadPwrLmt = array_len / 7;
+#endif
+
+	PHYDM_DBG(dm, ODM_COMP_INIT, "===> %s\n", __func__);
+
+	for (i = 0; i < array_len; i += 7) {
+#if (DM_ODM_SUPPORT_TYPE == ODM_IOT)
+		u8	regulation = array[i];
+		u8	band = array[i + 1];
+		u8	bandwidth = array[i + 2];
+		u8	rate = array[i + 3];
+		u8	rf_path = array[i + 4];
+		u8	chnl = array[i + 5];
+		u8	val = array[i + 6];
+#else
+		u8	*regulation = array[i];
+		u8	*band = array[i + 1];
+		u8	*bandwidth = array[i + 2];
+		u8	*rate = array[i + 3];
+		u8	*rf_path = array[i + 4];
+		u8	*chnl = array[i + 5];
+		u8	*val = array[i + 6];
+#endif
+
+		odm_config_bb_txpwr_lmt_8197g(dm, regulation, band, bandwidth,
+					      rate, rf_path, chnl, val);
+#if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
+		rsprintf((char *)hal_data->BufOfLinesPwrLmt[i / 7], 100, "\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\",",
+			 regulation, band, bandwidth, rate, rf_path, chnl, val);
+#endif
+	}
+
+#endif
+}
+
+/******************************************************************************
+ *                           txpwr_lmt_8197gmp_type7.TXT
+ ******************************************************************************/
+
+#ifdef CONFIG_8197G_8197GMP_TYPE7
+const char *array_mp_8197g_txpwr_lmt_8197gmp_type7[] = {
+	"FCC", "2.4G", "20M", "CCK", "1T", "01", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "11", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "CCK", "1T", "14", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "01", "34",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "1T", "01", "34",
+	"ETSI", "2.4G", "20M", "HT", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "11", "32",
+	"ETSI", "2.4G", "20M", "HT", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "1T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "2T", "01", "32",
+	"ETSI", "2.4G", "20M", "HT", "2T", "01", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "01", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "02", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "02", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "02", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "03", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "03", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "03", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "04", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "04", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "04", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "05", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "05", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "05", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "06", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "06", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "06", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "07", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "07", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "07", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "08", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "08", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "08", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "09", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "09", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "09", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "10", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "10", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "10", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "11", "30",
+	"ETSI", "2.4G", "20M", "HT", "2T", "11", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "11", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "12", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "12", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "13", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "13", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "2T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "3T", "01", "30",
+	"ETSI", "2.4G", "20M", "HT", "3T", "01", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "01", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "02", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "02", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "02", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "03", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "03", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "03", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "04", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "04", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "04", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "05", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "05", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "05", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "06", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "06", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "06", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "07", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "07", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "07", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "08", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "08", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "08", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "09", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "09", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "09", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "10", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "10", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "10", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "11", "28",
+	"ETSI", "2.4G", "20M", "HT", "3T", "11", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "11", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "12", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "12", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "13", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "13", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "3T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "4T", "01", "28",
+	"ETSI", "2.4G", "20M", "HT", "4T", "01", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "01", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "02", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "02", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "02", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "03", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "03", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "03", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "04", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "04", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "04", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "05", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "05", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "05", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "06", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "06", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "06", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "07", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "07", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "07", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "08", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "08", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "08", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "09", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "09", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "09", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "10", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "10", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "10", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "11", "26",
+	"ETSI", "2.4G", "20M", "HT", "4T", "11", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "11", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "12", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "12", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "13", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "13", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "4T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "03", "32",
+	"ETSI", "2.4G", "40M", "HT", "1T", "03", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "03", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "04", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "04", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "04", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "05", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "05", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "05", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "06", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "06", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "06", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "07", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "07", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "07", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "08", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "08", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "08", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "09", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "09", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "09", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "10", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "10", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "10", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "11", "32",
+	"ETSI", "2.4G", "40M", "HT", "1T", "11", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "11", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "12", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "12", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "13", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "13", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "03", "30",
+	"ETSI", "2.4G", "40M", "HT", "2T", "03", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "03", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "04", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "04", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "04", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "05", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "05", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "05", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "06", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "06", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "06", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "07", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "07", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "07", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "08", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "08", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "08", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "09", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "09", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "09", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "10", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "10", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "10", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "11", "30",
+	"ETSI", "2.4G", "40M", "HT", "2T", "11", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "11", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "12", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "12", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "13", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "13", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "03", "28",
+	"ETSI", "2.4G", "40M", "HT", "3T", "03", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "03", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "04", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "04", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "04", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "05", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "05", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "05", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "06", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "06", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "06", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "07", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "07", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "07", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "08", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "08", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "08", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "09", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "09", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "09", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "10", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "10", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "10", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "11", "28",
+	"ETSI", "2.4G", "40M", "HT", "3T", "11", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "11", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "12", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "12", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "13", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "13", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "03", "26",
+	"ETSI", "2.4G", "40M", "HT", "4T", "03", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "03", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "04", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "04", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "04", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "05", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "05", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "05", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "06", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "06", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "06", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "07", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "07", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "07", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "08", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "08", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "08", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "09", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "09", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "09", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "10", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "10", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "10", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "11", "26",
+	"ETSI", "2.4G", "40M", "HT", "4T", "11", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "11", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "12", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "12", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "13", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "13", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "14", "63"
+};
+#endif
+
+void
+odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type7(struct dm_struct *dm)
+{
+#ifdef CONFIG_8197G_8197GMP_TYPE7
+
+	u32	i = 0;
+#if (DM_ODM_SUPPORT_TYPE == ODM_IOT)
+	u32	array_len =
+			sizeof(array_mp_8197g_txpwr_lmt_8197gmp_type7) / sizeof(u8);
+	u8	*array = (u8 *)array_mp_8197g_txpwr_lmt_8197gmp_type7;
+#else
+	u32	array_len =
+			sizeof(array_mp_8197g_txpwr_lmt_8197gmp_type7) / sizeof(u8 *);
+	u8	**array = (u8 **)array_mp_8197g_txpwr_lmt_8197gmp_type7;
+#endif
+
+#if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
+	void	*adapter = dm->adapter;
+	HAL_DATA_TYPE	*hal_data = GET_HAL_DATA(((PADAPTER)adapter));
+
+	odm_memory_set(dm, hal_data->BufOfLinesPwrLmt, 0,
+		       MAX_LINES_HWCONFIG_TXT *
+		       MAX_BYTES_LINE_HWCONFIG_TXT);
+	hal_data->nLinesReadPwrLmt = array_len / 7;
+#endif
+
+	PHYDM_DBG(dm, ODM_COMP_INIT, "===> %s\n", __func__);
+
+	for (i = 0; i < array_len; i += 7) {
+#if (DM_ODM_SUPPORT_TYPE == ODM_IOT)
+		u8	regulation = array[i];
+		u8	band = array[i + 1];
+		u8	bandwidth = array[i + 2];
+		u8	rate = array[i + 3];
+		u8	rf_path = array[i + 4];
+		u8	chnl = array[i + 5];
+		u8	val = array[i + 6];
+#else
+		u8	*regulation = array[i];
+		u8	*band = array[i + 1];
+		u8	*bandwidth = array[i + 2];
+		u8	*rate = array[i + 3];
+		u8	*rf_path = array[i + 4];
+		u8	*chnl = array[i + 5];
+		u8	*val = array[i + 6];
+#endif
+
+		odm_config_bb_txpwr_lmt_8197g(dm, regulation, band, bandwidth,
+					      rate, rf_path, chnl, val);
+#if (DM_ODM_SUPPORT_TYPE == ODM_WIN)
+		rsprintf((char *)hal_data->BufOfLinesPwrLmt[i / 7], 100, "\"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\", \"%s\",",
+			 regulation, band, bandwidth, rate, rf_path, chnl, val);
+#endif
+	}
+
+#endif
+}
+
+/******************************************************************************
+ *                           txpwr_lmt_8197gmp_type8.TXT
+ ******************************************************************************/
+
+#ifdef CONFIG_8197G_8197GMP_TYPE8
+const char *array_mp_8197g_txpwr_lmt_8197gmp_type8[] = {
+	"FCC", "2.4G", "20M", "CCK", "1T", "01", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "11", "36",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "CCK", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "CCK", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "CCK", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "CCK", "1T", "14", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "01", "34",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "OFDM", "1T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "1T", "01", "34",
+	"ETSI", "2.4G", "20M", "HT", "1T", "01", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "01", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "02", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "02", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "02", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "03", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "03", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "03", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "04", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "04", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "04", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "05", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "05", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "05", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "06", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "06", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "06", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "07", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "07", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "07", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "08", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "08", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "08", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "09", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "09", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "09", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "10", "36",
+	"ETSI", "2.4G", "20M", "HT", "1T", "10", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "10", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "11", "32",
+	"ETSI", "2.4G", "20M", "HT", "1T", "11", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "11", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "12", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "12", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "13", "32",
+	"MKK", "2.4G", "20M", "HT", "1T", "13", "32",
+	"FCC", "2.4G", "20M", "HT", "1T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "1T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "1T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "2T", "01", "32",
+	"ETSI", "2.4G", "20M", "HT", "2T", "01", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "01", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "02", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "02", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "02", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "03", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "03", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "03", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "04", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "04", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "04", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "05", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "05", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "05", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "06", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "06", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "06", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "07", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "07", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "07", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "08", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "08", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "08", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "09", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "09", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "09", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "10", "34",
+	"ETSI", "2.4G", "20M", "HT", "2T", "10", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "10", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "11", "30",
+	"ETSI", "2.4G", "20M", "HT", "2T", "11", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "11", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "12", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "12", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "13", "30",
+	"MKK", "2.4G", "20M", "HT", "2T", "13", "30",
+	"FCC", "2.4G", "20M", "HT", "2T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "2T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "2T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "3T", "01", "30",
+	"ETSI", "2.4G", "20M", "HT", "3T", "01", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "01", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "02", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "02", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "02", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "03", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "03", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "03", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "04", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "04", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "04", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "05", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "05", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "05", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "06", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "06", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "06", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "07", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "07", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "07", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "08", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "08", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "08", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "09", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "09", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "09", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "10", "32",
+	"ETSI", "2.4G", "20M", "HT", "3T", "10", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "10", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "11", "28",
+	"ETSI", "2.4G", "20M", "HT", "3T", "11", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "11", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "12", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "12", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "13", "28",
+	"MKK", "2.4G", "20M", "HT", "3T", "13", "28",
+	"FCC", "2.4G", "20M", "HT", "3T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "3T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "3T", "14", "63",
+	"FCC", "2.4G", "20M", "HT", "4T", "01", "28",
+	"ETSI", "2.4G", "20M", "HT", "4T", "01", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "01", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "02", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "02", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "02", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "03", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "03", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "03", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "04", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "04", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "04", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "05", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "05", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "05", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "06", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "06", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "06", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "07", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "07", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "07", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "08", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "08", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "08", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "09", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "09", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "09", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "10", "30",
+	"ETSI", "2.4G", "20M", "HT", "4T", "10", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "10", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "11", "26",
+	"ETSI", "2.4G", "20M", "HT", "4T", "11", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "11", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "12", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "12", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "12", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "13", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "13", "26",
+	"MKK", "2.4G", "20M", "HT", "4T", "13", "26",
+	"FCC", "2.4G", "20M", "HT", "4T", "14", "63",
+	"ETSI", "2.4G", "20M", "HT", "4T", "14", "63",
+	"MKK", "2.4G", "20M", "HT", "4T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "1T", "03", "32",
+	"ETSI", "2.4G", "40M", "HT", "1T", "03", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "03", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "04", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "04", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "04", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "05", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "05", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "05", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "06", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "06", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "06", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "07", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "07", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "07", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "08", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "08", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "08", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "09", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "09", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "09", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "10", "36",
+	"ETSI", "2.4G", "40M", "HT", "1T", "10", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "10", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "11", "32",
+	"ETSI", "2.4G", "40M", "HT", "1T", "11", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "11", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "12", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "12", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "13", "32",
+	"MKK", "2.4G", "40M", "HT", "1T", "13", "32",
+	"FCC", "2.4G", "40M", "HT", "1T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "1T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "1T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "2T", "03", "30",
+	"ETSI", "2.4G", "40M", "HT", "2T", "03", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "03", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "04", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "04", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "04", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "05", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "05", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "05", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "06", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "06", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "06", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "07", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "07", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "07", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "08", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "08", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "08", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "09", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "09", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "09", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "10", "34",
+	"ETSI", "2.4G", "40M", "HT", "2T", "10", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "10", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "11", "30",
+	"ETSI", "2.4G", "40M", "HT", "2T", "11", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "11", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "12", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "12", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "13", "30",
+	"MKK", "2.4G", "40M", "HT", "2T", "13", "30",
+	"FCC", "2.4G", "40M", "HT", "2T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "2T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "2T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "3T", "03", "28",
+	"ETSI", "2.4G", "40M", "HT", "3T", "03", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "03", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "04", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "04", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "04", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "05", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "05", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "05", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "06", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "06", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "06", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "07", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "07", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "07", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "08", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "08", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "08", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "09", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "09", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "09", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "10", "32",
+	"ETSI", "2.4G", "40M", "HT", "3T", "10", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "10", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "11", "28",
+	"ETSI", "2.4G", "40M", "HT", "3T", "11", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "11", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "12", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "12", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "13", "28",
+	"MKK", "2.4G", "40M", "HT", "3T", "13", "28",
+	"FCC", "2.4G", "40M", "HT", "3T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "3T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "3T", "14", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "01", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "01", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "01", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "02", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "02", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "02", "63",
+	"FCC", "2.4G", "40M", "HT", "4T", "03", "26",
+	"ETSI", "2.4G", "40M", "HT", "4T", "03", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "03", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "04", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "04", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "04", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "05", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "05", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "05", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "06", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "06", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "06", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "07", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "07", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "07", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "08", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "08", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "08", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "09", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "09", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "09", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "10", "30",
+	"ETSI", "2.4G", "40M", "HT", "4T", "10", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "10", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "11", "26",
+	"ETSI", "2.4G", "40M", "HT", "4T", "11", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "11", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "12", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "12", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "12", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "13", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "13", "26",
+	"MKK", "2.4G", "40M", "HT", "4T", "13", "26",
+	"FCC", "2.4G", "40M", "HT", "4T", "14", "63",
+	"ETSI", "2.4G", "40M", "HT", "4T", "14", "63",
+	"MKK", "2.4G", "40M", "HT", "4T", "14", "63"
+};
+#endif
+
+void
+odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type8(struct dm_struct *dm)
+{
+#ifdef CONFIG_8197G_8197GMP_TYPE8
+
+	u32	i = 0;
+#if (DM_ODM_SUPPORT_TYPE == ODM_IOT)
+	u32	array_len =
+			sizeof(array_mp_8197g_txpwr_lmt_8197gmp_type8) / sizeof(u8);
+	u8	*array = (u8 *)array_mp_8197g_txpwr_lmt_8197gmp_type8;
+#else
+	u32	array_len =
+			sizeof(array_mp_8197g_txpwr_lmt_8197gmp_type8) / sizeof(u8 *);
+	u8	**array = (u8 **)array_mp_8197g_txpwr_lmt_8197gmp_type8;
 #endif
 
 #if (DM_ODM_SUPPORT_TYPE == ODM_WIN)

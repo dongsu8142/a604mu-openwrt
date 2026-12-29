@@ -36,6 +36,7 @@
 #include "wapiCrypto.h"
 #endif
 #if defined (CONFIG_RTL_VLAN_8021Q) || defined (CONFIG_PUMA_VLAN_8021Q)
+#include <net/rtl/rtl_types.h>
 #include <linux/if_vlan.h>
 #endif
 
@@ -140,6 +141,104 @@ __PE_DMEM__ unsigned short MCS_40M_TABLE[2][MCS_40M_TABLE_SIZE] = {{73,68,63,57,
 					{7,7,7,7,7,7,7,7,5,4,4,4,2,2,2,0,0,0}};
 __PE_DMEM__ unsigned short MCS_20M_TABLE[2][MCS_20M_TABLE_SIZE]={{73,68,65,60,55,50,45,40,31,32,27,26,24,22,21,19,18,16,14,11,9,8},
 					{7,7,7,7,7,7,7,7,7,6,5,5,5,4,3,3,3,2,3,1,0,0}};
+
+#ifdef SUPPORT_TX_MCAST2UNI
+enum mc2u_op {
+	MC2U_NORMAL,
+	MC2U_FORBID,
+	MC2U_ANYWAY,
+};
+static u32 ipv4_mc_reserved_addr[] = {
+	0xE0000001, /*all-nodes: 224.0.0.1*/
+	0xE0000002, /*all-routers: 224.0.0.2*/
+	0xE0000004, /*DVMRP: 224.0.0.4*/
+	0xE0000005, /*OSPF: 224.0.0.5*/
+	0xE0000006, /*OSPF DR: 224.0.0.6*/
+	0xE0000007, /* ST-router: 224.0.0.7*/
+	0xE0000008, /* ST-host: 224.0.0.8*/
+	0xE0000009, /* RIP: 224.0.0.9*/
+	0xE000000A, /* EIGRP: 224.0.0.10*/
+	0xE000000B, /* 224.0.0.11*/
+	0xE000000C, /* all dhcp server: 224.0.0.12*/
+	0xE000000D, /* PIM: 224.0.0.13*/
+	0xE000000E, /* RSVP: 224.0.0.14*/
+	0xE000000F, /*CBT: 224.0.0.15*/
+	0xE0000010, /*SBM: 224.0.0.16*/
+	0xE0000011, /*SBMS: 224.0.0.17*/
+	0xE0000012, /*VRRP: 224.0.0.18*/
+	0xE0000016, /*IGMPv3: 224.0.0.22*/
+	0xE00000FB, /*mdns: 224.0.0.251*/
+	0xE00000FC, /*llMNR:224.0.0.252*/
+	0xE00001B2, /*iapp:224.0.1.178*/
+	0xE8000064, /*bug 14355:232.0.0.100*/
+	0xEFFF0C2A, /*Used by Sennheiser Audio Devices: 239.255.12.42*/
+	0xEFFFFFFA, /*upnp: 239.255.255.250*/
+};
+
+static u32 ipv6_mc_reserved_addr[][4] = {
+	{0xff010000, 0x00000000, 0x00000000, 0x00000001}, /* all-nodes:ff01::1*/
+	{0xff010000, 0x00000000, 0x00000000, 0x00000002}, /* all-routers:ff01::2*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000001}, /* All Nodes Address:ff02::1*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000002}, /* All Routers Address:ff02::2*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000004}, /* DVMRP:ff02::4*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000005}, /* OSPFIGP:ff02::5*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000006}, /* OSPF:ff02::6*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000007}, /* ST-router:ff02::7*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000008}, /* ST-host:ff02::8*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000009}, /* RIP:ff02::9*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000a}, /* EIGRP:ff02::a*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000b}, /* ff02::b*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000c}, /* SSDP:ff02::c*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000d}, /* ALL PIM Routers:ff02::d*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000e}, /* RSVP:ff02::e*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000000f}, /* UPNP:ff02::f*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000010}, /* All-BBF-Access-Nodes:ff02::10 */
+	{0xff020000, 0x00000000, 0x00000000, 0x00000011}, /* All-Homenet-Nodes*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000012}, /* VRRP*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000013}, /* ALL_CRASP_NEIGHBORS*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000001a}, /* all-RPL-nodes*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00000016}, /* ALL MLDv2-capable routers*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006a}, /* all snooper:ff02::6a*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006b}, /* PTP-pdelay*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006c}, /* Saratoga*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006d}, /* LL-MANET-Routers*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006e}, /* IGRS*/
+	{0xff020000, 0x00000000, 0x00000000, 0x0000006f}, /* iADT Discovery*/
+	{0xff020000, 0x00000000, 0x00000000, 0x000000fb}, /* MDNS:ff02::fb*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010001}, /* Link Name:ff02::1:1*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010002}, /* All DHCP Relay Agents and Servers:ff02::1:2*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010003}, /* Link-local multicast name resolution:ff02::1:3*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010004}, /* DTCP Announcement*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010005}, /* afore_vdp*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010006}, /* Babel*/
+	{0xff020000, 0x00000000, 0x00000000, 0x00010007}, /* DLEP Discovery*/
+	{0xff020000, 0x00000000, 0x00000001, 0xff000000}, /* sync from mtk7626 */
+	{0xff020000, 0x00000000, 0x00000002, 0xff000000}, /* sync from mtk7626 */
+	{0xff050000, 0x00000000, 0x00000000, 0x00000002}, /* all routers:ff05::2*/
+	{0xff050000, 0x00000000, 0x00000000, 0x00010003}, /* all dhcp server:ff05::1:3*/
+	//{0xff050000, 0x00000000, 0x00000000, 0x00010004}  /* unused:ff05::1:4*/
+};
+
+static unsigned int ipv4_mc_reserved_num = sizeof(ipv4_mc_reserved_addr) / sizeof(u32);
+static unsigned int ipv6_mc_reserved_num = sizeof(ipv6_mc_reserved_addr) / (sizeof(u32) * 4);
+
+#define IPV6_RESERVED_ADDRESS_RANGE(group_address) \
+	((((group_address[0] & 0xFFFFFFFF)==0xFF020000) && ((group_address[1] & 0xFFFFFFFF)==0x0) \
+		&& ((group_address[2] & 0xFFFFFFFF)==0x1) && ((group_address[3] & 0xFF000000)==0xFF000000)) \
+		|| (((group_address[0] & 0xFFFFFFFF)==0xFF050000) && ((group_address[1] & 0xFFFFFFFF)==0x0) \
+		&& ((group_address[2] & 0xFFFFFFFF)==0x0) && ((group_address[3] & 0xFFFFFC00)==0x00011000)))
+
+#define IPV6_ADDRESS_EQU(address1, address2) (address1[0] == address2[0] && address1[1] == address2[1] && address1[2] == address2[2] && address1[3] == address2[3])
+
+#define IPV6_ADDRESS_GTR(address1, address2) \
+	((address1[0] > address2[0]) \
+		|| (address1[0] == address2[0] && address1[1] > address2[1]) \
+		|| (address1[0] == address2[0] && address1[1] == address2[1] \
+			&& address1[2] > address2[2]) \
+		|| (address1[0] == address2[0] && address1[1] == address2[1] \
+			&& address1[2] == address2[2] && address1[3] > address2[3]))
+#endif
+
 
 void wep_fill_iv(struct rtl8192cd_priv *priv,
 				unsigned char *pwlhdr, unsigned int hdrlen, unsigned long keyid)
@@ -8568,7 +8667,7 @@ service_priority_abort:
 			else if ((skb->cb[0]>0) && (skb->cb[0]<8))	// Ethernet driver will parse priority and put in cb[0]
 				pri = skb->cb[0];
 #endif
-			else if (protocol[0] == 0x88 && protocol[1] == 0x8e)
+			else if ((protocol[0] == 0x88 && protocol[1] == 0x8e) || (protocol[0] == 0x89 && protocol[1] == 0x3a))
 				pri = 7;
 			else
 #if defined(RTK_MULTI_AP) && (EASYMESH_VERSION >= MULTI_AP_VERSION(3, 0, 0))
@@ -12905,8 +13004,8 @@ int isICMPv6Mng(unsigned char *data)
 		return 0;
 }
 
-__PE_IMEM__
 #ifdef CONFIG_RTK_MESH
+__PE_IMEM__
 int isICMPv6Mng2(unsigned char *protocol,unsigned char *payload)
 {
 	if((protocol[0] == 0x86) &&(protocol[1] == 0xdd)&&
@@ -12965,7 +13064,6 @@ int isMDNS2(unsigned char *da, unsigned char *protocol, unsigned char *payload)
 	return 0;
 }
 
-
 #ifdef CONFIG_PCI_HCI
 
 static inline void check_tx_queue(struct rtl8192cd_priv *priv)
@@ -12989,6 +13087,7 @@ static inline void check_tx_queue(struct rtl8192cd_priv *priv)
 #define ETH_SKB_FREE_TH 100
 #endif
 
+#if defined(USER_RESERVED_MAC_TO_FLOOD_M2U)
 __PE_IMEM__
 int isSpecialFloodMac(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 {
@@ -13008,6 +13107,7 @@ int isSpecialFloodMac(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 	}
 	return 0;
 }
+#endif
 #if defined(USER_RESERVED_MAC_TO_DISABLE_M2U)
 int isReservedMac(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 {
@@ -13025,6 +13125,123 @@ int isReservedMac(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 	return 0;
 }
 #endif
+
+enum mc2u_op mlcst2unicst_check(struct rtl8192cd_priv *priv, struct sk_buff *skb)
+{
+	unsigned short L3_protocol = 0;
+	unsigned char *ptr = NULL;
+	unsigned int current_index = 0, tmp_current_index = 0, last_index = 0, lower_index = 0, upper_index = 0;
+
+	ptr = skb->data + 2*ETH_ALEN;
+	L3_protocol = *(unsigned short *)ptr;
+	if(L3_protocol == __constant_htons(ETH_P_8021Q))
+	{
+		ptr = ptr + 4;
+		L3_protocol = *(unsigned short *)ptr;
+	}
+
+	if(L3_protocol == __constant_htons(ETH_P_IP))
+	{
+		struct iphdr *iph = (struct iphdr *)(ptr + 2);
+		u32 group_address = 0;
+		if(iph->protocol == IPPROTO_IGMP)
+		{
+			if (priv->pshare->rf_ft_var.mc2u_ipv6_logo)
+				return MC2U_ANYWAY;
+			else {
+				DEBUG_INFO("is IGMP protocol, not do m2u\n");
+				return MC2U_FORBID;
+			}
+		}
+		group_address = __constant_ntohl(iph->daddr);
+		current_index = ipv4_mc_reserved_num >> 1;
+		lower_index = 0;
+		upper_index = ipv4_mc_reserved_num;
+		while(current_index != last_index)
+		{
+			if(ipv4_mc_reserved_addr[current_index] == group_address)
+			{
+				DEBUG_INFO("is ipv4 reserved mc addr: %x, not do m2u\n", group_address);
+				return MC2U_FORBID;
+			}
+			else if(ipv4_mc_reserved_addr[current_index] > group_address)
+			{
+				tmp_current_index = current_index;
+				current_index = (current_index + lower_index) >> 1;
+				upper_index = tmp_current_index;
+				last_index = tmp_current_index;
+			}
+			else
+			{
+				tmp_current_index = current_index;
+				current_index = (current_index + upper_index) >> 1;
+				lower_index = tmp_current_index;
+				last_index = tmp_current_index;
+			}
+		}
+	}
+	else if(L3_protocol == __constant_htons(ETH_P_IPV6))
+	{
+		struct ipv6hdr *ipv6h = (struct ipv6hdr *)(ptr + 2);
+		u32 group_address[4];
+
+		if((ptr[8] == 0x3a) || ( ptr[8] == 0x0 && ptr[42] == 0x3a)) //next header is icmpv6
+		{
+			if (priv->pshare->rf_ft_var.mc2u_ipv6_logo)
+				return MC2U_ANYWAY;
+			else {
+				DEBUG_INFO("is icmpv6 protocol, not do m2u\n");
+				return MC2U_FORBID;
+			}
+		}
+
+		group_address[0] = __constant_ntohl(ipv6h->daddr.s6_addr32[0]);
+		group_address[1] = __constant_ntohl(ipv6h->daddr.s6_addr32[1]);
+		group_address[2] = __constant_ntohl(ipv6h->daddr.s6_addr32[2]);
+		group_address[3] = __constant_ntohl(ipv6h->daddr.s6_addr32[3]);
+		/*
+			ff02::1:FFxx:xxxx
+			SLP(ff05::1:1000~ff05::1:13ff)
+		*/
+		if(IPV6_RESERVED_ADDRESS_RANGE(group_address))
+		{
+			DEBUG_INFO("is ipv6 reserved mc addr range: %x:%x:%x:%x, not do m2u\n", group_address[0], group_address[1], group_address[2], group_address[3]);
+			return MC2U_FORBID;
+		}
+		current_index = ipv6_mc_reserved_num >> 1;
+		lower_index = 0;
+		upper_index = ipv6_mc_reserved_num;
+		while(current_index != last_index)
+		{
+			if(IPV6_ADDRESS_EQU(ipv6_mc_reserved_addr[current_index], group_address))
+			{
+				DEBUG_INFO("is ipv6 reserved mc addr: %x:%x:%x:%x, not do m2u\n", group_address[0], group_address[1], group_address[2], group_address[3]);
+				return MC2U_FORBID;
+			}
+			else if(IPV6_ADDRESS_GTR(ipv6_mc_reserved_addr[current_index], group_address))
+			{
+				tmp_current_index = current_index;
+				current_index = (current_index + lower_index) >> 1;
+				upper_index = tmp_current_index;
+				last_index = tmp_current_index;
+			}
+			else
+			{
+				tmp_current_index = current_index;
+				current_index = (current_index + upper_index) >> 1;
+				lower_index = tmp_current_index;
+				last_index = tmp_current_index;
+			}
+		}
+	}
+	else
+	{
+		DEBUG_INFO("not ip protocol, not do m2u\n");
+		return MC2U_FORBID;
+	}
+
+	return MC2U_NORMAL;
+}
 
 __PE_IMEM__
 int mlcst2unicst(struct rtl8192cd_priv *priv, struct sk_buff *skb)
@@ -13067,7 +13284,10 @@ int mlcst2unicst(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 	if(isReservedMac(priv,skb))
 		return FALSE;
 #endif
-	
+
+	if (mlcst2unicst_check(priv, skb) == MC2U_FORBID)
+		return FALSE;
+
 	memcpy(origDest, skb->data, 6);
 
     sa_stat = get_stainfo(priv, skb->data+MACADDRLEN);
@@ -13079,6 +13299,7 @@ int mlcst2unicst(struct rtl8192cd_priv *priv, struct sk_buff *skb)
     }
 #endif  
 
+#if 0
 	// all multicast managment packet try do m2u
 	if( isSpecialFloodMac(priv,skb) /*|| IS_MDNSV4_MAC(skb->data)||IS_MDNSV6_MAC(skb->data)*/||IS_IGMP_PROTO(skb_data) || isICMPv6Mng(skb_data) || IS_ICMPV6_PROTO(skb_data)|| isMDNS(skb->data))
 	{
@@ -13175,6 +13396,7 @@ int mlcst2unicst(struct rtl8192cd_priv *priv, struct sk_buff *skb)
 		rtl_kfree_skb(priv, skb, _SKB_TX_);
 		return TRUE;
 	}
+#endif
 
 #ifdef TV_MODE
     if((priv->tv_mode_status & BIT0) == 0) { /*TV mode is disabled*/
@@ -14048,10 +14270,7 @@ __inline__ static int rtl8192cd_swq_dequeue(struct rtl8192cd_priv *priv, struct 
 		}
 	}
 	
-	/* A604MU: RTL8197F lacks MAC_FUN_HW_SUPPORT_TX_AMSDU so PTxDMAAMSDU88XX is
-	 * NULL; match 8192cd_tx.c:2308 / line 11529 and skip SWQ A-MSDU on chips
-	 * without TX A-MSDU DMA (otherwise SetTxBufferDesc88XX panics at 0x08). */
-	if (IS_SUPPORT_TX_AMSDU(priv) && pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)
+	if (pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)
 #ifdef MULTI_MAC_CLONE
 		&& !((OPMODE & WIFI_STATION_STATE) && IS_VXD_INTERFACE(priv) && priv->pmib->ethBrExtInfo.macclone_enable)
 #endif
@@ -14297,7 +14516,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct 
 #endif
 
 #if (MU_BEAMFORMING_SUPPORT == 1)
-    struct stat_info *psta_mu = pstat ? pstat->muPartner[0] : NULL;
+    struct stat_info *psta_mu = pstat ? pstat->muPartner : NULL;
 #endif
 
 	pri = skb->cb[_SKB_CB_PRIORITY];
@@ -15027,7 +15246,7 @@ void rtl8192cd_swq_timeout(unsigned long task_priv)
 			}
 
 #ifdef HUAWEI_PORT_UNAUTH_ENQUE
-			if (need_dequeue && IEEE8021X_FUN && pstat->ieee8021x_ctrlport == DOT11_PortStatus_Unauthorized) {
+			if (need_dequeue && priv_this->pmib->dot118021xAuthEntry.dot118021xAlgrthm && pstat->ieee8021x_ctrlport == DOT11_PortStatus_Unauthorized) {
 			// do not check timeout dequeue
 				need_dequeue = 0;
 
@@ -16105,6 +16324,12 @@ int __rtl8192cd_start_xmit_pci(struct sk_buff *skb, struct net_device *dev, int 
 #endif
         {            
 #ifdef RTK_BR_EXT
+			/* 调整dhcp_flag_bcast()修改dhcp报文bootp flag和修改SA的顺序，保证只把非DUT发的DHCP转成广播 */
+#ifdef MULTI_MAC_CLONE
+			if (ACTIVE_ID == 0)				//not a mac clone sta
+#endif
+			dhcp_flag_bcast(priv, skb);
+
 			if (!priv->pmib->ethBrExtInfo.nat25_disable &&
 					!(skb->data[0] & 1) &&
 #ifdef MULTI_MAC_CLONE
@@ -16159,9 +16384,9 @@ int __rtl8192cd_start_xmit_pci(struct sk_buff *skb, struct net_device *dev, int 
 #ifdef MULTI_MAC_CLONE
 			if (ACTIVE_ID >= 0)
 				mclone_dhcp_caddr(priv, skb);		
-			if (ACTIVE_ID == 0)				//not a mac clone sta
+			/* if (ACTIVE_ID == 0) */				//not a mac clone sta
 #endif
-			dhcp_flag_bcast(priv, skb);
+			/* dhcp_flag_bcast(priv, skb); */
 #endif
         }
 
@@ -16600,7 +16825,7 @@ int rtl8192cd_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	/*Allow wifi driver to adjust default default skb_pacing_shift.
 	 *Kernel 4.4 TCP allows roughly 1ms worth of queue. If drivers hold skb for too long,
 	 *local TCP TP will be severly impacted.*/
-	sk_pacing_shift_update(skb->sk, 2);
+	sk_pacing_shift_update(skb->sk, 1);
 #endif
 
 	

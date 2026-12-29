@@ -31,7 +31,7 @@ extern struct rtk_gpio_data *rtk_gpio;
 #endif
 
 #if defined(SUPPORT_UCFGING_LED) 
-struct rtl_legacy_timer	LED_TimerCFGING;
+struct timer_list	LED_TimerCFGING;
 unsigned int		LED_CFGING_Interval;
 unsigned char		LED_CFGING_Toggle;
 unsigned char		LED_CFGING_ToggleStart;
@@ -539,11 +539,7 @@ void enable_sw_LED(struct rtl8192cd_priv *priv, int init)
 		set_97F_24G_LED(0/*LED_OFF*/);
 #elif !defined(__ECOS)
 	  int err;
-        /* A604MU: GPIOF_EXPORT_DIR_FIXED and gpio_export were removed in 6.x;
-         * Wi-Fi LEDs are driven via gpio-leds in DTS, so do not touch GPIO here */
-        #if defined(A604MU_NO_WIFI_LED)
-        err = 0;
-        #elif defined(__LINUX_3_10__)
+        #if defined(__LINUX_3_10__)
         err = gpio_request_one(BSP_GPIO_PIN_E1, GPIOF_OUT_INIT_HIGH | GPIOF_EXPORT_DIR_FIXED, "2G Wifi");
 	  #else
 		if((err = gpio_request_one(BSP_GPIO_PIN_E1, GPIOF_OUT_INIT_HIGH, "2G Wifi")) == 0)

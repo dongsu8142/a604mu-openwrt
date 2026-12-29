@@ -179,7 +179,7 @@ enum rt_spinlock_type {
 	#define	sta_info stat_info
 	#define	boolean	bool
 
-	#define	phydm_timer_list	rtl_legacy_timer
+	#define	phydm_timer_list	timer_list
 	#if defined(__ECOS)
 	#define s64	s8Byte
 	#endif 
@@ -211,7 +211,7 @@ enum rt_spinlock_type {
 	#define sta_info	rtl_sta_info
 	#define	boolean		bool
 
-	#define	phydm_timer_list	rtl_legacy_timer
+	#define	phydm_timer_list	timer_list
 
 #elif (DM_ODM_SUPPORT_TYPE == ODM_CE)
 	#include <drv_types.h>
@@ -296,7 +296,7 @@ enum rt_spinlock_type {
 		PW_LMT_PH_4T = 4
 	};
 
-	#define	phydm_timer_list	rtl_legacy_timer
+	#define	phydm_timer_list	timer_list
 
 #endif
 

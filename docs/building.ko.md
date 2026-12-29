@@ -29,9 +29,11 @@
 
 ## 무선 드라이버 업데이트
 
-`rtl8192fe/`에는 저장소에 가져온 드라이버 버전을 유지합니다. 이 버전에는 기존 A604MU 보드 지원 코드와 `a604mu.mk`, `Kconfig.a604mu`가 포함되어 있습니다. 이후 수정은 `patches/rtl8192fe/NNN-설명.patch`에 기능별로 분리합니다. `build.sh`가 세 자리 번호로 시작하는 패치를 자동으로 복사하고 OpenWrt가 커널 빌드 트리에 번호순으로 적용합니다.
+[`SOURCES.ko.md`](../SOURCES.ko.md)에 기록한 배포본의 `rtl8192fe/`를 원본 그대로 유지합니다. `tools/prepare_rtl8192fe.py`가 커널 빌드용 복사본에 `files/rtl8192fe/`의 보드 설정, 호환 코드, 5 GHz 무선 데이터를 적용하고 `data_*.c` 배열을 생성합니다. OpenWrt는 `patches/rtl8192fe/NNN-설명.patch`를 번호순으로 적용합니다.
 
-드라이버 업데이트 후 `python3 -m unittest discover -s tests -p test_rtl8192fe.py`로 임시 복사본에서 패치 충돌과 동작을 확인하세요. 상위 커널의 Makefile과 Kconfig를 수정하는 737번 패치는 전체 빌드에서 확인합니다.
+1. 새 배포본의 SHA-256과 버전 헤더를 확인합니다. 원본 디렉터리는 기존 파일이 남지 않도록 통째로 교체하고 실행 권한과 심볼릭 링크를 보존합니다.
+2. 원본과 비교한 뒤 출처와 `tests/test_rtl8192fe.py`의 원본 해시를 갱신합니다. 무선 펌웨어 해시는 해당 칩의 펌웨어 변경을 확인한 경우에만 갱신합니다.
+3. `python3 -m unittest discover -s tests -p test_rtl8192fe.py`로 임시 복사본에서 검증합니다. 충돌한 패치만 수정하고 `./build.sh --fast`로 상위 커널의 Makefile과 Kconfig에 적용되는 737번 패치까지 확인합니다.
 
 ## 빌드 산출물 (`images/`)
 

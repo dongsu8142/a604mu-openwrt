@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -m py_compile \
             apply_a604mu.py \
+            tools/prepare_rtl8192fe.py \
             tools/verify_factory_image.py \
             files/target/linux/rtl819x/image/a604mu-factory.py
 

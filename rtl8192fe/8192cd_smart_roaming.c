@@ -26,12 +26,12 @@
 #define MAX_PAYLOAD	2048
 
 
-struct rtl_legacy_timer		*timer_wlan0;
-struct rtl_legacy_timer		*timer_wlan1;
+struct timer_list		*timer_wlan0;
+struct timer_list		*timer_wlan1;
 
 #if defined(MBSSID)
-struct rtl_legacy_timer		*send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
-struct rtl_legacy_timer		*send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
+struct timer_list		*send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
+struct timer_list		*send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
 #endif
 
 struct sock *rtl_smart_roaming_nl = NULL;
@@ -45,7 +45,7 @@ int wlan1_vap_used[RTL8192CD_NUM_VWLAN];
 static int pid = 0;
 
 #if defined(CONFIG_RTL_TRIBAND_SUPPORT)
-struct rtl_legacy_timer		*timer_wlan2;
+struct timer_list		*timer_wlan2;
 int wlan2_used,wlan2_deleted;
 #endif
 #ifdef STA_ROAMING_CHECK    //for andlink

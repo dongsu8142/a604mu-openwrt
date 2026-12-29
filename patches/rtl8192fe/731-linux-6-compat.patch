@@ -1,0 +1,1304 @@
+Adapt the common driver and WEXT interfaces to Linux 6.18 on MIPS.
+
+--- a/drivers/net/wireless/rtl8192fe/8192cd.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd.h
+@@ -2833,7 +2833,7 @@ struct stat_info {
+ #endif
+ 
+ #ifdef DOT11K
+-    struct timer_list	rm_timer;
++    struct rtl_legacy_timer	rm_timer;
+ #endif
+ 	unsigned char		tx_bw_bak;	//backup station's bwndwidth ever used, keep tracking unless freed
+ #if defined(AP_SWPS_OFFLOAD) 
+@@ -2887,11 +2887,10 @@ struct stat_info {
+     unsigned char       manual_controlSWPS;
+     unsigned char       manual_EnSWPS;
+ #endif
+-#ifdef CONFIG_IEEE80211W
+-#ifndef  RTK_NL80211
+-	struct timer_list		SA_timer;	//SA_timer: Security Association 
+-#endif
+-#endif
++/* A604MU: the vendor declared SA_timer twice in stat_info under
++ * CONFIG_IEEE80211W (here and next to SA_TID below) - "duplicate member" once 802.11w is
++ * enabled. The same double is in the donor rtl8192fe 3.8.0; rtl8192fe's 8192cd has one, next
++ * to SA_TID. This copy is removed, the one with the rest of the SA query state stays. */
+ 
+ 	/****************************************************************
+ 	 * from here on, data will be clear in init_stainfo() except "aid" and "hwaddr"  *
+@@ -3360,7 +3359,7 @@ struct stat_info {
+ 	unsigned char 			isPMF;
+ #ifndef  RTK_NL80211
+ 	unsigned short 			SA_TID[SA_QUERY_MAX_NUM+1];     // Security Association Transaction ID
+-	struct timer_list		SA_timer;	//SA_timer: Security Association timer
++	struct rtl_legacy_timer		SA_timer;	//SA_timer: Security Association timer
+ 	unsigned long			sa_query_end;
+ 	int						sa_query_timed_out;
+ 	int						sa_query_count;
+@@ -5181,7 +5180,7 @@ struct stactrl_data {
+     struct rtl8192cd_priv   *stactrl_rootpriv_sc;      
+     struct rtl8192cd_priv   *stactrl_priv_sc;  
+ #if STA_CONTROL_ALGO == STA_CONTROL_ALGO2
+-    struct timer_list        stactrl_timer;    
++    struct rtl_legacy_timer        stactrl_timer;
+ #endif
+ 
+ #ifdef SMP_SYNC
+@@ -5350,9 +5349,9 @@ struct mclone_sta_info {
+ 	unsigned char       isTimerInit;			// timer initialized or not
+ 	unsigned short		aid;
+ 	struct mclone_timer_data timer_data;
+-	struct timer_list	reauth_timer;
++	struct rtl_legacy_timer	reauth_timer;
+ 	int					reauth_count;
+-	struct timer_list	reassoc_timer;
++	struct rtl_legacy_timer	reassoc_timer;
+ 	int					reassoc_count;
+ 	int 				auth_seq;
+ 	unsigned int		opmode;
+@@ -5373,7 +5372,7 @@ struct channel_utilization_info {
+     unsigned int            cu_initialcnt;
+     unsigned int            cu_cntdwn;
+     int                     chbusytime;
+-    struct timer_list       cu_cntdwn_timer;
++    struct rtl_legacy_timer       cu_cntdwn_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	cu_cntdwn_timer_event;
+ #endif
+@@ -5599,7 +5598,7 @@ struct priv_shared_info {
+ 	volatile unsigned long need_sched_xmit;
+ 	unsigned long low_traffic_xmit;
+ 	unsigned int low_traffic_xmit_stats[MAX_STA_TX_SERV_QUEUE];
+-	struct timer_list xmit_check_timer;
++	struct rtl_legacy_timer xmit_check_timer;
+ 	
+ 	struct tasklet_struct xmit_tasklet;
+ 	
+@@ -5612,7 +5611,7 @@ struct priv_shared_info {
+ 	_queue rx_mgt_queue;
+ #if defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT)
+ 	_queue h2c_cmd_queue;
+-	struct timer_list chk_h2c_buf_timer;
++	struct rtl_legacy_timer chk_h2c_buf_timer;
+ #endif
+ 	unsigned long pending_cmd[BITS_TO_LONGS(MAX_RTW_CMD_CODE)];
+ #ifdef CMD_THREAD_FUNC_DEBUG
+@@ -5621,7 +5620,7 @@ struct priv_shared_info {
+ 	
+ 	_queue timer_evt_queue;
+ #if defined(CONFIG_RTL_92C_SUPPORT) || (!defined(CONFIG_SUPPORT_USB_INT) || !defined(CONFIG_INTERRUPT_BASED_TXBCN))
+-	struct timer_list beacon_timer;
++	struct rtl_legacy_timer beacon_timer;
+ 	struct timer_event_entry beacon_timer_event;
+ 	#if defined(CONFIG_ADAPTIVE_SOML)
+     struct timer_event_entry adaptive_soml_event;
+@@ -5639,7 +5638,7 @@ struct priv_shared_info {
+ 	u8 offload_function_ctrl;
+ 	u8 ps_ctrl;
+ 	u8 pwr_state;
+-	struct timer_list ps_timer;
++	struct rtl_legacy_timer ps_timer;
+ 	unsigned long ps_timer_expires;
+ 	unsigned long offload_prohibited;
+ 	_lock offload_lock;
+@@ -5705,7 +5704,7 @@ struct priv_shared_info {
+ 	volatile unsigned long need_sched_xmit;
+ 	unsigned long low_traffic_xmit;
+ 	unsigned int low_traffic_xmit_stats[MAX_STA_TX_SERV_QUEUE];
+-	struct timer_list xmit_check_timer;
++	struct rtl_legacy_timer xmit_check_timer;
+ 	
+ #ifdef __ECOS
+ 	int xmit_tasklet;
+@@ -5754,12 +5753,12 @@ struct priv_shared_info {
+ #endif
+ 	
+ 	_queue timer_evt_queue;
+-	struct timer_list beacon_timer;
++	struct rtl_legacy_timer beacon_timer;
+ 	struct timer_event_entry beacon_timer_event;
+ #endif // CONFIG_SDIO_HCI
+ 
+ #if defined(MULTI_STA_REFINE)
+-	struct timer_list PktAging_timer;
++	struct rtl_legacy_timer PktAging_timer;
+ #endif
+ #if	1/*defined(CONCURRENT_MODE) || defined(CONFIG_RTL_92D_SUPPORT)*/
+ 	int						wlandev_idx;
+@@ -6223,7 +6222,7 @@ struct priv_shared_info {
+ #ifdef RTK_NL80211
+ 	/*remain on channel  related*/
+ 	int rtk_remain_on_channel;
+-	struct timer_list remain_on_ch_timer;
++	struct rtl_legacy_timer remain_on_ch_timer;
+ 	u8 remain_on_ch_u8;
+ 	struct ieee80211_channel remain_on_ch_channel;
+ 	u64 remain_on_ch_cookie;
+@@ -6263,25 +6262,25 @@ struct priv_shared_info {
+ 	char				IC_support_MU;
+ #endif 
+ 
+-	struct timer_list		LED_Timer;		// for SW LED
++	struct rtl_legacy_timer		LED_Timer;		// for SW LED
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	LED_Timer_event;
+ #endif
+-	struct timer_list		rc_sys_timer;
++	struct rtl_legacy_timer		rc_sys_timer;
+ #ifdef SW_TX_QUEUE
+-	struct timer_list		swq_sw_timer;
++	struct rtl_legacy_timer		swq_sw_timer;
+ #endif
+-	struct timer_list		amsdu_sw_timer;
++	struct rtl_legacy_timer		amsdu_sw_timer;
+ #ifdef ADAPTIVITY_STATS_DEBUG
+-	struct timer_list		ada_stats_timer;
++	struct rtl_legacy_timer		ada_stats_timer;
+ #endif
+ 
+ #if (BEAMFORMING_SUPPORT == 1)
+-	struct timer_list		BeamformingTimer;
++	struct rtl_legacy_timer		BeamformingTimer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	BeamformingTimer_event;
+ #endif
+-	struct timer_list		BFSoundingTimeoutTimer;
++	struct rtl_legacy_timer		BFSoundingTimeoutTimer;
+ #endif
+ 
+ 	/*********************************************************
+@@ -6359,7 +6358,7 @@ struct priv_shared_info {
+ 	unsigned char			ThermalValue_DPKstore;
+ 	unsigned char			ThermalValue_DPKtrack;
+ 	unsigned char			bDPKworking;
+-	struct timer_list		DPKTimer;
++	struct rtl_legacy_timer		DPKTimer;
+ 	unsigned char			bDPKdone[2];
+ 	unsigned char			bDPKstore;
+ 	short					index_mapping_DPK_current[4][index_mapping_DPK_NUM];
+@@ -6376,6 +6375,14 @@ struct priv_shared_info {
+ 	unsigned int			RegCB0;
+ 	unsigned int			RegEB0;
+ 	unsigned int			RegCB4;
++	unsigned int			regeb4;	/* A604MU: saved/restored by 8822BE MP RFE routine */
++	/* 8197F RF-path tracking / IQK register cache: unconditional in the
++	 * RTL8197F reference (halrf_8197f.c + halphyrf_ap.c read these). This
++	 * drop only had them under the 92D/92C/88E guard, which this build
++	 * does not define. */
++	unsigned int			rege94;
++	unsigned int			rege9c;
++	unsigned int			regebc;
+ 	
+ #endif
+ 
+@@ -6469,7 +6476,7 @@ struct priv_shared_info {
+ #endif
+ 	// MP DIG
+ #ifdef CONFIG_RTL_92D_SUPPORT		
+-	struct timer_list		MP_DIGTimer;
++	struct rtl_legacy_timer		MP_DIGTimer;
+ #endif
+ 	unsigned char			mp_dig_on;
+ 	unsigned char			mp_dig_reg_backup;
+@@ -6837,7 +6844,7 @@ struct priv_shared_info {
+ 
+ #ifdef RTK_ATM
+     UINT32                      atm_swq_current_timeout;
+-    struct timer_list           atm_swq_sw_timer;    
++    struct rtl_legacy_timer           atm_swq_sw_timer;
+     unsigned char               atm_swq_use_hw_timer;
+ 
+     unsigned int                atm_min_burstsize;
+@@ -6993,7 +7000,7 @@ struct priv_shared_info {
+ #ifdef SW_ANT_SWITCH
+ 	struct _sw_antenna_switch_				DM_SWAT_Table;
+ 	struct	stat_info  *RSSI_target;
+-	struct timer_list	swAntennaSwitchTimer;
++	struct rtl_legacy_timer	swAntennaSwitchTimer;
+ 
+ 	unsigned int		RSSI_sum_R;
+ 	unsigned int		RSSI_cnt_R;
+@@ -7084,7 +7091,7 @@ struct priv_shared_info {
+ #endif
+ 
+ #ifdef RTK_NL80211 //wrt-adhoc
+-	struct timer_list	vxd_ibss_beacon; //timer to issue beacon for vxd_adhoc
++	struct rtl_legacy_timer	vxd_ibss_beacon; //timer to issue beacon for vxd_adhoc
+ #endif
+ 
+ #ifdef CONFIG_WLAN_HAL_8192EE
+@@ -7380,22 +7387,22 @@ typedef struct rtl8192cd_priv {
+ 	/*
+ 	 *	timer for the blocked channel if radar detected
+ 	 */
+-	struct timer_list		ch52_timer;
+-	struct timer_list		ch56_timer;
+-	struct timer_list		ch60_timer;
+-	struct timer_list		ch64_timer;
+-	struct timer_list		ch100_timer;
+-	struct timer_list		ch104_timer;
+-	struct timer_list		ch108_timer;
+-	struct timer_list		ch112_timer;
+-	struct timer_list		ch116_timer;
+-	struct timer_list		ch120_timer;
+-	struct timer_list		ch124_timer;
+-	struct timer_list		ch128_timer;
+-	struct timer_list		ch132_timer;
+-	struct timer_list		ch136_timer;
+-	struct timer_list		ch140_timer;
+-	struct timer_list		ch144_timer;
++	struct rtl_legacy_timer		ch52_timer;
++	struct rtl_legacy_timer		ch56_timer;
++	struct rtl_legacy_timer		ch60_timer;
++	struct rtl_legacy_timer		ch64_timer;
++	struct rtl_legacy_timer		ch100_timer;
++	struct rtl_legacy_timer		ch104_timer;
++	struct rtl_legacy_timer		ch108_timer;
++	struct rtl_legacy_timer		ch112_timer;
++	struct rtl_legacy_timer		ch116_timer;
++	struct rtl_legacy_timer		ch120_timer;
++	struct rtl_legacy_timer		ch124_timer;
++	struct rtl_legacy_timer		ch128_timer;
++	struct rtl_legacy_timer		ch132_timer;
++	struct rtl_legacy_timer		ch136_timer;
++	struct rtl_legacy_timer		ch140_timer;
++	struct rtl_legacy_timer		ch144_timer;
+ 
+ 	/*
+ 	 *	blocked channel will be removed from available_chnl[32] and placed in this list
+@@ -7453,7 +7460,7 @@ typedef struct rtl8192cd_priv {
+ #endif // defined(DOT11K) && defined(CONFIG_IEEE80211V)
+ #endif // STA_CONTROL_BAND_TRANSITION
+ #ifdef SUPPORT_MONITOR
+-	struct timer_list		chan_switch_timer;
++	struct rtl_legacy_timer		chan_switch_timer;
+ 	BOOLEAN 				is_monitor_mode;
+ 	unsigned int 			chan_num;
+ #endif
+@@ -7543,7 +7550,7 @@ typedef struct rtl8192cd_priv {
+ 	unsigned char allzero[MBEDTLS_DIGEST_LENGTH];
+ #endif
+ #ifdef CONFIG_RTK_MESH
+-    struct timer_list       mesh_expire_timer;
++    struct rtl_legacy_timer       mesh_expire_timer;
+     struct wlan_ethhdr_t    ethhdr;
+ 
+ 
+@@ -7645,7 +7652,7 @@ typedef struct rtl8192cd_priv {
+ 	UINT32                 mesh_CSA_blocking;
+ #endif
+ #ifdef MESH_BOOTSEQ_AUTH
+-	struct timer_list		mesh_auth_timer;		///< for unestablish (And establish to unestablish) MP mesh_auth_hdr
++	struct rtl_legacy_timer		mesh_auth_timer;		///< for unestablish (And establish to unestablish) MP mesh_auth_hdr
+ 
+ 	// mesh_auth_hdr:
+ 	//  It is a list structure, only stores unAuth MP entry
+@@ -7654,7 +7661,7 @@ typedef struct rtl8192cd_priv {
+ 	struct list_head		mesh_auth_hdr;
+ #endif
+ 
+-	struct timer_list		mesh_peer_link_timer;	///< for unestablish (And establish to unestablish) MP mesh_unEstablish_hdr
++	struct rtl_legacy_timer		mesh_peer_link_timer;	///< for unestablish (And establish to unestablish) MP mesh_unEstablish_hdr
+ 
+ 	// mesh_unEstablish_hdr:
+ 	//  It is a list structure, only stores unEstablish (or Establish -> unEstablish [MP_HOLDING])MP entry
+@@ -7743,7 +7750,7 @@ typedef struct rtl8192cd_priv {
+ 	uint16				wapiWaiTxSeq;
+ 	wapiKey				wapiMCastKey[2];
+ 	unsigned long			wapiMCastKeyUpdateCnt;
+-	struct timer_list		waiMCastKeyUpdateTimer;
++	struct rtl_legacy_timer		waiMCastKeyUpdateTimer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	waiMCastKeyUpdateTimerEvent;
+ #endif
+@@ -7863,57 +7870,57 @@ typedef struct rtl8192cd_priv {
+ 	unsigned char  dscp_pcp_table[64];
+ #endif //(EASYMESH_VERSION >= MULTI_AP_VERSION(3,0,0))
+ 
+-	struct timer_list		frag_to_filter;
+-	struct timer_list		expire_timer;
++	struct rtl_legacy_timer		frag_to_filter;
++	struct rtl_legacy_timer		expire_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	expire_timer_event; 
+ #endif
+-	struct timer_list		ss_timer;	//ss_timer: site_survey timer
++	struct rtl_legacy_timer		ss_timer;	//ss_timer: site_survey timer
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	ss_timer_event;
+ #endif
+ #ifdef RTK_MULTI_AP
+-	struct timer_list		multiap_backhaul_steer_timer;
+-	struct timer_list		multiap_unassoc_sta_timer;
++	struct rtl_legacy_timer		multiap_backhaul_steer_timer;
++	struct rtl_legacy_timer		multiap_unassoc_sta_timer;
+ #if (EASYMESH_VERSION >= MULTI_AP_VERSION(2,0,0))
+-	struct timer_list		multiap_cac_process_timer;
++	struct rtl_legacy_timer		multiap_cac_process_timer;
+ #endif
+ #endif
+ #if defined(CONFIG_PCI_HCI) && (defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT))
+-	struct timer_list		add_ps_timer;
++	struct rtl_legacy_timer		add_ps_timer;
+ #endif
+-	struct timer_list		MIC_check_timer;		// for MIC check
+-	struct timer_list		assoc_reject_timer;
++	struct rtl_legacy_timer		MIC_check_timer;		// for MIC check
++	struct rtl_legacy_timer		assoc_reject_timer;
+ #ifdef CLIENT_MODE
+-	struct timer_list		reauth_timer;
++	struct rtl_legacy_timer		reauth_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	reauth_timer_event;
+ #endif
+-	struct timer_list		reassoc_timer;
++	struct rtl_legacy_timer		reassoc_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	reassoc_timer_event;
+ #endif
+-	struct timer_list		idle_timer;
++	struct rtl_legacy_timer		idle_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	idle_timer_event;
+ #endif
+ #ifdef DFS
+-	struct timer_list		dfs_cntdwn_timer;
++	struct rtl_legacy_timer		dfs_cntdwn_timer;
+ #endif
+ #endif // CLIENT_MODE
+ 
+ #ifdef TCP_ACK_ACC
+-	struct timer_list		tcpack_timer;
++	struct rtl_legacy_timer		tcpack_timer;
+ #endif
+ 
+ #ifdef DFS
+-	struct timer_list		DFS_timer;			/* timer for radar detection */
+-	struct timer_list		DFS_TXPAUSE_timer;	/* timer for checking whether restarting TX or not*/
+-	struct timer_list		ch_avail_chk_timer; /* timer for channel availability check */
++	struct rtl_legacy_timer		DFS_timer;			/* timer for radar detection */
++	struct rtl_legacy_timer		DFS_TXPAUSE_timer;	/* timer for checking whether restarting TX or not*/
++	struct rtl_legacy_timer		ch_avail_chk_timer; /* timer for channel availability check */
+ #ifdef CONFIG_RTL_92D_SUPPORT
+-	struct timer_list		dfs_chk_timer;		/* timer for dfs trigger */
++	struct rtl_legacy_timer		dfs_chk_timer;		/* timer for dfs trigger */
+ #endif
+-	struct timer_list		dfs_det_chk_timer;	/* timer for channel busy check under dfs */
++	struct rtl_legacy_timer		dfs_det_chk_timer;	/* timer for channel busy check under dfs */
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	 struct timer_event_entry	 DFS_timer_event;
+ 	 struct timer_event_entry	 DFS_TXPAUSE_timer_event;
+@@ -7926,16 +7933,16 @@ typedef struct rtl8192cd_priv {
+ #endif
+ 
+ #ifdef GBWC
+-	struct timer_list		GBWC_timer;
++	struct rtl_legacy_timer		GBWC_timer;
+ #endif
+ #ifdef SBWC
+-	struct timer_list		SBWC_timer;
++	struct rtl_legacy_timer		SBWC_timer;
+ #endif
+ #ifdef RTK_STA_BWC
+-	struct timer_list		sta_bwc_timer;
++	struct rtl_legacy_timer		sta_bwc_timer;
+ #endif
+ #ifdef DOT11K
+-	struct timer_list		rm_delay_timer;
++	struct rtl_legacy_timer		rm_delay_timer;
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+ 	struct timer_event_entry	rm_delay_timer_event;
+ #endif
+@@ -7962,7 +7969,7 @@ typedef struct rtl8192cd_priv {
+ 	unsigned int			frag_to;
+ 
+ #if defined(PCIE_POWER_SAVING) || defined(RF_MIMO_SWITCH)
+-	struct timer_list		ps_timer;
++	struct rtl_legacy_timer		ps_timer;
+ #endif
+ 
+ 	unsigned int			auth_to;	// second. time to expire in authenticating
+@@ -8076,11 +8083,11 @@ typedef struct rtl8192cd_priv {
+ 	unsigned int			ProbeReqEntryNum;	
+ 
+ #ifdef RTK_SMART_ROAMING
+-	struct timer_list		send_timer_wlan0;
+-	struct timer_list		send_timer_wlan1;
++	struct rtl_legacy_timer		send_timer_wlan0;
++	struct rtl_legacy_timer		send_timer_wlan1;
+ #if defined(MBSSID)
+-	struct timer_list		send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
+-	struct timer_list		send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
++	struct rtl_legacy_timer		send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
++	struct rtl_legacy_timer		send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
+ #endif
+ 	unsigned char			neighbor_clear_flag;
+ 	unsigned char			vapid;	//0: root
+@@ -8090,9 +8097,9 @@ typedef struct rtl8192cd_priv {
+ 	unsigned char			csa_request;
+ 	/* ******************************************* */
+ #if defined(CONFIG_RTL_TRIBAND_SUPPORT)
+-	struct timer_list		send_timer_wlan2;
++	struct rtl_legacy_timer		send_timer_wlan2;
+ #if defined(MBSSID)
+-	struct timer_list		send_timer_wlan2_vap[RTL8192CD_NUM_VWLAN];
++	struct rtl_legacy_timer		send_timer_wlan2_vap[RTL8192CD_NUM_VWLAN];
+ #endif
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+     struct timer_event_entry    send_timer_wlan2_event;
+@@ -8181,13 +8188,13 @@ typedef struct rtl8192cd_priv {
+ #ifdef CONFIG_PCI_HCI
+ 	// to avoid add RAtid fail
+ #if defined(CONFIG_RTL_92D_SUPPORT) || defined(CONFIG_RTL_92C_SUPPORT)
+-	struct timer_list		add_RATid_timer;
+-	struct timer_list		add_rssi_timer;
++	struct rtl_legacy_timer		add_RATid_timer;
++	struct rtl_legacy_timer		add_rssi_timer;
+ #endif
+ #endif // CONFIG_PCI_HCI
+ 
+ #if defined(CONFIG_RTL_92D_SUPPORT) && defined(CONFIG_RTL_NOISE_CONTROL)
+-	struct timer_list		dnc_timer;
++	struct rtl_legacy_timer		dnc_timer;
+ #endif
+ 
+ 	unsigned short			timoffset;
+@@ -8287,7 +8294,7 @@ typedef struct rtl8192cd_priv {
+ 	unsigned int			reassoc_count;
+ 
+ #ifdef HS2_SUPPORT
+-	struct timer_list		disassoc_timer;
++	struct rtl_legacy_timer		disassoc_timer;
+ #endif
+ 	unsigned int			join_req_ongoing;
+ 	int						join_index;
+@@ -8659,6 +8666,10 @@ typedef struct rtl8192cd_priv {
+ 	int	chan_backup;
+ 	int	bw_backup;
+ 	int	offset_backup;
++#endif
++#if defined(SWITCH_CHAN) || defined(UNIVERSAL_REPEATER)
++	/* A604MU: repeater (WPS on vxd) saves and restores func_off even without
++	 * SWITCH_CHAN; vendor only declared this field under SWITCH_CHAN */
+ 	int func_backup;
+ #endif
+ #if defined(CONFIG_RTL_8812_SUPPORT)||defined(CONFIG_WLAN_HAL_8881A)||defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_RTL_8723B_SUPPORT) ||defined(CONFIG_WLAN_HAL_8822BE)||defined(CONFIG_WLAN_HAL_8197F) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE) ||defined(CONFIG_WLAN_HAL_8822CE) ||defined(CONFIG_WLAN_HAL_8812FE)|| defined(CONFIG_WLAN_HAL_8197G)
+--- a/drivers/net/wireless/rtl8192fe/8192cd_comapi.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_comapi.c
+@@ -947,16 +947,37 @@ int rtl_giwrange(struct net_device *dev,
+ 	range->encoding_size[1]=13;
+ 	range->num_encoding_sizes = 2;
+ 	range->max_encoding_tokens = 4;
+-	range->num_channels = priv->available_chnl_num;
+-	range->num_frequency = priv->available_chnl_num;
+-	
+-	for (i = 0; i < priv->available_chnl_num && i < IW_MAX_FREQUENCIES; i++) {
+-		u32 m = 0;
+-		range->freq[i].i = i + 1;
+-		//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
+-		MAP_CHANNEL_ID_TO_KHZ(priv->available_chnl[i], m);
+-		range->freq[i].m = m* 100;
+-		range->freq[i].e = 1;
++	/*
++	 * A604MU: SIOCGIWRANGE must report the chip's regulatory CAPABILITIES, not the
++	 * plan of the current mode (priv->available_chnl). Otherwise a 5 GHz radio running
++	 * 2.4 - or still down at boot, driver default BGN - looks 2.4-only to iwinfo/LuCI,
++	 * the 5 GHz band and 11ac disappear from the UI, and any LuCI save (even an SSID
++	 * rename) writes band=2g over the working config: self-lock, 03.09 and 18.11.2026.
++	 * rtl_reg_cap_channels() reads the same regulatory tables as get_available_channel
++	 * for every band the chip supports. Fallback to the old list if it returns 0.
++	 */
++	{
++		unsigned int cap_chnl[IW_MAX_FREQUENCIES];
++		int cap_n = rtl_reg_cap_channels(priv, cap_chnl, IW_MAX_FREQUENCIES);
++		const unsigned int *chnl = (cap_n > 0) ? cap_chnl : priv->available_chnl;
++		int chnl_num = (cap_n > 0) ? cap_n : priv->available_chnl_num;
++
++		range->num_channels = chnl_num;
++		range->num_frequency = chnl_num;
++
++		for (i = 0; i < chnl_num && i < IW_MAX_FREQUENCIES; i++) {
++			u32 m = 0;
++			/*
++			 * Was `range->freq[i].i = i + 1` (array index instead of channel number).
++			 * On 2.4 GHz it matched by coincidence, but on 5 GHz channel 36 was
++			 * reported as "1", making libiwinfo treat the 5 GHz radio as 2.4 GHz.
++			 */
++			range->freq[i].i = chnl[i];
++			//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
++			MAP_CHANNEL_ID_TO_KHZ(chnl[i], m);
++			range->freq[i].m = m* 100;
++			range->freq[i].e = 1;
++		}
+ 	}
+ 
+ // Commented by Albert 2009/10/13
+@@ -1330,6 +1351,42 @@ int rtl_siwrate(struct net_device *dev,
+     return 0;
+ }
+ 
++/*
++ * SIOCGIWRATE previously returned the internal rate ID multiplied by 1000000
++ * instead of the actual bitrate (legacy in 500 kbps units, HT = 0x80 + MCS,
++ * VHT = 0xA0 + 10*(NSS-1) + MCS), causing LuCI to show bogus values like
++ * 143 Mbps for HT MCS15 or 179 Mbps for VHT NSS2 MCS9.
++ * Convert rate ID -> bps using the same table as /proc/wlanX/sta_info.
++ */
++static unsigned int rtl_rate_id_to_bps(struct rtl8192cd_priv *priv, unsigned int id)
++{
++#ifdef RTK_AC_SUPPORT
++	extern const u2Byte VHT_MCS_DATA_RATE[4][2][40];
++	unsigned int bw = MIN_NUM(priv->pshare->is_40m_bw, 3);
++	unsigned int sgi = (priv->pshare->ht_current_tx_info & BIT(1)) ? 1 : 0;
++
++	if (id >= VHT_RATE_ID) {
++		unsigned int idx = id - VHT_RATE_ID;
++
++		if (idx >= 40)
++			return 0;
++		return VHT_MCS_DATA_RATE[bw][sgi][idx] * 500000;
++	}
++	if (is_HT_rate((unsigned char)id)) {
++		unsigned int mcs = id - HT_RATE_ID;
++
++		if (mcs >= 16)
++			return 0;
++		return VHT_MCS_DATA_RATE[MIN_NUM(bw, 1)][sgi][(mcs < 8) ? mcs : mcs + 2]
++		       * 500000;
++	}
++#else
++	if (id >= HT_RATE_ID)
++		return 0;
++#endif
++	return id * 500000;
++}
++
+ int rtl_giwrate(struct net_device *dev,
+ 			       struct iw_request_info *info,
+ 			       union iwreq_data *wrqu, char *extra)
+@@ -1359,7 +1416,7 @@ int rtl_giwrate(struct net_device *dev,
+ 		txRate = get_rate_from_bit_value(priv->pmib->dot11StationConfigEntry.fixedTxRate);
+ 
+ 	//printk ("txRate = %d\n", txRate);
+-	wrqu->bitrate.value = txRate * 1000000;
++	wrqu->bitrate.value = rtl_rate_id_to_bps(priv, txRate);
+     wrqu->bitrate.disabled = 0;
+ 
+     return 0;
+--- a/drivers/net/wireless/rtl8192fe/8192cd_headers.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd_headers.h
+@@ -450,6 +450,8 @@ EXTERN void validate_oper_rate(struct rtl8192cd_priv *priv);
+ EXTERN void get_oper_rate(struct rtl8192cd_priv *priv);
+ EXTERN int get_bssrate_set(struct rtl8192cd_priv *priv, int bssrate_ie, unsigned char **pbssrate, unsigned int *bssrate_len);
+ EXTERN int get_available_channel(struct rtl8192cd_priv *priv);
++/* A604MU: chip regulatory capabilities for SIOCGIWRANGE, not the current mode's plan */
++EXTERN int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max);
+ EXTERN void set_rts_protect_all(struct rtl8192cd_priv *priv, unsigned char enable);
+ EXTERN int is_which_band_channel(unsigned int channel, unsigned char band);
+ EXTERN int is80MSubChannel(unsigned int channel, unsigned int channel2);
+@@ -1022,7 +1024,7 @@ EXTERN void update_all_wifi_txrx_pkts(struct rtl8192cd_priv *rootPriv);
+ #if defined(CONFIG_VERIWAVE_CHECK)
+ EXTERN void rtl8192cd_check_veriwave_timer(unsigned long task_priv);
+ EXTERN void update_wifi_allitf_txrx_stats(struct rtl8192cd_priv *priv);
+-EXTERN unsigned int crc32(unsigned char *buf, int len);
++EXTERN unsigned int rtl_crc32(unsigned char *buf, int len);
+ #endif
+ EXTERN void mgt_handler(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo);
+ 
+@@ -2047,6 +2049,10 @@ EXTERN int get_array_val (unsigned char *dst, char *src, int len);
+ EXTERN int del_sta(struct rtl8192cd_priv *priv, unsigned char *data);
+ EXTERN void drvmac_loopback(struct rtl8192cd_priv *priv);
+ EXTERN int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd);
++/* A604MU: Linux 5.15+ routes SIOCDEVPRIVATE+N (set_mib/get_mib) exclusively to
++ * ndo_siocdevprivate; ndo_do_ioctl is no longer invoked for them. */
++EXTERN int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
++				    void __user *data, int cmd);
+ #ifdef	SUPPORT_TX_MCAST2UNI
+ EXTERN int ioctl_AddDelMCASTGroup2STA(struct net_device *dev, struct ifreq *ifr, int cmd);
+ #endif
+@@ -2210,7 +2216,7 @@ EXTERN int hmac_sha256_vector(const unsigned char *key, size_t key_len, size_t n
+ 			const unsigned char *addr[], const size_t *len, unsigned char *mac);
+ EXTERN int aesccmp_checkmic(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo, unsigned char *pmic);
+ #ifndef __ECOS
+-EXTERN int hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
++EXTERN int rtl_hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
+ 		 size_t data_len, unsigned char *mac);
+ #endif
+ #ifdef CONFIG_IEEE80211W
+--- a/drivers/net/wireless/rtl8192fe/8192cd_ioctl.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_ioctl.c
+@@ -563,8 +563,15 @@ int g_port_mapping=FALSE;
+ #endif
+ 
+ #if defined(GENERAL_EVENT)
+-#define SIOCSIWRTLSETGENERALPID	0x8B20
+-#define SIOCGIGENERALGETEVENT	0x8B22
++/*
++ * A604MU: vendor 0x8B20/0x8B22 collide with standard WEXT SIOCSIWRATE /
++ * SIOCSIWRTS in the same switch when RTL_COMAPI_WLTOOLS is enabled ("duplicate
++ * case value"). Remapped to 0x9005/0x9006 outside the WEXT range.
++ * Unused by our userspace (rtlmib only uses SIOCDEVPRIVATE).
++ * SIOCDEVPRIVATE+1/+2).
++ */
++#define SIOCSIWRTLSETGENERALPID	0x9005
++#define SIOCGIGENERALGETEVENT	0x9006
+ #endif
+ #ifdef ROAMING_SUPPORT
+ #define SIOCGIROAMINGBSSTRANSREQ	0x8B23
+@@ -1072,6 +1079,53 @@ extern int rtl_giwpower(struct net_device *dev,
+ 
+ #endif
+ 
++#ifndef WIFI_WPAS_CLI
++/*
++ * SIOCGIWNAME handler for AP mode.
++ *
++ * The vendor slot was NULL (causing the kernel to return -EOPNOTSUPP), which
++ * made libiwinfo (wext_probe) ignore the interface so LuCI showed no wireless
++ * info. Vendor rtl_wx_get_name() is client-only (WIFI_WPAS_CLI disables the
++ * built-in WPA2-PSK authenticator).
++ */
++static int rtl_giwname(struct net_device *dev,
++			struct iw_request_info *info,
++			union iwreq_data *wrqu, char *extra)
++{
++	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
++	struct wifi_mib *pmib;
++	unsigned char type;
++	char buf[32];
++	int len = 0;
++
++	if (priv == NULL)
++		return -ENETDOWN;
++
++	pmib = GET_MIB(priv);
++	if (pmib == NULL)
++		return -ENETDOWN;
++
++	type = pmib->dot11BssType.net_work_type;
++
++	len += scnprintf(buf + len, sizeof(buf) - len, "IEEE 802.11");
++	if (type & WIRELESS_11A)
++		len += scnprintf(buf + len, sizeof(buf) - len, "a");
++	if (type & WIRELESS_11B)
++		len += scnprintf(buf + len, sizeof(buf) - len, "b");
++	if (type & WIRELESS_11G)
++		len += scnprintf(buf + len, sizeof(buf) - len, "g");
++	if (type & WIRELESS_11N)
++		len += scnprintf(buf + len, sizeof(buf) - len, "n");
++	if (type & WIRELESS_11AC)
++		len += scnprintf(buf + len, sizeof(buf) - len, "ac");
++
++	strncpy(wrqu->name, buf, IFNAMSIZ);
++	wrqu->name[IFNAMSIZ - 1] = '\0';
++
++	return 0;
++}
++#endif /* !WIFI_WPAS_CLI */
++
+ static const iw_handler rtl_iwhandler[] =
+ {
+ 	(iw_handler) NULL,						/* SIOCSIWCOMMIT */
+@@ -1080,7 +1134,7 @@ static const iw_handler rtl_iwhandler[] =
+ 	(iw_handler) rtl_wx_dummy,                              /* SIOCSIWNWID   */
+ 	(iw_handler) rtl_wx_dummy,                              /* SIOCGIWNWID   */
+ #else
+-	(iw_handler) NULL /* supported */,		/* SIOCGIWNAME	 */
++	(iw_handler) rtl_giwname,				/* SIOCGIWNAME	 */
+ 	(iw_handler) NULL,						/* SIOCSIWNWID	 */
+ 	(iw_handler) NULL,						/* SIOCGIWNWID	 */
+ #endif
+@@ -3584,10 +3638,13 @@ int _atoi(char *s, int base)
+ {
+ 	int k = 0;
+ 	int sign = 1;
++	char *diag_start;	/* DIAGNOSTIC (A604MU) */
++
+ 	if (NULL == s){
+ 		return 0;
+ 	}
+ 
++	diag_start = s;
+ 	k = 0;
+ 	if (base == 10) {
+ 		if(*s== '-') {
+@@ -3611,6 +3668,10 @@ int _atoi(char *s, int base)
+ 				v = *s - 'A' + 10;
+ 			else {
+ 				_DEBUG_ERR("error hex format!\n");
++				/* DIAGNOSTIC (A604MU): 16 silent parse failures during ifup
++				 * corrupt MIB params (driver returns a partial value without
++				 * erroring, so rtlmib/handler see success). Print the value. */
++				printk("error hex format! value='%s' base=%d\n", diag_start, base);
+ #if 1/*defined(CONFIG_RTL_8812_SUPPORT) || defined(CONFIG_RTL_88E_SUPPORT) || defined(CONFIG_WLAN_HAL_8192EE) //TXPWR_LMT_8812 TXPWR_LMT_88E*/
+ 				return k;
+ #else
+@@ -3629,11 +3690,13 @@ unsigned long long _atoi_u8(char *s, int base)
+ {
+ 	unsigned long long k = 0;
+ 	int sign = 1;
++	char *diag_start;	/* DIAGNOSTIC (A604MU) */
+ 
+ 	if (NULL == s){
+ 		return 0;
+ 	}
+ 
++	diag_start = s;
+ 	k = 0;
+ 	if (base == 10) {
+ 		if(*s== '-') {
+@@ -3657,6 +3720,8 @@ unsigned long long _atoi_u8(char *s, int base)
+ 				v = *s - 'A' + 10;
+ 			else {
+ 				_DEBUG_ERR("error hex format!\n");
++				/* DIAGNOSTIC (A604MU): print the offending value */
++				printk("error hex format! value='%s' base=%d\n", diag_start, base);
+ 				return 0;
+ 			}
+ 			k = 16 * k + v;
+@@ -12189,7 +12254,7 @@ char * strtok2(char *s1, const char *delimit)
+ }
+ 
+ 
+-static struct timer_list tickfn;
++static struct rtl_legacy_timer tickfn;
+ static u1Byte loop_countr = 0;
+ static u1Byte Q_empty=0;
+ void KeepIssueVOPkt(struct rtl8192cd_priv *priv);
+@@ -13667,9 +13732,7 @@ void rtl8192cd_SSReq_SeachAndWait(struct net_device* net_dev, int sec)
+ }
+ #endif
+ 
+-#ifndef CONFIG_RTL_COMAPI_WLTOOLS
+-static
+-#endif
++/* A604MU: non-static — called on writes to /proc/wlanX/SS_Result (8192cd_proc.c) */
+ int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len)
+ {
+ 	 INT8 ret = 0;
+@@ -16389,6 +16452,14 @@ exit_cmd_to_user_ie:
+ 
+ #endif
+ 
++/* A604MU: Linux 5.15+ routes private ioctls here; the driver reads data from
++ * wrq->u.data.pointer itself, so simply forward ifr. */
++int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
++			     void __user *data, int cmd)
++{
++	return rtl8192cd_ioctl(dev, ifr, cmd);
++}
++
+ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
+ {
+ 	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
+@@ -16669,7 +16740,7 @@ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
+ #ifdef __OSK__
+ #define VERIFY_WRITE 1
+ #endif
+-			ret = access_ok(VERIFY_WRITE, (void *)wrq->u.data.pointer, sizeof(privtab));
++			ret = access_ok((void *)wrq->u.data.pointer, sizeof(privtab));
+ 			if (!ret) {
+ 				ret = -EFAULT;
+ 				DEBUG_ERR("user space valid check error!\n");
+--- a/drivers/net/wireless/rtl8192fe/8192cd_p2p.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd_p2p.h
+@@ -492,8 +492,8 @@ struct noa_list {
+ 
+ #define MAX_P2P_IE_LEN 128
+ struct p2p_context {
+-	struct timer_list p2p_search_timer_t;
+-	struct timer_list p2p_find_timer_t;
++	struct rtl_legacy_timer p2p_search_timer_t;
++	struct rtl_legacy_timer p2p_find_timer_t;
+ 
+ 	//unsigned int   p2p_type; rename to role
+ 	//int p2p_role;
+--- a/drivers/net/wireless/rtl8192fe/8192cd_proc.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_proc.c
+@@ -80,11 +80,12 @@ void *PDE_DATA(const struct inode *inode)
+ 	{ \
+ 			return(single_open(file, read_proc, PDE_DATA(file_inode(file)))); \
+ 	} \
+-	struct file_operations read_proc##_fops = { \
+-			.open			= read_proc##_open, \
+-			.read			= seq_read, \
+-			.llseek 		= seq_lseek, \
+-			.release		= single_release, \
++	/* Linux 6.18: /proc uses struct proc_ops (since 5.6) */ \
++	const struct proc_ops read_proc##_fops = { \
++			.proc_open		= read_proc##_open, \
++			.proc_read		= seq_read, \
++			.proc_lseek		= seq_lseek, \
++			.proc_release		= single_release, \
+ 	}
+ 
+ #define RTK_DECLARE_WRITE_PROC_FOPS(write_proc) \
+@@ -93,8 +94,8 @@ void *PDE_DATA(const struct inode *inode)
+ 	{ \
+ 		return write_proc(file, userbuf,count, PDE_DATA(file_inode(file))); \
+ 	} \
+-	struct file_operations write_proc##_fops = { \
+-			.write			= write_proc##_write, \
++	const struct proc_ops write_proc##_fops = { \
++			.proc_write		= write_proc##_write, \
+ 	}
+ 
+ 
+@@ -108,12 +109,12 @@ void *PDE_DATA(const struct inode *inode)
+ 	{ \
+ 			return(single_open(file, read_proc, PDE_DATA(file_inode(file)))); \
+ 	} \
+-	struct file_operations read_proc##_fops = { \
+-			.open			= read_proc##_open, \
+-			.read			= seq_read, \
+-			.write			= read_proc##_write, \
+-			.llseek 		= seq_lseek, \
+-			.release		= single_release, \
++	const struct proc_ops read_proc##_fops = { \
++			.proc_open		= read_proc##_open, \
++			.proc_read		= seq_read, \
++			.proc_write		= read_proc##_write, \
++			.proc_lseek		= seq_lseek, \
++			.proc_release		= single_release, \
+ 	}
+ 
+ 
+@@ -1024,7 +1025,7 @@ static int rtl8192cd_proc_mib_txbf(char *buf, char **start, off_t offset,
+ #endif
+ 
+ #ifdef DFS
+-struct timer_list *get_channel_timer(struct rtl8192cd_priv *priv, int channel)
++struct rtl_legacy_timer *get_channel_timer(struct rtl8192cd_priv *priv, int channel)
+ {
+ 	switch(channel) {
+ 		case 52:
+@@ -1094,7 +1095,7 @@ static int rtl8192cd_proc_mib_DFS(char *buf, char **start, off_t offset,
+ 	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
+ 	int pos = 0;
+ 	int i;
+-	struct timer_list *ch_timer;
++	struct rtl_legacy_timer *ch_timer;
+ 	unsigned long rem_time;
+ 
+ 	PRINT_ONE("  Dot11DFSEntry...", "%s", 1);
+@@ -5395,6 +5396,25 @@ static int rtl8192cd_proc_err_access(char *buf, char **start, off_t offset,
+ 
+ 
+ #ifdef AUTO_TEST_SUPPORT
++/*
++ * A604MU: trigger a site survey by writing to /proc/wlanX/SS_Result.
++ * Standard paths (iwpriv at_ss, SIOCGIWRTLSCANREQ 0x8B33) rely on WEXT,
++ * which is absent in Linux 6.18. Invokes the same rtl8192cd_ss_req().
++ */
++/* declaration in headers.h is guarded by CONFIG_RTL_COMAPI_WLTOOLS */
++extern int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len);
++static int rtl8192cd_proc_SSR_write(struct file *file, const char *buffer,
++				unsigned long count, void *data)
++{
++	struct net_device *dev = (struct net_device *)data;
++	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
++	int rc = rtl8192cd_ss_req(priv, NULL, 0);
++
++	if (rc)
++		printk("%s: site survey not started (%d)\n", dev->name, rc);
++	return count;
++}
++
+ #ifdef CONFIG_RTL_PROC_NEW
+ static int rtl8192cd_proc_SSR_read(struct seq_file *s, void *data)
+ #else
+@@ -7993,6 +8013,30 @@ static int rtl8192cd_proc_stats(char *buf, char **start, off_t offset,
+ 	PRINT_SINGL_ARG("    ch_utilization:	", rtw_get_tp_chanutil(priv), "%u");
+ 	PRINT_SINGL_ARG("    tx_time:       ", priv->ext_stats.tx_time, "%lu");
+ 	PRINT_SINGL_ARG("    rx_time:       ", priv->ext_stats.rx_time, "%lu");
++#endif
++#if defined(CONFIG_WLAN_HAL_8197F)
++	if (GET_CHIP_VER(priv) == VERSION_8197F) {
++		/* A604MU-DIAG: live MAC register state for the TX/RX-dead 2.4G
++		 * radio. RXPKT_NUM(0x284) separates "MAC never received" (stuck
++		 * at 0 despite a busy channel) from "MAC received but the DMA
++		 * never delivered" (rising). Same pattern as the 8814B block
++		 * above (register reads in proc context are established here).
++		 * HIMR/HISR (0xB0-0xBD): interrupt mask vs pending status —
++		 * /proc/interrupts showed ZERO wlan0 IRQs while the 5G (same
++		 * core, PCIe) ran at 19k+: if HIMR0 holds the expected
++		 * RXOK|HISR1_IND mask yet HISR0 stays 0, the MAC itself never
++		 * signals (radio dead at BB/RF); if HISR0 shows pending bits
++		 * the chain is masked or the SoC IRQ routing is broken. */
++		PRINT_SINGL_ARG("    mac_rxpkt_num: ", RTL_R32(0x284), "%lu");
++		PRINT_SINGL_ARG("    mac_func_en:   ", (unsigned int)RTL_R16(0x02), "%u");
++		PRINT_SINGL_ARG("    mac_r5d1:      ", (unsigned int)RTL_R8(0x5d1), "%u");
++		PRINT_SINGL_ARG("    mcufw_ctrl:    ", RTL_R32(0x80), "%lu");
++		PRINT_SINGL_ARG("    afe_ctrl5:     ", RTL_R32(0x94), "%lu");
++		PRINT_SINGL_ARG("    HIMR0:         ", RTL_R32(0x00B0), "%lu");
++		PRINT_SINGL_ARG("    HISR0:         ", RTL_R32(0x00B4), "%lu");
++		PRINT_SINGL_ARG("    HIMR1:         ", RTL_R32(0x00B8), "%lu");
++		PRINT_SINGL_ARG("    HISR1:         ", RTL_R32(0x00BC), "%lu");
++	}
+ #endif
+ 	PRINT_SINGL_ARG("    tx_packets:    ", priv->net_stats.tx_packets, "%lu");
+ #ifdef TRX_DATA_LOG
+@@ -10107,7 +10151,7 @@ static int rtl8192cd_proc_atm(char *buf, char **start, off_t offset,
+ 	//RTK_DECLARE_WRITE_PROC_FOPS(rtl8192cd_proc_led);
+ 	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_led_r, rtl8192cd_proc_led);
+ #ifdef AUTO_TEST_SUPPORT
+-	RTK_DECLARE_READ_PROC_FOPS(rtl8192cd_proc_SSR_read);
++	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+ #endif
+ #if defined(RTLWIFINIC_GPIO_CONTROL)
+ 	RTK_DECLARE_READ_WRITE_PROC_FOPS(rtl8192cd_proc_gpio_ctrl_read, rtl8192cd_proc_gpio_ctrl_write);
+@@ -10516,7 +10560,7 @@ void MDL_DEVINIT rtl8192cd_proc_init(struct net_device *dev)
+ 		RTK_CREATE_PROC_READ_WRITE_ENTRY(p, "led", rtl8192cd_proc_led_r, rtl8192cd_proc_led);
+ 
+ #ifdef AUTO_TEST_SUPPORT
+-		RTK_CREATE_PROC_READ_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read);
++		RTK_CREATE_PROC_READ_WRITE_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+ #endif
+ 
+ #if defined(THERMAL_CONTROL) && !defined(THERMAL_CONTROL_DAEMON)
+--- a/drivers/net/wireless/rtl8192fe/8192cd_psk.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd_psk.h
+@@ -241,7 +241,7 @@ typedef struct _wpa_global_info {
+ 	int					IntegrityFailed;
+ 	int					GTKRekey;
+ 	int					GKeyFailure;
+-	struct timer_list	GKRekeyTimer;
++	struct rtl_legacy_timer	GKRekeyTimer;
+ } WPA_GLOBAL_INFO;
+ #endif
+ 
+@@ -330,7 +330,7 @@ typedef struct _wpa_sta_info {
+ 	OCTET_STRING		EapolKeyMsgSend;
+ 	unsigned char		eapSendBuf[MAX_EAPOLMSG_LEN];
+ 	unsigned char		eapRecvdBuf[MAX_EAPOLMSG_LEN];
+-	struct timer_list	resendTimer;
++	struct rtl_legacy_timer	resendTimer;
+ 	struct rtl8192cd_priv	*priv;
+ 	int					resendCnt;
+ 	int					isGuest;
+--- a/drivers/net/wireless/rtl8192fe/8192cd_security.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_security.c
+@@ -51,7 +51,7 @@
+ 
+ #if defined(SUPPORT_UCFGING_LED)
+ extern unsigned int LED_Configuring;
+-extern struct timer_list	LED_TimerCFGING;
++extern struct rtl_legacy_timer	LED_TimerCFGING;
+ #endif
+ 
+ void DOT11_InitQueue(DOT11_QUEUE * q)
+--- a/drivers/net/wireless/rtl8192fe/8192cd_smart_roaming.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_smart_roaming.c
+@@ -26,12 +26,12 @@
+ #define MAX_PAYLOAD	2048
+ 
+ 
+-struct timer_list		*timer_wlan0;
+-struct timer_list		*timer_wlan1;
++struct rtl_legacy_timer		*timer_wlan0;
++struct rtl_legacy_timer		*timer_wlan1;
+ 
+ #if defined(MBSSID)
+-struct timer_list		*send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
+-struct timer_list		*send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
++struct rtl_legacy_timer		*send_timer_wlan0_vap[RTL8192CD_NUM_VWLAN];
++struct rtl_legacy_timer		*send_timer_wlan1_vap[RTL8192CD_NUM_VWLAN];
+ #endif
+ 
+ struct sock *rtl_smart_roaming_nl = NULL;
+@@ -45,7 +45,7 @@ int wlan1_vap_used[RTL8192CD_NUM_VWLAN];
+ static int pid = 0;
+ 
+ #if defined(CONFIG_RTL_TRIBAND_SUPPORT)
+-struct timer_list		*timer_wlan2;
++struct rtl_legacy_timer		*timer_wlan2;
+ int wlan2_used,wlan2_deleted;
+ #endif
+ #ifdef STA_ROAMING_CHECK    //for andlink
+--- a/drivers/net/wireless/rtl8192fe/8192cd_tkip.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_tkip.c
+@@ -683,7 +683,7 @@ void init_crc32_table(void)
+ }
+ 
+ 
+-unsigned int crc32(unsigned char *buf, int len)
++unsigned int rtl_crc32(unsigned char *buf, int len)
+ {
+ 	unsigned char *p;
+ 	unsigned int  crc;
+@@ -714,7 +714,7 @@ void appendICV(unsigned char *src, unsigned int len, unsigned char *dest)
+ {
+ 	unsigned char CRC[4];
+ 
+-	*((unsigned long *)CRC) = crc32(src,len);
++	*((unsigned long *)CRC) = rtl_crc32(src,len);
+ 	*(unsigned char *)dest=*((unsigned char *)CRC+3);
+ 	*(unsigned char *)(dest+1)=*((unsigned char *)CRC+2);
+ 	*(unsigned char *)(dest+2)=*((unsigned char *)CRC+1);
+@@ -981,7 +981,7 @@ do_tkip_decrypt:
+ 	rc4_encrypt(rc4key, 16, pframe + hdr_len + 8, fr_len - hdr_len - 8, pframe + hdr_len + 8);
+ 
+ 	// now, let's check if icv is correct!
+-	crc = crc32(pframe + hdr_len + 8, fr_len - hdr_len - 8 - 4);
++	crc = rtl_crc32(pframe + hdr_len + 8, fr_len - hdr_len - 8 - 4);
+ 
+ 	crc = le32_to_cpu(crc);  //crc is big endian located in the payload
+ 	if (memcmp((void *)&crc, (void *)(pframe + fr_len -4), 4))
+@@ -1249,7 +1249,7 @@ do_decrypt:
+ 	rc4_encrypt(rc4key, keylen, pframe+hdr_len+4, fr_len-hdr_len-4, pframe+hdr_len+4);
+ 
+ 	// now, let's check if icv is correct!
+-	crc = crc32(pframe+hdr_len+4, fr_len-hdr_len-4-4);
++	crc = rtl_crc32(pframe+hdr_len+4, fr_len-hdr_len-4-4);
+ 
+ 	crc = le32_to_cpu(crc);  //crc is big endian located in the payload
+ 	if (memcmp((void *)&crc, (void *)(pframe + fr_len -4), 4)) {
+--- a/drivers/net/wireless/rtl8192fe/8192cd_util.h
++++ b/drivers/net/wireless/rtl8192fe/8192cd_util.h
+@@ -1452,9 +1452,10 @@ INT32 rtl_isPassthruFrame(UINT8 *data);
+ 
+ 
+ #ifndef __OSK__
+-static inline long timeval_to_us(const struct timeval *tv)
++/* Linux 6.18: struct timeval was removed in 5.6; use timespec64 */
++static inline long long timeval_to_us(const struct timespec64 *ts)
+ {
+-	return (tv->tv_sec*1000000L)+ tv->tv_usec;
++	return ((unsigned long long)ts->tv_sec * 1000000L) + (unsigned long long)ts->tv_nsec / 1000;
+ }
+ #endif
+ 
+@@ -2198,16 +2199,16 @@ typedef struct _OP_CLASS_
+     const unsigned char* channel_array;
+ } OP_CLASS;
+ 
+-const static unsigned char beacon_channel_81[] = {13/*channel num*/,  1, 2, 3 ,4 ,5, 6, 7, 8, 9, 10, 11, 12, 13};
+-const static unsigned char beacon_channel_115[] = {4/*channel num*/, 36, 40, 44, 48};
+-const static unsigned char beacon_channel_118[] = {4/*channel num*/, 52, 56, 60, 64};
+-const static unsigned char beacon_channel_121[] = {11/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140};
+-const static unsigned char beacon_channel_121_jp[] = {12/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144};
+-const static unsigned char beacon_channel_124[] = {4/*channel num*/, 149, 153, 157, 161};
+-const static unsigned char beacon_channel_125[] = {6/*channel num*/, 149, 153, 157, 161, 165, 169};
++static const unsigned char beacon_channel_81[] = {13/*channel num*/,  1, 2, 3 ,4 ,5, 6, 7, 8, 9, 10, 11, 12, 13};
++static const unsigned char beacon_channel_115[] = {4/*channel num*/, 36, 40, 44, 48};
++static const unsigned char beacon_channel_118[] = {4/*channel num*/, 52, 56, 60, 64};
++static const unsigned char beacon_channel_121[] = {11/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140};
++static const unsigned char beacon_channel_121_jp[] = {12/*channel num*/, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144};
++static const unsigned char beacon_channel_124[] = {4/*channel num*/, 149, 153, 157, 161};
++static const unsigned char beacon_channel_125[] = {6/*channel num*/, 149, 153, 157, 161, 165, 169};
+ 
+ /*Global Operating Classes*/
+-const static OP_CLASS global_op_class[] =
++static const OP_CLASS global_op_class[] =
+ {
+     {81,  1,  beacon_channel_81},
+     {115, 0,  beacon_channel_115},
+@@ -2218,7 +2219,7 @@ const static OP_CLASS global_op_class[] =
+ };
+ 
+ /*Operating Classes in United States*/
+-const static OP_CLASS us_op_class[] =
++static const OP_CLASS us_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {2,   0,  beacon_channel_118},
+@@ -2229,7 +2230,7 @@ const static OP_CLASS us_op_class[] =
+ };
+ 
+ /*Operating Classes in Europe*/
+-const static OP_CLASS eu_op_class[] =
++static const OP_CLASS eu_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {2,   0,  beacon_channel_118},
+@@ -2239,7 +2240,7 @@ const static OP_CLASS eu_op_class[] =
+ };
+ 
+ /*Operating Classes in Japan*/
+-const static OP_CLASS jp_op_class[] =
++static const OP_CLASS jp_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {30,  1,  beacon_channel_81},
+--- a/drivers/net/wireless/rtl8192fe/mesh_ext/mesh_sme.c
++++ b/drivers/net/wireless/rtl8192fe/mesh_ext/mesh_sme.c
+@@ -5384,7 +5384,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
+ 			//tmp_priv->mesh_priv_first = priv;
+ 			//tmp_priv->mesh_priv_sc = priv;
+ 			
+-			memcpy((void *)dev->dev_addr, tmp_priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
++			rtl_dev_addr_set(dev, (const u8 *)tmp_priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+ 			break;
+ 		}
+ 	}
+@@ -5413,7 +5413,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
+         #else
+ 			dev->priv = priv;
+         #endif                
+-			memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
++			rtl_dev_addr_set(dev, (const u8 *)priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+ 		}
+ 		else if(
+         #if defined(CUSTOMIZE_WLAN_IF_NAME)
+@@ -5429,7 +5429,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
+         #else
+ 			dev->priv = priv;
+         #endif
+-			memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
++			rtl_dev_addr_set(dev, (const u8 *)priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+ 		}
+ 
+     #if !defined(CONFIG_RTL_MESH_CROSSBAND)
+--- a/drivers/net/wireless/rtl8192fe/osdep_service.h
++++ b/drivers/net/wireless/rtl8192fe/osdep_service.h
+@@ -61,7 +61,7 @@ struct __queue {
+ typedef struct __queue _queue;
+ #endif
+ typedef unsigned long _irqL;
+-typedef struct timer_list _timer;
++typedef struct rtl_legacy_timer _timer;
+ typedef struct net_device * _nic_hdl;
+ 
+ #ifndef FIELD_OFFSET
+--- a/drivers/net/wireless/rtl8192fe/sha256.c
++++ b/drivers/net/wireless/rtl8192fe/sha256.c
+@@ -1,3 +1,6 @@
++/* A604MU: internal SHA-256 helpers renamed with rtl_ (struct
++ * sha256_state, sha256_init/_process/_done/_compress) - kernel 6.18 <crypto/sha2.h>,
++ * pulled in through netdevice.h, declares the same names with other types. */
+ /*
+  * SHA-256 hash implementation and interface functions
+  * Copyright (c) 2003-2007, Jouni Malinen <j@w1.fi>
+@@ -105,7 +108,7 @@ int hmac_sha256_vector(const u1Byte *key, size_t key_len, size_t num_elem,
+  * @data_len: Length of the data area
+  * @mac: Buffer for the hash (20 bytes)
+  */
+-int hmac_sha256(const u1Byte *key, size_t key_len, const u1Byte *data,
++int rtl_hmac_sha256(const u1Byte *key, size_t key_len, const u1Byte *data,
+ 		 size_t data_len, u1Byte *mac)
+ {
+ 	return hmac_sha256_vector(key, key_len, 1, &data, &data_len, mac);
+@@ -196,16 +199,16 @@ void sha256_prf(const u8 *key, size_t key_len, const char *label,
+ 	sha256_prf_bits(key, key_len, label, data, data_len, buf, buf_len * 8);
+ }
+ 
+-struct sha256_state {
++struct rtl_sha256_state {
+ 	u8Byte length;
+ 	u4Byte state[8], curlen;
+ 	u1Byte buf[SHA256_BLOCK_SIZE];
+ };
+ 
+-static void sha256_init(struct sha256_state *md);
+-static int sha256_process(struct sha256_state *md, const unsigned char *in,
++static void rtl_sha256_init(struct rtl_sha256_state *md);
++static int rtl_sha256_process(struct rtl_sha256_state *md, const unsigned char *in,
+ 			  unsigned long inlen);
+-static int sha256_done(struct sha256_state *md, unsigned char *out);
++static int rtl_sha256_done(struct rtl_sha256_state *md, unsigned char *out);
+ 
+ 
+ /**
+@@ -219,14 +222,14 @@ static int sha256_done(struct sha256_state *md, unsigned char *out);
+ int sha256_vector(size_t num_elem, const u1Byte *addr[], const size_t *len,
+ 		 u1Byte *mac)
+ {
+-	struct sha256_state ctx;
++	struct rtl_sha256_state ctx;
+ 	size_t i;
+ 
+-	sha256_init(&ctx);
++	rtl_sha256_init(&ctx);
+ 	for (i = 0; i < num_elem; i++)
+-		if (sha256_process(&ctx, addr[i], len[i]))
++		if (rtl_sha256_process(&ctx, addr[i], len[i]))
+ 			return -1;
+-	if (sha256_done(&ctx, mac))
++	if (rtl_sha256_done(&ctx, mac))
+ 		return -1;
+ 	return 0;
+ }
+@@ -272,7 +275,7 @@ static const unsigned int K[64] = {
+ #endif
+ 
+ /* compress 512-bits */
+-static int sha256_compress(struct sha256_state *md, unsigned char *buf)
++static int rtl_sha256_compress(struct rtl_sha256_state *md, unsigned char *buf)
+ {
+ 	u4Byte S[8], W[64], t0, t1;
+ 	u4Byte t;
+@@ -315,7 +318,7 @@ static int sha256_compress(struct sha256_state *md, unsigned char *buf)
+ 
+ 
+ /* Initialize the hash state */
+-static void sha256_init(struct sha256_state *md)
++static void rtl_sha256_init(struct rtl_sha256_state *md)
+ {
+ 	md->curlen = 0;
+ 	md->length = 0;
+@@ -336,7 +339,7 @@ static void sha256_init(struct sha256_state *md)
+    @param inlen  The length of the data (octets)
+    @return CRYPT_OK if successful
+ */
+-static int sha256_process(struct sha256_state *md, const unsigned char *in,
++static int rtl_sha256_process(struct rtl_sha256_state *md, const unsigned char *in,
+ 			  unsigned long inlen)
+ {
+ 	unsigned long n;
+@@ -346,7 +349,7 @@ static int sha256_process(struct sha256_state *md, const unsigned char *in,
+ 
+ 	while (inlen > 0) {
+ 		if (md->curlen == 0 && inlen >= SHA256_BLOCK_SIZE) {
+-			if (sha256_compress(md, (unsigned char *) in) < 0)
++			if (rtl_sha256_compress(md, (unsigned char *) in) < 0)
+ 				return -1;
+ 			md->length += SHA256_BLOCK_SIZE * 8;
+ 			in += SHA256_BLOCK_SIZE;
+@@ -358,7 +361,7 @@ static int sha256_process(struct sha256_state *md, const unsigned char *in,
+ 			in += n;
+ 			inlen -= n;
+ 			if (md->curlen == SHA256_BLOCK_SIZE) {
+-				if (sha256_compress(md, md->buf) < 0)
++				if (rtl_sha256_compress(md, md->buf) < 0)
+ 					return -1;
+ 				md->length += 8 * SHA256_BLOCK_SIZE;
+ 				md->curlen = 0;
+@@ -376,7 +379,7 @@ static int sha256_process(struct sha256_state *md, const unsigned char *in,
+    @param out [out] The destination of the hash (32 bytes)
+    @return CRYPT_OK if successful
+ */
+-static int sha256_done(struct sha256_state *md, unsigned char *out)
++static int rtl_sha256_done(struct rtl_sha256_state *md, unsigned char *out)
+ {
+ 	int i;
+ 
+@@ -397,7 +400,7 @@ static int sha256_done(struct sha256_state *md, unsigned char *out)
+ 		while (md->curlen < SHA256_BLOCK_SIZE) {
+ 			md->buf[md->curlen++] = (unsigned char) 0;
+ 		}
+-		sha256_compress(md, md->buf);
++		rtl_sha256_compress(md, md->buf);
+ 		md->curlen = 0;
+ 	}
+ 
+@@ -408,7 +411,7 @@ static int sha256_done(struct sha256_state *md, unsigned char *out)
+ 
+ 	/* store length */
+ 	WPA_PUT_BE64(md->buf + 56, md->length);
+-	sha256_compress(md, md->buf);
++	rtl_sha256_compress(md, md->buf);
+ 
+ 	/* copy output */
+ 	for (i = 0; i < 8; i++)
+--- a/drivers/net/wireless/rtl8192fe/sha256.h
++++ b/drivers/net/wireless/rtl8192fe/sha256.h
+@@ -104,7 +104,7 @@ int sha256_vector(size_t num_elem, const unsigned char *addr[], const size_t *le
+ int hmac_sha256_vector(const unsigned char *key, size_t key_len, size_t num_elem,
+ 		      const unsigned char *addr[], const size_t *len, unsigned char *mac);
+ #ifndef __ECOS
+-int hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
++int rtl_hmac_sha256(const unsigned char *key, size_t key_len, const unsigned char *data,
+ 		 size_t data_len, unsigned char *mac);
+ #endif
+ void sha256_prf(const unsigned char *key, size_t key_len, const char *label,

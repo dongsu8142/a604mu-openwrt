@@ -38,7 +38,7 @@
 
 /*---------------------------Define Local Constant---------------------------*/
 
-/*8197G DPK ver:0x9 20191003*/
+/*8197G DPK ver:0xd 20220823*/
 
 void _backup_mac_bb_registers_8197g(
 	struct dm_struct *dm,
@@ -206,7 +206,7 @@ void _dpk_fem_control_setting_8197g(
 		odm_set_bb_reg(dm, R_0x1840, 0x00F00000, 0x7); /*[23:20]*/
 		odm_set_bb_reg(dm, R_0x183c, BIT(5), 0x1);
 		/*WBB7(LNAON0)=RFE_CTRL4*/
-		odm_set_bb_reg(dm, R_0x1840, 0x000F0000, 0x7); /*[19:16*/
+		odm_set_bb_reg(dm, R_0x1840, 0x000F0000, 0x7); /*[19:16]*/
 		odm_set_bb_reg(dm, R_0x183c, BIT(4), 0x0);
 		/*WBB1(TRSWN0)=RFE_CTRL8*/
 		odm_set_bb_reg(dm, R_0x1844, 0x0000000F, 0x7); /*[3:0]*/
@@ -220,6 +220,19 @@ void _dpk_fem_control_setting_8197g(
 		/*WBB4(TRSWN1)=RFE_CTRL1*/
 		odm_set_bb_reg(dm, R_0x4140, 0x000000F0, 0x7); /*[7:4]*/
 		odm_set_bb_reg(dm, R_0x413c, BIT(1), 0x0);
+	} else if (dm->rfe_type == 8) {
+		/*WBB7(LNAON0)=RFE_CTRL4*/
+		odm_set_bb_reg(dm, R_0x1840, 0x000F0000, 0x7); /*[19:16]*/
+		odm_set_bb_reg(dm, R_0x183c, BIT(4), 0x0);
+		/*WBB2(LNAON1)=RFE_CTRL9*/
+		odm_set_bb_reg(dm, R_0x4144, 0x000000F0, 0x7); /*[7:4]*/
+		odm_set_bb_reg(dm, R_0x413c, BIT(9), 0x0);
+		/*WBB1(TRSWN0)=RFE_CTRL8*/
+		odm_set_bb_reg(dm, R_0x1844, 0x0000000F, 0x7); /*[3:0]*/
+		odm_set_bb_reg(dm, R_0x183c, BIT(8), 0x1);
+		/*WBB4(TRSWN1)=RFE_CTRL1*/
+		odm_set_bb_reg(dm, R_0x4140, 0x000000F0, 0x7); /*[7:4]*/
+		odm_set_bb_reg(dm, R_0x413c, BIT(1), 0x1);
 	}
 	RF_DBG(dm, DBG_RF_DPK, "[DPK] FEM control for RFE type %d\n", dm->rfe_type);
 }
@@ -1426,7 +1439,7 @@ void dpk_track_8197g(
 	struct dm_dpk_info *dpk_info = &dm->dpk_info;
 	struct _hal_rf_ *rf = &dm->rf_table;
 
-	u8 i = 0, path, pwsf[2];
+	u8 i = 0, path, pwsf[2];//is_increase,  k = 0,
 	u8 thermal_dpk_avg_count = 0, thermal_value[2] = {0};
 	u32 thermal_dpk_avg[2] = {0};
 	s8 delta_dpk[2];

@@ -280,7 +280,7 @@ void halrf_swap_8197g(struct dm_struct *dm, u32 *v1, u32 *v2)
 
 void halrf_bubble_8197g(struct dm_struct *dm, u32 *v1, u32 *v2)
 {
-//	u32 temp;
+	//u32 temp;
 
 	if (*v1 >= 0x200 && *v2 >= 0x200) {
 		if (*v1 > *v2)
@@ -295,7 +295,7 @@ void halrf_bubble_8197g(struct dm_struct *dm, u32 *v1, u32 *v2)
 
 void halrf_b_sort_8197g(struct dm_struct *dm, u32 *iv, u32 *qv)
 {
-//	u32 temp;
+	//u32 temp;
 	u32 i, j;
 
 	RF_DBG(dm, DBG_RF_DACK, "[DACK]bubble!!!!!!!!!!!!");
@@ -356,7 +356,7 @@ void halrf_mode_8197g(struct dm_struct *dm, u32 *i_value, u32 *q_value)
 	u32 p, m, t;
 	u32 i_max = 0, q_max = 0, i_min = 0x0, q_min = 0x0, c = 0x0;
 	u32 i_delta, q_delta;
-	u8 i;	//, j, ii = 0, qi = 0;
+	u8 i;//, j, ii = 0, qi = 0;
 	boolean fail = false;
 
 	ODM_delay_ms(10);

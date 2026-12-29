@@ -319,7 +319,7 @@ odm_read_and_config_mp_8197g_mac_reg(struct dm_struct *dm)
 u32
 odm_get_version_mp_8197g_mac_reg(void)
 {
-		return 20;
+		return 22;
 }
 
 #endif /* end of HWIMG_SUPPORT*/

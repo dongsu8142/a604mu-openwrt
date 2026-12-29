@@ -1860,7 +1860,7 @@ extern unsigned int statistic_wlan_xmit_to_eth;
 extern unsigned int statistic_wlan_out_napt_exist;
 extern unsigned int statistic_wlan_rx_unicast_pkt;
 extern int wan_dev_mtu;
-struct iphdr * rtl_get_ipv4_header(uint8 *macFrame)
+static inline struct iphdr * rtl_get_ipv4_header(uint8 *macFrame)
 {
 	uint8 *ptr;
 	struct iphdr *iph=NULL;
@@ -1883,7 +1883,7 @@ struct iphdr * rtl_get_ipv4_header(uint8 *macFrame)
 }
 
 
-int rtl_wlan_frame_use_hw_nat(uint8 *data)
+__attribute__((unused)) static int rtl_wlan_frame_use_hw_nat(uint8 *data)
 {
 	struct iphdr *iph=NULL;
 	struct tcphdr *tcphupuh;  
@@ -5487,7 +5487,7 @@ static __inline__ unsigned char parse_ps_poll(struct rtl8192cd_priv *priv, struc
 
 static void ctrl_handler(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 {
-	struct sk_buff *pskbpoll, *pskb;
+	struct sk_buff *pskbpoll, *pskb=NULL;
 	unsigned char *pframe;
 	struct stat_info *pstat;
 	unsigned short aid;
@@ -5555,8 +5555,45 @@ static void ctrl_handler(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 
 		SAVE_INT_AND_CLI(flags);
 
+#if defined(WIFI_WMM)
+		if (!isFFempty(pstat->MGT_dz_queue->head, pstat->MGT_dz_queue->tail)){
+			struct tx_insn *tx_cfg;
+			tx_cfg = (struct tx_insn *)deque(priv,
+				&(pstat->MGT_dz_queue->head), &(pstat->MGT_dz_queue->tail),
+				(unsigned long)(pstat->MGT_dz_queue->ptx_insn), NUM_DZ_MGT_QUEUE);
+
+			if (NULL == tx_cfg)
+			{
+				goto end_ctrl;
+			}
+			if (NULL == tx_cfg->phdr)
+			{
+				kfree(tx_cfg);
+				goto end_ctrl;
+			}
+
+			if (skb_queue_len(&pstat->dz_queue) || !isFFempty(pstat->MGT_dz_queue->head, pstat->MGT_dz_queue->tail))
+				SetMData(tx_cfg->phdr);
+
+			if ((rtl8192cd_firetx(priv, tx_cfg)) == SUCCESS){
+				DEBUG_INFO("release MGT pkt\n");
+			} else {
+				DEBUG_ERR("release MGT pkt failed!\n");
+
+				if (tx_cfg->phdr)
+					release_wlanhdr_to_poll(priv, tx_cfg->phdr);
+				if (tx_cfg->pframe)
+					release_mgtbuf_to_poll(priv, tx_cfg->pframe);
+			}
+			kfree(tx_cfg);
+		}
+		else
+
+#endif
+		{
 		// now dequeue from the pstat's dz_queue
 		pskb = (struct sk_buff *)skb_dequeue(&pstat->dz_queue);
+		}
 #if defined(AP_SWPS_OFFLOAD)
 	    if (IS_SUPPORT_AP_SWPS_OFFLOAD(priv)) {
 	        if((pstat->dz_list_head.next != &pstat->dz_list_head) && (pskb != NULL)){ //delete the swps seq, no use now

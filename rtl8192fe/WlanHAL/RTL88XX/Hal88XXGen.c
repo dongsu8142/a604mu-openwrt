@@ -1229,6 +1229,10 @@ GetHwReg88XX(
 	OUT     pu1Byte               val
 )
 {
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+	extern unsigned long fw_arg3;
+	unsigned long oem_id_ax1500jpv1 = 0xE5C4A6B3;
+#endif
 
 #if  defined(WLAN_REG_FW_RAM_REFINE) && defined(__ECOS)
 	pu1Byte var_address = val;
@@ -1272,6 +1276,9 @@ GetHwReg88XX(
 		case HW_VAR_PHYREGFILE_1T_START:
 		case HW_VAR_PHYREGFILE_MP_START:
 		case HW_VAR_PHYREGFILE_PG_START: 
+#if defined(PWR_BY_RATE_92E_PG_OLD)
+		case HW_VAR_PHYREGFILE_PG_OLD_START: 
+#endif
 		case HW_VAR_PHYREGFILE_PG_HP_START:
 		case HW_VAR_POWERLIMITFILE_START:
 		case HW_VAR_POWERLIMITFILE_TXBF_START:
@@ -1307,6 +1314,9 @@ GetHwReg88XX(
 		case HW_VAR_PHYREGFILE_1T_SIZE:
 		case HW_VAR_PHYREGFILE_MP_SIZE:
 		case HW_VAR_PHYREGFILE_PG_SIZE:
+#if defined(PWR_BY_RATE_92E_PG_OLD)
+		case HW_VAR_PHYREGFILE_PG_OLD_SIZE:
+#endif
 		case HW_VAR_PHYREGFILE_PG_HP_SIZE:
 		case HW_VAR_POWERLIMITFILE_SIZE:
 		case HW_VAR_POWERLIMITFILE_TXBF_SIZE:
@@ -2333,7 +2343,7 @@ GetHwReg88XX(
 #if CFG_HAL_HIGH_POWER_EXT_PA			
 			if(HAL_VAR_use_ext_pa){
 				{
-					printk("[%s][PHY_REG_PG_8197Gmp start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_start);
+					printk("[%s][PHY_REG_PG_8197Gmp 1 start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_start);
 					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_start;
 				}
 			}else
@@ -2342,10 +2352,26 @@ GetHwReg88XX(
 				if(HAL_RFE_TYPE == 0){
 					printk("[%s][PHY_REG_PG_8197Gmp_Type0 start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_Type0_start);
 					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_Type0_start;
-				}else {
+				}else
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+				{
+					if (fw_arg3 == oem_id_ax1500jpv1)
+					{
+						printk("[%s][PHY_REG_PG_8197Gmp start region=JP] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_JP_start);
+						*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_JP_start;
+					}
+					else
+					{
+						printk("[%s][PHY_REG_PG_8197Gmp start region=default] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_start);
+						*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_start;
+					}
+				}
+#else
+				{
 					printk("[%s][PHY_REG_PG_8197Gmp start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_start);
 					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_start;
 				}
+#endif
 			}
         }
 #endif //IS_RTL8197G_SERIES
@@ -2612,6 +2638,33 @@ GetHwReg88XX(
 	}
 	break;
 
+#if defined(PWR_BY_RATE_92E_PG_OLD)
+	case HW_VAR_PHYREGFILE_PG_OLD_START: {
+#if IS_RTL8197G_SERIES
+        if ( IS_HARDWARE_TYPE_8197G(Adapter) ) {
+#if CFG_HAL_HIGH_POWER_EXT_PA			
+			if(HAL_VAR_use_ext_pa){
+				{
+					printk("[%s][PHY_REG_PG_8197Gmp_Old 1 start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_Old_start);
+					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_Old_start;
+				}
+			}else
+#endif				
+			{
+				if(HAL_RFE_TYPE == 0){
+					printk("[%s][PHY_REG_PG_8197Gmp_Type0 start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_Type0_start);
+					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_Type0_start;
+				}else {
+					printk("[%s][PHY_REG_PG_8197Gmp_Old 2 start ] %x \n",__FUNCTION__,(dma_addr_t)data_PHY_REG_PG_8197Gmp_Old_start);
+					*((dma_addr_t*)(val)) = (dma_addr_t)data_PHY_REG_PG_8197Gmp_Old_start;
+				}
+			}							
+        }
+#endif //IS_RTL8197G_SERIES	
+	}
+	break;
+#endif //PWR_BY_RATE_92E_PG_OLD
+
 	case HW_VAR_PHYREGFILE_PG_SIZE: {
 #if IS_RTL8881A_SERIES
 		if ( IS_HARDWARE_TYPE_8881A(Adapter) ) {
@@ -2799,7 +2852,7 @@ GetHwReg88XX(
 #if CFG_HAL_HIGH_POWER_EXT_PA			
 			if(HAL_VAR_use_ext_pa){
 				{
-					//printk("[%s][PHY_REG_PG_8197Gmp] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start),*((pu4Byte)(val)));
+					//printk("[%s][PHY_REG_PG_8197Gmp 1] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start),*((pu4Byte)(val)));
 					u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
 					*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
 				}
@@ -2810,12 +2863,26 @@ GetHwReg88XX(
 						//printk("[%s][PHY_REG_PG_8197Gmp_Type0] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start),*((pu4Byte)(val)));
 //						u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start);
 						*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start);
-				}else {
-					//printk("[%s][PHY_REG_PG_8197Gmp] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start),*((pu4Byte)(val)));
-//       				u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
-					*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);		
+				}else
+#ifdef WLAN_LOAD_PHYREG_BASED_ON_REGION
+				{
+					if (fw_arg3 == oem_id_ax1500jpv1)
+					{
+						*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_JP_end - data_PHY_REG_PG_8197Gmp_JP_start);
+					}
+					else
+					{
+						*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
+					}
 				}
-			}	
+#else
+				{
+					//printk("[%s][PHY_REG_PG_8197Gmp] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start),*((pu4Byte)(val)));
+					//u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
+					*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_start);
+				}
+#endif
+			}
 		}
 #endif //IS_RTL8197G_SERIES
 
@@ -3091,6 +3158,37 @@ GetHwReg88XX(
 #endif
 	}
 	break;
+
+#if defined(PWR_BY_RATE_92E_PG_OLD)
+	case HW_VAR_PHYREGFILE_PG_OLD_SIZE: {
+#if IS_RTL8197G_SERIES
+		if ( IS_HARDWARE_TYPE_8197G(Adapter) ) {
+#if CFG_HAL_HIGH_POWER_EXT_PA			
+			if(HAL_VAR_use_ext_pa){
+				{
+					// printk("[%s][PHY_REG_PG_8197Gmp_Old 1] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_Old_start),*((pu4Byte)(val)));
+					// u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_Old_end - data_PHY_REG_PG_8197Gmp_Old_start);
+					*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_Old_end - data_PHY_REG_PG_8197Gmp_Old_start);
+				}
+			}else
+#endif				
+			{
+				if(HAL_RFE_TYPE == 0){
+						// printk("[%s][PHY_REG_PG_8197Gmp_Type0] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start),*((pu4Byte)(val)));
+						// u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start);
+						*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_Type0_end - data_PHY_REG_PG_8197Gmp_Type0_start);
+				}else {
+					// printk("[%s][PHY_REG_PG_8197Gmp_Old 2] size = 0x%x *((pu4Byte)(val))=%x \n",__FUNCTION__,(u4Byte)(data_PHY_REG_PG_8197Gmp_end - data_PHY_REG_PG_8197Gmp_Old_start),*((pu4Byte)(val)));
+      				// u4Byte size = (u4Byte)(data_PHY_REG_PG_8197Gmp_Old_end - data_PHY_REG_PG_8197Gmp_Old_start);
+					*((pu4Byte)(val)) = (u4Byte)(data_PHY_REG_PG_8197Gmp_Old_end - data_PHY_REG_PG_8197Gmp_Old_start);		
+				}
+			}			
+		}
+#endif //IS_RTL8197G_SERIES	
+	}
+	break;
+#endif //PWR_BY_RATE_92E_PG_OLD
+
 #ifdef PWR_BY_RATE_92E_HP
 #if (CFG_HAL_HIGH_POWER_EXT_PA | CFG_HAL_HIGH_POWER_EXT_LNA)
 	case HW_VAR_PHYREGFILE_PG_HP_START: {
@@ -3462,7 +3560,7 @@ GetHwReg88XX(
 				}
 			}				
 		}
-		/* A604MU: removed stray vendor '}' (TXPWR_LMT_8812F branch failed to compile) */
+		}
 #endif
 #endif
 
@@ -3846,7 +3944,7 @@ GetHwReg88XX(
 				}
 			}				
 		}
-		/* A604MU: same stray vendor '}' as in POWERLIMITFILE_START */
+		}
 #endif
 #endif
 
@@ -8471,7 +8569,7 @@ InitMAC88XX_V1(
 			printk("halmac_cfg_rx_aggregation OK\n");
 		}   
 
-		if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(union halmac_wlan_addr *)Adapter->dev->dev_addr)||
+		if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(pu1Byte)Adapter->dev->dev_addr)||
 				HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_operation_mode(Adapter->pHalmac_adapter,HALMAC_WIRELESS_MODE_AC)) 
 		{
 			panic_printk("halmac_init_mac_cfg Failed\n");
@@ -8848,7 +8946,7 @@ InitMAC88XX(
             printk("halmac_cfg_rx_aggregation OK\n");                                
         }   
 
-        if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(union halmac_wlan_addr *)Adapter->dev->dev_addr)||
+        if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(pu1Byte)Adapter->dev->dev_addr)||
             HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_operation_mode(Adapter->pHalmac_adapter,HALMAC_WIRELESS_MODE_AC)) 
         {
             panic_printk("halmac_init_mac_cfg Failed\n");
@@ -10081,12 +10179,12 @@ InitMACTRX88XX(
 #endif  //(IS_RTL8198F_SERIES || IS_RTL8197G_SERIES)
 
 	// If Pre-TX enable, enable pre-txcmd delay count function
-#if (IS_RTL8197G_SERIES)
+#if 0//(IS_RTL8197G_SERIES)
 		if (IS_HARDWARE_TYPE_8197G(Adapter)){
 			if(HAL_RTL_R8(REG_SW_AMPDU_BURST_MODE_CTRL) & BIT_PRE_TX_CMD)
 			{
 				u4Byte pre_tx_valueTime;
-				pre_tx_valueTime = BIT_SET_PRECNT_TH(HAL_RTL_R32(REG_VIDEO_ENHANCEMENT_FUN), 0x1E4)|BIT_EN_PRECNT;
+				pre_tx_valueTime = BIT_SET_PRECNT_TH(HAL_RTL_R32(REG_VIDEO_ENHANCEMENT_FUN), 0x1E4)|(BIT_EN_PRECNT << BIT_SHIFT_PRECNT_TH);
 				HAL_RTL_W32(REG_VIDEO_ENHANCEMENT_FUN,pre_tx_valueTime);  
 			}
 		}	

@@ -1596,12 +1596,10 @@ int psk_indicate_evt(struct rtl8192cd_priv *priv, int id, unsigned char *mac, un
 		/*20210603 don't skip parseIEWPA2 check it cause
 		the case 1)enabled 11R and 2)enable 11w=optional 3) peer support 11w
 		but after 4-ways finish pstat->isPMF will 0 */
-#if	0	//def CONFIG_IEEE80211R
-		if (pstat->ft_state == state_ft_assoc || pstat->ft_state == state_imd_assoc)
-			break;
+#ifdef CONFIG_IEEE80211R
+		if (pstat->ft_state != state_ft_assoc && pstat->ft_state != state_imd_assoc)
 #endif
-
-		reset_sta_info(priv, pstat);
+			reset_sta_info(priv, pstat);
 
 		if (OPMODE & WIFI_AP_STATE) {
 			// check RSNIE

@@ -802,13 +802,6 @@ void ConstructIE(struct rtl8192cd_priv *priv, unsigned char *pucOut, int *usOutL
 				dot11RSNIGTKSuite.OUI[2] = 0xAC;
 				dot11RSNIGTKSuite.Type = DOT11_ENC_BIP;
 				ulIELength += sizeof(dot11RSNIGTKSuite);
-#ifndef AUTH_SAE
-				/* A604MU: per 802.11, PMKID Count (2 bytes) must precede the Group
-				 * Management Cipher Suite. Vendor only emitted it under AUTH_SAE;
-				 * without WPA3, BIP immediately followed RSN Capabilities so clients
-				 * read "00 0f" as PMKID Count and rejected the AP (PMKID underflow). */
-				ulIELength += 2;
-#endif
 			}
 		}
 #endif
@@ -847,11 +840,6 @@ void ConstructIE(struct rtl8192cd_priv *priv, unsigned char *pucOut, int *usOutL
 		{
 			if (priv->pmib->dot1180211AuthEntry.dot11IEEE80211W &&
 			priv->pmib->dot1180211AuthEntry.dot11EnableSHA256 == TRUE) {
-#ifndef AUTH_SAE
-				/* A604MU: PMKID Count = 0 before BIP (matches length calculation above) */
-				memset(pucBlob, 0, 2);
-				pucBlob += 2;
-#endif
 				memcpy(pucBlob, &dot11RSNIGTKSuite, sizeof(DOT11_RSN_IE_SUITE));
 			}
 		}
@@ -1104,7 +1092,7 @@ static void CalcGTK(unsigned char *addr, unsigned char *nonce,
 	memcpy(keyout, tmp, keyoutlen);
 }
 
-static int rtl_MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
+static int MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
 {
 	int i;
 	for (i = 0 ; i < ulLen ; i++) {
@@ -1131,14 +1119,14 @@ static void CalcPTK(unsigned char *addr1, unsigned char *addr2,
 {
 	unsigned char data[2 * ETHER_ADDRLEN + 2 * KEY_NONCE_LEN], tmpPTK[128];
 
-	if (rtl_MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
+	if (MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
 		memcpy(data, addr1, ETHER_ADDRLEN);
 		memcpy(data + ETHER_ADDRLEN, addr2, ETHER_ADDRLEN);
 	} else {
 		memcpy(data, addr2, ETHER_ADDRLEN);
 		memcpy(data + ETHER_ADDRLEN, addr1, ETHER_ADDRLEN);
 	}
-	if (rtl_MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
+	if (MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
 		memcpy(data + 2 * ETHER_ADDRLEN, nonce1, KEY_NONCE_LEN);
 		memcpy(data + 2 * ETHER_ADDRLEN + KEY_NONCE_LEN, nonce2, KEY_NONCE_LEN);
 	} else {
@@ -5577,7 +5565,7 @@ static void ClientEAPOLKeyRecvd(struct rtl8192cd_priv *priv, struct stat_info *p
                     }
                 }
 
-                pkde = (struct KDE *)((unsigned char *)pkde + (2 + pkde->length));
+                pkde = (unsigned char *)pkde + (2 + pkde->length);
             }
 		} else {
             if (!DecGTK(pStaInfo->EAPOLMsgRecvd, pStaInfo->PTK + PTK_LEN_EAPOLMIC, PTK_LEN_EAPOLENC,

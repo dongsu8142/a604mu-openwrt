@@ -51,7 +51,7 @@
 
 #if defined(SUPPORT_UCFGING_LED)
 extern unsigned int LED_Configuring;
-extern struct rtl_legacy_timer	LED_TimerCFGING;
+extern struct timer_list	LED_TimerCFGING;
 #endif
 
 void DOT11_InitQueue(DOT11_QUEUE * q)

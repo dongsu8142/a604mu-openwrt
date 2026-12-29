@@ -356,11 +356,16 @@ void set_DIG_state(struct rtl8192cd_priv *priv, int state)
 		if(IS_OUTSRC_CHIP(priv) && priv->pshare->restore) {
 			odm_write_dig(ODMPTR, priv->pshare->restore);
 //			panic_printk("%s, 1-> %x, %x\n", __FUNCTION__, RTL_R8(0xc50), priv->pshare->restore);
+			if(priv->pshare->rf_ft_var.dig_enable && priv->pshare->DIG_on) {
+				odm_cmn_info_update(ODMPTR, ODM_CMNINFO_ABILITY, ODMPTR->support_ability | ODM_BB_DIG);
+			}
+
 		}
 #endif
 		priv->pshare->restore = 0;
 	} else {
 		priv->pshare->DIG_on = 0;
+		odm_cmn_info_update(ODMPTR, ODM_CMNINFO_ABILITY, ODMPTR->support_ability & (~ODM_BB_DIG));
 		if (priv->pshare->restore == 0) {
 #if defined(CONFIG_RTL_92C_SUPPORT) && defined(HIGH_POWER_EXT_LNA)
 			if ((GET_CHIP_VER(priv)==VERSION_8192C) && priv->pshare->rf_ft_var.use_ext_lna == 1)
@@ -369,13 +374,26 @@ void set_DIG_state(struct rtl8192cd_priv *priv, int state)
 #endif
 				value_IGI = 0x20;
 
-			priv->pshare->restore = phy_query_bb_reg(priv, 0xc50, 0x7f);
+			/* priv->pshare->restore = phy_query_bb_reg(priv, 0xc50, 0x7f); */
 #if defined(USE_OUT_SRC)
 			if(IS_OUTSRC_CHIP(priv)	) {
 				odm_write_dig(ODMPTR, value_IGI);
 				//panic_printk("%s, 0-> %x, %x\n", __FUNCTION__, RTL_R8(0xc50), priv->pshare->restore);
-			}
+#ifdef PHYDM_TDMA_DIG_SUPPORT
+				if (ODMPTR->original_dig_restore == 0) {
+					priv->pshare->restore = ODMPTR->dm_dig_table.cur_ig_value_tdma;
+				}
+				else
 #endif
+				{
+					priv->pshare->restore = ODMPTR->dm_dig_table.cur_ig_value;
+				}
+			} else
+#endif
+			{
+				priv->pshare->restore = phy_query_bb_reg(priv, 0xc50, 0x7f);
+			}
+
 #if defined(CONFIG_RTL_92C_SUPPORT) || defined(CONFIG_RTL_92D_SUPPORT)			
 			if(CHIP_VER_92X_SERIES(priv)) {			
 				if (priv->pshare->rf_ft_var.one_path_cca == 0) 	{				

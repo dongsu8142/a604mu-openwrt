@@ -20,7 +20,6 @@
 #include <linux/of_irq.h>
 #include <linux/of_platform.h>
 #endif /* DT support */
-#include <linux/nvmem-consumer.h>
 
 #ifdef __KERNEL__
 #include <linux/module.h>
@@ -466,14 +465,7 @@ struct _device_info_ wlan_device[] = {
 	 NULL
 	 },
 #endif				//CONFIG_WLAN_HAL_8197F
-/* A604MU: skip the 8197G EMBEDDED entry when 8197F is also enabled. The A604MU
- * integrated radio is RTL8197F (type ID 0x0E); with both HALs on, this entry
- * created a SECOND adapter for the same 2.4G hardware (phantom wlan1). netifd
- * opened it as "radio1/5G", re-reset the shared chip MAC and the hang watchdog
- * crashed the box (netconsole capture 2026-12-23). 8197F's own EMBEDDED entry
- * (above) covers this radio. 8197G HAL stays compiled for the common-code
- * symbol references; it is simply never associated at runtime. */
-#if defined(CONFIG_WLAN_HAL_8197G) && !defined(CONFIG_WLAN_HAL_8197F) && (defined(CONFIG_BAND_2G_ON_WLAN0) || defined(CONFIG_2G_ON_WLAN0))
+#if defined(CONFIG_WLAN_HAL_8197G) && (defined(CONFIG_BAND_2G_ON_WLAN0) || defined(CONFIG_2G_ON_WLAN0))
 	{
 	 (MESH_NUM_CFG << MESH_SHIFT) | (WDS_NUM_CFG << WDS_SHIFT) | (TYPE_EMBEDDED << TYPE_SHIFT) | ACCESS_SWAP_MEM,
 	 BSP_WLAN_CONF_ADDR,
@@ -1080,9 +1072,6 @@ void rtl8192cd_chr_exit(void);
 struct rtl8192cd_priv *rtl8192cd_chr_reg(unsigned int minor, struct rtl8192cd_chr_priv *priv);
 void rtl8192cd_chr_unreg(unsigned int minor);
 int rtl8192cd_fileopen(const char *filename, int flags, int mode);
-
-/* A604MU: dedicated platform DMA device instead of NULL, see compat_dma_dev.c */
-extern struct device *rtl_dma_dev(void);
 
 #ifdef USE_DMA_ALLOCATE
 #include <linux/device.h>
@@ -1701,9 +1690,7 @@ rtl88XX_bcnProc(
 						(!((OPMODE & WIFI_MP_STATE) || priv->pshare->rf_ft_var.mp_specific) &&
 						!priv->pmib->dot11DFSEntry.disable_tx &&
 						!priv->pshare->bScanInProcess &&
-						/* A604MU: vendor code had a stray ')' here (non-MBSSID branch
-						 * failed to compile) */
-						!(RTL_R8(TXPAUSE) & (BIT_MAC_STOPBCNQ|BIT7)))){
+						!(RTL_R8(TXPAUSE) & (BIT_MAC_STOPBCNQ|BIT7))))){
 				priv->ext_stats.beacon_err_acc++;
 				}
 #endif // MBSSID
@@ -1818,6 +1805,7 @@ rtl88XX_bcnProc(
 		if (!priv->pshare->rf_ft_var.mp_specific)
 #endif
 		if(priv->pshare->rf_ft_var.beacon_igi){
+			struct DM_Out_Source_Dynamic_Mechanism_Structure	*pDM_Odm = ODMPTR;	
 #if defined(CONFIG_WLAN_HAL_8822BE) 
 			if(GET_CHIP_VER(priv) == VERSION_8822B) {
 				priv->pshare->IGI_A_bk = RTL_R8(rA_IGI_Jaguar);
@@ -2335,13 +2323,13 @@ __inline__ static int __rtl_wlan_interrupt(void *dev_instance)
         	reg_val = reg_val | BIT(6);
         	GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CCK_CHECK, (pu1Byte)&reg_val);
 
-            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_REG_CR, (pu1Byte)&u4_val);
+            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_REG_CR, (pu4Byte)&u4_val);
         	u4_val = u4_val & ~BIT(8);
-        	GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CR, (pu1Byte)&u4_val);
+        	GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CR, (pu4Byte)&u4_val);
             //printk("0x284=%x\n",RTL_R32(0x284));
-            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu1Byte)&u4_val); //release RXDMA
+            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu4Byte)&u4_val); //release RXDMA
         	u4_val = u4_val & ~BIT(18);
-        	GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu1Byte)&u4_val);
+        	GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu4Byte)&u4_val);
 #endif
 #if !defined(NOT_RTK_BSP) && !defined(RTK_NL80211) && !defined(__OSK__)
     	// don't print for non-RTK platforms, interrupt line may be shared among devices
@@ -2723,13 +2711,13 @@ int_retry_process:
     		reg_val = reg_val | BIT(6);
     		GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CCK_CHECK, (pu1Byte)&reg_val);
 
-            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_REG_CR, (pu1Byte)&u4_val);
+            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_REG_CR, (pu4Byte)&u4_val);
     		u4_val = u4_val & ~BIT(8);
-    		GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CR, (pu1Byte)&u4_val);
+    		GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_REG_CR, (pu4Byte)&u4_val);
             //printk("0x284=%x\n",RTL_R32(0x284));
-            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu1Byte)&u4_val); //release RXDMA
+            GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu4Byte)&u4_val); //release RXDMA
     		u4_val = u4_val & ~BIT(18);
-    		GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu1Byte)&u4_val);
+    		GET_HAL_INTERFACE(priv)->SetHwRegHandler(priv, HW_VAR_RXPKT_NUM, (pu4Byte)&u4_val);
             //printk("0x284=%x\n",RTL_R32(0x284));
             
         }
@@ -4971,25 +4959,6 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 #endif
 #endif //BEAMFORMING_SUPPORT
 
-	/* A604MU: enable TX beamforming + DL MU-MIMO for the 5G RTL8822BE —
-	 * the port's core goal (the stock A604MU firmware exposes mu_mimo_mode
-	 * as a user setting, so the chip stack supports it). check_txbf_support_cap
-	 * above zeroes txbf unless SOC_TX_BEAMFORMING is defined (a604mu.mk now
-	 * defines it), and no code ever sets txbfer/txbf_mu — set all three here,
-	 * after every capability check, for 8822B only (2.4G untouched). The
-	 * beacon's MU_BFER VHT-capab bit (8812_vht_gen.c) gates on these. */
-	if (GET_CHIP_VER(priv) == VERSION_8822B) {
-		priv->pmib->dot11RFEntry.txbf = 1;
-		priv->pmib->dot11RFEntry.txbfer = 1;
-		priv->pmib->dot11RFEntry.txbf_mu = 1;
-		/* "eric-mu enable mu tx" (Hal8822BEGen.c RegMUTxCtrl BIT7 +
-		 * per-STA V-matrix application): nothing in the OpenWrt stack
-		 * ever sets this rf_ft_var, so it stayed 0 and the chip kept
-		 * MU TX PPDUs off (and SU steering matrices unapplied) even
-		 * with the MIB flags on. */
-		priv->pshare->rf_ft_var.applyVmatrix = 1;
-	}
-
 	if(CHIP_VER_92X_SERIES(priv) || (GET_CHIP_VER(priv) == VERSION_8188E)){
 	//if ((GET_CHIP_VER(priv) != VERSION_8812E) && (GET_CHIP_VER(priv) != VERSION_8192E)) {
 		if (priv->pmib->dot11RFEntry.txbf) {
@@ -5021,7 +4990,7 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 	}
 #endif
 
-	if (GET_CHIP_VER(priv) < VERSION_8812E || GET_CHIP_VER(priv) == VERSION_8197F) {
+	if(GET_CHIP_VER(priv) < VERSION_8812E) {
 		priv->pmib->dot11nConfigEntry.dot11nLDPC = 0;
 		DEBUG_INFO("Disable LDPC due to old chip\n");
 	}
@@ -5347,6 +5316,9 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 
 #if defined(DOT11D)
 	map_country_to_reg(GET_ROOT(priv));
+#endif
+#ifdef RTK_NL80211
+	realtek_reg_apply_disabled_flag(GET_ROOT(priv));
 #endif
 
 	// construct operation and basic rates set
@@ -5971,7 +5943,7 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 			priv->pshare->rtk_ie_buf[5] |= RTK_CAP_IE_AP_CLIENT;
 #endif
 		priv->pshare->rtk_ie_buf[6] = 0;
-		priv->pshare->rtk_ie_len = 7;
+		priv->pshare->rtk_ie_len = 0;
 	}
 	else
 #endif	
@@ -5989,7 +5961,7 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 			priv->pshare->rtk_ie_buf[6] |= RTK_CAP_IE_8812_BCUT;
 		else
 			priv->pshare->rtk_ie_buf[6] |= RTK_CAP_IE_8812_CCUT;
-		priv->pshare->rtk_ie_len = 7;
+		priv->pshare->rtk_ie_len = 0;
 	}
 	else
 #endif
@@ -6002,7 +5974,7 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 			priv->pshare->rtk_ie_buf[5] |= RTK_CAP_IE_AP_CLIENT;
 #endif
 		priv->pshare->rtk_ie_buf[6] = 0;
-		priv->pshare->rtk_ie_len = 7;
+		priv->pshare->rtk_ie_len = 0;
 	}
 
 #ifdef UNIVERSAL_REPEATER
@@ -6429,7 +6401,7 @@ static int rtl8192cd_init_sw(struct rtl8192cd_priv *priv)
 		priv->stats_time_countdown = priv->pshare->rf_ft_var.stats_time_interval;
 #endif
 	
-#if defined (SUPPORT_TX_MCAST2UNI)
+#if defined (SUPPORT_TX_MCAST2UNI) && defined (USER_RESERVED_MAC_TO_FLOOD_M2U)
 	/*ipv4 mdns*/
 	priv->pshare->rf_ft_var.mc2u_flood_mac[0].macAddr[0]=0x01;
 	priv->pshare->rf_ft_var.mc2u_flood_mac[0].macAddr[1]=0x00;
@@ -6802,6 +6774,9 @@ static int rtl8192cd_stop_sw(struct rtl8192cd_priv *priv)
 	if (IS_ROOT_INTERFACE(priv))
 #endif
 	{
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+		del_timer_sync(&priv->auto_rf_cal_timer);
+#endif
 		del_timer_sync(&priv->expire_timer);
 #ifdef DFS
 		del_timer_sync(&priv->DFS_timer);
@@ -7097,6 +7072,7 @@ static int rtl8192cd_stop_sw(struct rtl8192cd_priv *priv)
         DIG_for_site_survey(priv, FALSE);
 #ifdef USE_OUT_SRC
         priv->pshare->bScanInProcess = FALSE;
+        OPMODE_VAL(OPMODE & (~WIFI_SITE_MONITOR));
 #endif
         priv->pshare->CurrentChannelBW = priv->pshare->is_40m_bw;
         SwBWMode(GET_ROOT(priv), priv->pshare->CurrentChannelBW, priv->pshare->offset_2nd_chan);
@@ -8789,8 +8765,8 @@ u8 Efuse_OneByteRead(struct dm_struct *dm, u16 addr, u8 *data)
 	}
 #endif
 
-#if defined(CONFIG_WLAN_HAL_8812FE) || defined(CONFIG_WLAN_HAL_8814BE)
-	if (dm->support_ic_type & ODM_RTL8812F || dm->support_ic_type & ODM_RTL8814B)		
+#if defined(CONFIG_WLAN_HAL_8812FE) || defined(CONFIG_WLAN_HAL_8814BE) || defined(CONFIG_WLAN_HAL_8197G)
+	if (dm->support_ic_type & ODM_RTL8812F || dm->support_ic_type & ODM_RTL8814B || dm->support_ic_type & ODM_RTL8197G)		
 		ReadEFuseByte(dm->priv, addr, data);
 #endif
 
@@ -8860,7 +8836,7 @@ u8 phydm_get_tx_power(struct rtl8192cd_priv *priv, u8 rf_path,
 	if(!(priv->pmib->dot11RFEntry.tssi_enable || priv->pshare->rf_ft_var.mp_specific))
 		return 0;
 
-#ifdef TXPWR_LMT
+#if 0//def TXPWR_LMT
 	if (!priv->pshare->rf_ft_var.disable_txpwrlmt) {
 			int current_channel_bw; 
 			current_channel_bw = priv->pshare->CurrentChannelBW;
@@ -8875,6 +8851,11 @@ u8 phydm_get_tx_power(struct rtl8192cd_priv *priv, u8 rf_path,
 			find_pwr_limit_new(priv, channel, 0);
 			priv->pshare->CurrentChannelBW = current_channel_bw;
 	}
+#endif
+#ifdef POWER_PERCENT_ADJUSTMENT
+	s1Byte pwrdiff_percent = PwrPercent2PwrLevel(priv->pmib->dot11RFEntry.power_percent);
+#else
+	s1Byte pwrdiff_percent =0;
 #endif
 
 	if (rate == _1M_RATE_) {
@@ -9183,10 +9164,10 @@ u8 phydm_get_tx_power(struct rtl8192cd_priv *priv, u8 rf_path,
 #ifdef TXPWR_LMT
 	if (!priv->pshare->rf_ft_var.disable_txpwrlmt)
 		if ((tx_limit_power_dbm<tx_power_dbm) && (tx_limit_power_dbm!=0))
-			return tx_limit_power_dbm;
+			return tx_limit_power_dbm + pwrdiff_percent*2;
 #endif
 
-	return tx_power_dbm;
+	return tx_power_dbm + pwrdiff_percent*2;
 }
 
 u8 PHY_GetTxPowerFinalAbsoluteValue(struct dm_struct *dm, u8 rf_path,
@@ -9714,6 +9695,19 @@ void phydm_sw_init_after_dwnload_fw(struct rtl8192cd_priv *priv)
 }
 #endif
 
+static void rtl8192cd_uevent(struct net_device *dev, bool add)
+{
+	char env_string[1][32];
+	char *envp[2];
+
+	snprintf(env_string[0], sizeof(env_string[0]), "INTERFACE=%s", dev->name);
+
+	envp[0] = env_string[0];
+	envp[1] = NULL;
+
+	kobject_uevent_env(&dev->dev.kobj, add ? KOBJ_ADD : KOBJ_REMOVE, envp);
+}
+
 #ifdef SMP_LOAD_BALANCE_SUPPORT
 void smp_assign_expire_timer(void *_priv)
 {
@@ -9775,7 +9769,7 @@ int rtl8192cd_open(struct net_device *dev)
 
 	closeopenlog("[%s]",dev->name);
 
-	rtl_dev_addr_set(dev, (const u8 *)(priv->pmib->dot11OperationEntry.hwaddr));
+	memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, 6);
 
 #if defined(CONFIG_PE_ENABLE)
 #if 1
@@ -10478,20 +10472,6 @@ priv->pshare->curr_band =0; //init curr_band value
 			if (!is_reset)
 #endif
 			{
-				/* A604MU: SoC-level interrupt setup for the INTEGRATED 2.4G
-				 * MAC, ported from the proven rtl8197f/old-driver stack
-				 * (rtl8197f_compat.h + CONFIG_RTL_8197F_WRT, which the
-				 * vendor drop lacks): route the WLAN interrupt to CPU IP6
-				 * in IRR3, then unmask it in the global GIMR after
-				 * request_irq. Without these the MAC asserts INT
-				 * internally (HISR0&HIMR0 != 0, traced 2026-12-23) but
-				 * the CPU never sees it — /proc/interrupts wlan0 stayed
-				 * at 0 while the 5G (PCIe INTx path) ran 20k+, and the
-				 * radio stayed TX/RX-dead with FW up and CCA alive. */
-				if (GET_CHIP_VER(priv) == VERSION_8197F) {
-					REG32(BSP_IRR3) = (REG32(BSP_IRR3) & ~BSP_WLAN_IRR3_MASK) |
-						BSP_WLAN_IRR3_ROUTE;
-				}
 #if !defined(CONFIG_RTL8671)
 #if defined(__LINUX_4_4__)
 				rc = request_irq(dev->irq, rtl8192cd_interrupt, IRQF_SHARED, dev->name, dev);
@@ -10522,12 +10502,6 @@ priv->pshare->curr_band =0; //init curr_band value
 
 				if (rc) {
 					DEBUG_ERR("some issue in request_irq, rc=%d\n", rc);
-				}
-				/* A604MU: unmask the WLAN MAC interrupt in the SoC global
-				 * interrupt mask (GIMR bit29) — pairs with the IRR3 route
-				 * write above; from the proven rtl8197f stack. */
-				else if (GET_CHIP_VER(priv) == VERSION_8197F) {
-					REG32(BSP_GIMR) |= BSP_WLAN_MAC_IE;
 				}
 			}
 #endif
@@ -10929,7 +10903,7 @@ do_hw_init:
    			GET_HAL_INTERFACE(priv)->McloneSetMBSSIDHandler(priv, macAddr, -1);		
 		} else {
 			pu1Byte hwaddr = GET_ROOT(priv)->pmib->dot11OperationEntry.hwaddr;
-			rtl_dev_addr_set(priv->dev, (const u8 *)(hwaddr));
+			memcpy(priv->dev->dev_addr, hwaddr, MACADDRLEN);
 			memcpy(priv->pmib->dot11OperationEntry.hwaddr, hwaddr, MACADDRLEN);
 		}
 	}
@@ -10961,7 +10935,7 @@ do_hw_init:
 	recalc_txdesc_limit(priv);
 #endif
 
-	//rtl_dev_addr_set(dev, (const u8 *)(priv->pmib->dot11OperationEntry.hwaddr));
+	//memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, 6);
 
 #ifdef CONFIG_RTL_COMAPI_WLTOOLS
 	init_waitqueue_head(&priv->ss_wait);
@@ -11068,7 +11042,9 @@ do_hw_init:
 			mod_timer(&priv->pshare->PktAging_timer, jiffies + RTL_SECONDS_TO_JIFFIES(10));
 		}
 #endif
-
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+		mod_timer(&priv->auto_rf_cal_timer, jiffies + RTL_SECONDS_TO_JIFFIES(30));
+#endif
 	}
 
 #if (MU_BEAMFORMING_SUPPORT == 1) &&  defined(UNIVERSAL_REPEATER)
@@ -11839,6 +11815,8 @@ do_hw_init:
 		priv->reset_hangup = 0;
 #endif
 
+	rtl8192cd_uevent(dev, true);
+
 	DBFEXIT;
 	return 0;
 	
@@ -11998,7 +11976,7 @@ int  rtl8192cd_set_hwaddr(struct net_device *dev, void *addr)
 	ACTIVE_ID = 0;
 #endif
 
-	rtl_dev_addr_set(priv->dev, (const u8 *)(p));
+	memcpy(priv->dev->dev_addr, p, MACADDRLEN);
 	memcpy(GET_MY_HWADDR, p, MACADDRLEN);
 #if defined(RTK_NL80211)
 	//brian, for setup MAC address from calibration at flash only during system initialization
@@ -12026,12 +12004,12 @@ int  rtl8192cd_set_hwaddr(struct net_device *dev, void *addr)
 #ifdef WDS
 	for (i=0; i<NUM_WDS; i++)
 		if (priv->wds_dev[i])
-			rtl_dev_addr_set(priv->wds_dev[i], (const u8 *)p);	/* A604MU: 5.17+ */
+			memcpy(priv->wds_dev[i]->dev_addr, p, MACADDRLEN);
 #endif
 #ifdef CONFIG_RTK_MESH
 	if(NUM_MESH > 0)
 		if (priv->mesh_dev)
-			rtl_dev_addr_set(priv->mesh_dev, (const u8 *)(p));
+			memcpy(priv->mesh_dev->dev_addr, p, MACADDRLEN);
 #endif
 
 #ifdef SDIO_AP_OFFLOAD
@@ -12055,7 +12033,7 @@ int  rtl8192cd_set_hwaddr(struct net_device *dev, void *addr)
 			if (!priv->pshare->use_vxd_diff_mac)
 #endif
 			{
-				rtl_dev_addr_set(GET_VXD_PRIV(priv)->dev, (const u8 *)(p));
+				memcpy(GET_VXD_PRIV(priv)->dev->dev_addr, p, MACADDRLEN);
 				memcpy(GET_VXD_PRIV(priv)->pmib->dot11OperationEntry.hwaddr, p, MACADDRLEN);
 #if defined(VXD_DIFF_MAC_DRV)
 				{
@@ -12063,7 +12041,7 @@ int  rtl8192cd_set_hwaddr(struct net_device *dev, void *addr)
 					macAddr[4] ^= macAddr[3] ^ 0xca;
 					macAddr[5] ^= macAddr[3] ^ 0xac;
 					macAddr[0] |= BIT1;
-					rtl_dev_addr_set(GET_VXD_PRIV(priv)->dev, (const u8 *)(macAddr));
+					memcpy(GET_VXD_PRIV(priv)->dev->dev_addr, macAddr, MACADDRLEN);
 				}
 #endif
 			}
@@ -12078,12 +12056,12 @@ int  rtl8192cd_set_hwaddr(struct net_device *dev, void *addr)
 #else
 #if defined(VXD_DIFF_MAC_DRV)
 		if(priv->pmib->ethBrExtInfo.macclone_enable ){
-			rtl_dev_addr_set(priv->dev, (const u8 *)(p));
+			memcpy(priv->dev->dev_addr, p, MACADDRLEN);
 			memcpy(priv->pmib->dot11OperationEntry.hwaddr, p, MACADDRLEN);
 		} else
 #endif
 		{
-			rtl_dev_addr_set(GET_ROOT(priv)->dev, (const u8 *)(p));
+			memcpy(GET_ROOT(priv)->dev->dev_addr, p, 6);
 			memcpy(GET_ROOT(priv)->pmib->dot11OperationEntry.hwaddr, p, 6);
 		}
 #endif
@@ -12796,10 +12774,6 @@ int rtl8192cd_close(struct net_device *dev)
 #if defined(LINUX_2_6_35_)
 				irq_set_affinity_hint(dev->irq, NULL);
 #endif
-				/* A604MU: re-mask the WLAN MAC interrupt on close (pairs
-				 * with the GIMR enable in the open path). */
-				if (GET_CHIP_VER(priv) == VERSION_8197F)
-					REG32(BSP_GIMR) &= ~BSP_WLAN_MAC_IE;
 				free_irq(dev->irq, dev);
 				SMP_TRY_LOCK(flags, locked);
 				SAVE_INT_AND_CLI(flags);
@@ -12972,6 +12946,7 @@ int rtl8192cd_close(struct net_device *dev)
 	}
 	}
 #endif // SDIO_AP_OFFLOAD
+	rtl8192cd_uevent(dev, false);
 	DBFEXIT;
     return 0;
 
@@ -13237,333 +13212,6 @@ unsigned char is_11AC_Chips(struct rtl8192cd_priv *priv)
 #ifdef CONFIG_RTL_KERNEL_MIPS16_WLAN
 __NOMIPS16
 #endif
-
-#if defined(CONFIG_WLAN_HAL_8197F)
-/* A604MU: apply the board RF calibration stored in flash — the nvmem cell
- * "calibration" of the realtek,rtl8197f-wifi node (rtl8197f_calibration @
- * 0x20653, 0x640 bytes). The stock driver and the verified 2026-12-20 build
- * both apply this per-channel power table + Ther + MAC (docs/hardware-
- * verification.md sec.3: RFE2 + 40M XTAL + this calibration = the recipe);
- * without it the vendor driver runs on blank-efuse defaults and the 2.4G
- * radio stays TX/RX-dead. xCap=0 is valid on this board — same tolerance as
- * the verified patch (patches/rtl8192cd/a604mu-rtl8192cd.patch).
- *
- * Lives here (not 8192cd_cfg80211.c) because that file is NOT compiled in
- * this build: 8192cd_cfg80211.o requires CONFIG_OPENWRT_SDK / CONFIG_CFG80211,
- * neither of which the vendor rtl8192fe build defines (the driver is driven
- * through the MIB/ioctl path, not cfg80211). The struct is a verbatim copy
- * of the one in 8192cd_cfg80211.c. */
-#ifndef MAX_5G_DIFF_NUM
-#define MAX_5G_DIFF_NUM		14
-#endif
-#ifndef PIN_LEN
-#define PIN_LEN				8
-#endif
-
-struct a604mu_hw_wlan_setting {
-
-	unsigned char macAddr[6] ;
-	unsigned char macAddr1[6] ;
-	unsigned char macAddr2[6] ;
-	unsigned char macAddr3[6] ;
-	unsigned char macAddr4[6] ;
-	unsigned char macAddr5[6] ;
-	unsigned char macAddr6[6] ;
-	unsigned char macAddr7[6] ;
-	unsigned char pwrlevelCCK_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrlevelCCK_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrlevelHT40_1S_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrlevelHT40_1S_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiffHT40_2S[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiffHT20[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiffOFDM[MAX_2G_CHANNEL_NUM] ;
-	unsigned char regDomain ;
-	unsigned char rfType ;
-	unsigned char ledType ; // LED type, see LED_TYPE_T for definition
-	unsigned char xCap ;
-	unsigned char TSSI1 ;
-	unsigned char TSSI2 ;
-	unsigned char Ther ;
-	unsigned char Reserved1 ;
-	unsigned char Reserved2 ;
-	unsigned char Reserved3 ;
-	unsigned char Reserved4 ;
-	unsigned char Reserved5 ;
-	unsigned char Reserved6 ;
-	unsigned char Reserved7 ;
-	unsigned char Reserved8 ;
-	unsigned char Reserved9 ;
-	unsigned char Reserved10 ;
-	unsigned char pwrlevel5GHT40_1S_A[MAX_5G_CHANNEL_NUM] ;
-	unsigned char pwrlevel5GHT40_1S_B[MAX_5G_CHANNEL_NUM] ;
-	unsigned char pwrdiff5GHT40_2S[MAX_5G_CHANNEL_NUM] ;
-	unsigned char pwrdiff5GHT20[MAX_5G_CHANNEL_NUM] ;
-	unsigned char pwrdiff5GOFDM[MAX_5G_CHANNEL_NUM] ;
-	unsigned char wscPin[PIN_LEN+1] ;
-#ifdef RTK_AC_SUPPORT
-	unsigned char pwrdiff_20BW1S_OFDM1T_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW2S_20BW2S_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_OFDM2T_CCK2T_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW3S_20BW3S_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_4OFDM3T_CCK3T_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW4S_20BW4S_A[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_OFDM4T_CCK4T_A[MAX_2G_CHANNEL_NUM] ;
-
-	unsigned char pwrdiff_5G_20BW1S_OFDM1T_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW2S_20BW2S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW3S_20BW3S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW4S_20BW4S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_RSVD_OFDM4T_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW1S_160BW1S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW2S_160BW2S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW3S_160BW3S_A[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW4S_160BW4S_A[MAX_5G_DIFF_NUM] ;
-
-
-	unsigned char pwrdiff_20BW1S_OFDM1T_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW2S_20BW2S_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_OFDM2T_CCK2T_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW3S_20BW3S_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_OFDM3T_CCK3T_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_40BW4S_20BW4S_B[MAX_2G_CHANNEL_NUM] ;
-	unsigned char pwrdiff_OFDM4T_CCK4T_B[MAX_2G_CHANNEL_NUM] ;
-
-	unsigned char pwrdiff_5G_20BW1S_OFDM1T_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW2S_20BW2S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW3S_20BW3S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_40BW4S_20BW4S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_RSVD_OFDM4T_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW1S_160BW1S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW2S_160BW2S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW3S_160BW3S_B[MAX_5G_DIFF_NUM] ;
-	unsigned char pwrdiff_5G_80BW4S_160BW4S_B[MAX_5G_DIFF_NUM] ;
-
-	unsigned char pwrdiff_20BW1S_OFDM1T_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW2S_20BW2S_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_OFDM2T_CCK2T_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW3S_20BW3S_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_4OFDM3T_CCK3T_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW4S_20BW4S_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_OFDM4T_CCK4T_C[MAX_2G_CHANNEL_NUM];
-
-	unsigned char pwrdiff_5G_20BW1S_OFDM1T_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW2S_20BW2S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW3S_20BW3S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW4S_20BW4S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_RSVD_OFDM4T_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW1S_160BW1S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW2S_160BW2S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW3S_160BW3S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW4S_160BW4S_C[MAX_5G_CHANNEL_NUM];
-
-	unsigned char pwrdiff_20BW1S_OFDM1T_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW2S_20BW2S_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_OFDM2T_CCK2T_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW3S_20BW3S_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_4OFDM3T_CCK3T_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_40BW4S_20BW4S_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrdiff_OFDM4T_CCK4T_D[MAX_2G_CHANNEL_NUM];
-
-	unsigned char pwrdiff_5G_20BW1S_OFDM1T_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW2S_20BW2S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW3S_20BW3S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_40BW4S_20BW4S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_RSVD_OFDM4T_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW1S_160BW1S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW2S_160BW2S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW3S_160BW3S_D[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrdiff_5G_80BW4S_160BW4S_D[MAX_5G_CHANNEL_NUM];
-
-	unsigned char pwrlevelCCK_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrlevelCCK_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrlevelHT40_1S_C[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrlevelHT40_1S_D[MAX_2G_CHANNEL_NUM];
-	unsigned char pwrlevel5GHT40_1S_C[MAX_5G_CHANNEL_NUM];
-	unsigned char pwrlevel5GHT40_1S_D[MAX_5G_CHANNEL_NUM];
-#endif
-} __attribute__((packed));
-
-#if defined(CONFIG_WLAN_HAL_8822BE)
-static unsigned int a604mu_5g_ch_to_group(unsigned int ch)
-{
-	if (ch < 44)       return 0;
-	if (ch < 50)       return 1;
-	if (ch < 60)       return 2;
-	if (ch < 100)      return 3;
-	if (ch < 108)      return 4;
-	if (ch < 116)      return 5;
-	if (ch < 124)      return 6;
-	if (ch < 132)      return 7;
-	if (ch < 140)      return 8;
-	if (ch < 149)      return 9;
-	if (ch < 157)      return 10;
-	if (ch < 165)      return 11;
-	if (ch < 173)      return 12;
-	return 13;
-}
-
-static int realtek_load_8822b_calibration(struct rtl8192cd_priv *priv)
-{
-	static const unsigned char grp_ch[MAX_5G_DIFF_NUM] = {
-		36, 44, 52, 60, 100, 108, 116, 124, 132, 140, 149, 157, 165, 173
-	};
-	struct nvmem_cell *cell;
-	struct device_node *np;
-	struct a604mu_hw_wlan_setting *hw;
-	size_t len;
-	unsigned int i, ch;
-	int ret = 0;
-
-	np = of_find_compatible_node(NULL, NULL, "pci10ec,b822");
-	if (!np)
-		return -ENODEV;
-
-	cell = of_nvmem_cell_get(np, "rtl8197f-calibration");
-	of_node_put(np);
-	if (IS_ERR(cell))
-		return PTR_ERR(cell);
-
-	hw = nvmem_cell_read(cell, &len);
-	nvmem_cell_put(cell);
-	if (IS_ERR(hw))
-		return PTR_ERR(hw);
-
-	if (len != 0x640 || !is_valid_ether_addr(hw->macAddr) ||
-	    hw->xCap >= 0x3f || !hw->Ther || hw->Ther == 0xff) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	for (i = 0; i < MAX_5G_DIFF_NUM; i++) {
-		unsigned int idx = grp_ch[i] - 1;
-		if (!hw->pwrlevel5GHT40_1S_A[idx] || hw->pwrlevel5GHT40_1S_A[idx] > 0x3f ||
-		    !hw->pwrlevel5GHT40_1S_B[idx] || hw->pwrlevel5GHT40_1S_B[idx] > 0x3f) {
-			ret = -EINVAL;
-			goto out;
-		}
-	}
-
-	memcpy(priv->pmib->dot11RFEntry.pwrlevel5GHT40_1S_A,
-	       hw->pwrlevel5GHT40_1S_A, MAX_5G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrlevel5GHT40_1S_B,
-	       hw->pwrlevel5GHT40_1S_B, MAX_5G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiff5GHT40_2S,
-	       hw->pwrdiff5GHT40_2S, MAX_5G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiff5GHT20,
-	       hw->pwrdiff5GHT20, MAX_5G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiff5GOFDM,
-	       hw->pwrdiff5GOFDM, MAX_5G_CHANNEL_NUM);
-
-#ifdef RTK_AC_SUPPORT
-	for (ch = 36; ch <= 177 && (ch - 1) < MAX_5G_CHANNEL_NUM; ch++) {
-		unsigned int g = a604mu_5g_ch_to_group(ch);
-		unsigned int idx = ch - 1;
-		priv->pmib->dot11RFEntry.pwrdiff_5G_20BW1S_OFDM1T_A[idx]  = hw->pwrdiff_5G_20BW1S_OFDM1T_A[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_40BW2S_20BW2S_A[idx]  = hw->pwrdiff_5G_40BW2S_20BW2S_A[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_80BW1S_160BW1S_A[idx] = hw->pwrdiff_5G_80BW1S_160BW1S_A[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_80BW2S_160BW2S_A[idx] = hw->pwrdiff_5G_80BW2S_160BW2S_A[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_20BW1S_OFDM1T_B[idx]  = hw->pwrdiff_5G_20BW1S_OFDM1T_B[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_40BW2S_20BW2S_B[idx]  = hw->pwrdiff_5G_40BW2S_20BW2S_B[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_80BW1S_160BW1S_B[idx] = hw->pwrdiff_5G_80BW1S_160BW1S_B[g];
-		priv->pmib->dot11RFEntry.pwrdiff_5G_80BW2S_160BW2S_B[idx] = hw->pwrdiff_5G_80BW2S_160BW2S_B[g];
-	}
-#endif
-
-	priv->pmib->dot11RFEntry.ther = hw->Ther;
-	if (hw->xCap)
-		priv->pmib->dot11RFEntry.xcap = hw->xCap;
-	priv->pmib->dot11RFEntry.rfe_type = 5;
-	ether_addr_copy(priv->pmib->dot11OperationEntry.hwaddr, hw->macAddr);
-	ether_addr_copy(priv->pmib->dot11Bss.bssid, hw->macAddr);
-	printk(KERN_INFO "rtl8192cd: loaded RTL8822B calibration (mac=%pM xcap=%u thermal=%u rfe=%u ch36=%u/%u)\n",
-	       hw->macAddr, hw->xCap, hw->Ther, priv->pmib->dot11RFEntry.rfe_type,
-	       hw->pwrlevel5GHT40_1S_A[35], hw->pwrlevel5GHT40_1S_B[35]);
-
-out:
-	if (ret)
-		printk(KERN_WARNING "rtl8192cd: invalid RTL8822B calibration data (len=%zu)\n", len);
-	kfree(hw);
-	return ret;
-}
-#endif
-
-static int realtek_load_8197f_calibration(struct rtl8192cd_priv *priv)
-{
-	struct nvmem_cell *cell;
-	struct device_node *np;
-	struct a604mu_hw_wlan_setting *hw;
-	size_t len;
-	int i;
-	int ret = 0;
-
-#if defined(CONFIG_WLAN_HAL_8822BE)
-	if (GET_CHIP_VER(priv) == VERSION_8822B)
-		return realtek_load_8822b_calibration(priv);
-#endif
-	if (GET_CHIP_VER(priv) != VERSION_8197F)
-		return 0;
-
-	np = of_find_compatible_node(NULL, NULL, "realtek,rtl8197f-wifi");
-	if (!np)
-		return -ENODEV;
-
-	cell = of_nvmem_cell_get(np, "calibration");
-	of_node_put(np);
-	if (IS_ERR(cell))
-		return PTR_ERR(cell);
-
-	hw = nvmem_cell_read(cell, &len);
-	nvmem_cell_put(cell);
-	if (IS_ERR(hw))
-		return PTR_ERR(hw);
-
-	if (len != 0x640 || !is_valid_ether_addr(hw->macAddr) ||
-	    hw->xCap >= 0x3f ||
-	    !hw->Ther || hw->Ther == 0xff) {
-		ret = -EINVAL;
-		goto out;
-	}
-
-	for (i = 0; i < MAX_2G_CHANNEL_NUM; i++) {
-		if (!hw->pwrlevelCCK_A[i] || hw->pwrlevelCCK_A[i] > 0x3f ||
-		    !hw->pwrlevelCCK_B[i] || hw->pwrlevelCCK_B[i] > 0x3f ||
-		    !hw->pwrlevelHT40_1S_A[i] || hw->pwrlevelHT40_1S_A[i] > 0x3f ||
-		    !hw->pwrlevelHT40_1S_B[i] || hw->pwrlevelHT40_1S_B[i] > 0x3f) {
-			ret = -EINVAL;
-			goto out;
-		}
-	}
-
-	memcpy(priv->pmib->dot11RFEntry.pwrlevelCCK_A,
-	       hw->pwrlevelCCK_A, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrlevelCCK_B,
-	       hw->pwrlevelCCK_B, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrlevelHT40_1S_A,
-	       hw->pwrlevelHT40_1S_A, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrlevelHT40_1S_B,
-	       hw->pwrlevelHT40_1S_B, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiffHT40_2S,
-	       hw->pwrdiffHT40_2S, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiffHT20,
-	       hw->pwrdiffHT20, MAX_2G_CHANNEL_NUM);
-	memcpy(priv->pmib->dot11RFEntry.pwrdiffOFDM,
-	       hw->pwrdiffOFDM, MAX_2G_CHANNEL_NUM);
-	priv->pmib->dot11RFEntry.ther = hw->Ther;
-	if (hw->xCap)
-		priv->pmib->dot11RFEntry.xcap = hw->xCap;
-	ether_addr_copy(priv->pmib->dot11OperationEntry.hwaddr, hw->macAddr);
-	ether_addr_copy(priv->pmib->dot11Bss.bssid, hw->macAddr);
-	printk(KERN_INFO "rtl8192cd: loaded RTL8197F calibration (mac=%pM xcap=%u thermal=%u)\n",
-	       hw->macAddr, hw->xCap, hw->Ther);
-
-out:
-	if (ret)
-		printk(KERN_WARNING "rtl8192cd: invalid RTL8197F calibration data (len=%zu)\n", len);
-	kfree(hw);
-	return ret;
-}
-#endif
-
 static void MDL_DEVINIT set_mib_default(struct rtl8192cd_priv *priv)
 {
 	unsigned char *p;
@@ -13599,7 +13247,7 @@ static void MDL_DEVINIT set_mib_default(struct rtl8192cd_priv *priv)
 
 #if defined(DOT11D) || defined(DOT11H) || defined(DOT11K)
 	// set countryCode for 11d and 11h
-	strncpy(priv->pmib->dot11dCountry.dot11CountryString, "US", (sizeof(priv->pmib->dot11dCountry.dot11CountryString)-1));
+	strncpy(priv->pmib->dot11dCountry.dot11CountryString, "JP", (sizeof(priv->pmib->dot11dCountry.dot11CountryString)-1));
 	priv->pmib->dot11dCountry.dot11CountryString[sizeof(priv->pmib->dot11dCountry.dot11CountryString)-1] = '\0';
 #endif
 
@@ -14141,6 +13789,10 @@ static void MDL_DEVINIT set_mib_default(struct rtl8192cd_priv *priv)
 		priv->pmib->dot11RFEntry.rfe_type = 5;
 #elif defined(CONFIG_SOC_RFE_TYPE_6)
 		priv->pmib->dot11RFEntry.rfe_type = 6;
+#elif defined(CONFIG_SOC_RFE_TYPE_7)
+		priv->pmib->dot11RFEntry.rfe_type = 7;
+#elif defined(CONFIG_SOC_RFE_TYPE_8)
+		priv->pmib->dot11RFEntry.rfe_type = 8;
 #endif
 		//panic_printk("RFE TYPE =%d\n",priv->pmib->dot11RFEntry.rfe_type);
 	}else if (GET_CHIP_VER(priv) == VERSION_8198F){	
@@ -14494,7 +14146,6 @@ static const struct net_device_ops rtl8192cd_netdev_ops = {
 #endif
         .ndo_get_stats          = rtl8192cd_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = rtl8192cd_start_xmit,
 #if defined(CONFIG_NETDEV_MULTI_TX_QUEUE) && !defined(CONFIG_RTL_TRIBAND_SUPPORT)
         .ndo_select_queue       = rtl8192cd_select_queue,
@@ -14518,7 +14169,6 @@ static const struct net_device_ops rtl8192cd_netdev_ops_usb = {
 #endif
         .ndo_get_stats          = rtl8192cd_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = rtl8192cd_start_xmit,
 #ifdef CONFIG_NETDEV_MULTI_TX_QUEUE
         .ndo_select_queue       = rtl8192cd_select_queue,
@@ -14539,7 +14189,6 @@ static const struct net_device_ops mesh_netdev_ops = {
 #endif
         .ndo_get_stats          = rtl8192cd_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = mesh_start_xmit,
 };
 #endif
@@ -14777,8 +14426,7 @@ int nonCacheRXBDAllocate(struct rtl8192cd_priv *priv,unsigned int rx_dma_size)
 	
 	return SUCCESS;
 #else	
-	/* A604MU: was dma_alloc_coherent(NULL, ...) — oopses on Linux 6.18 */
-	rx_dma_ptr = dma_alloc_coherent(rtl_dma_dev(), rx_dma_size,&(_GET_HAL_DATA(priv)->alloc_desc_rxdma_dmahandle), GFP_ATOMIC);
+	rx_dma_ptr = dma_alloc_coherent(NULL, rx_dma_size,&(_GET_HAL_DATA(priv)->alloc_desc_rxdma_dmahandle), GFP_ATOMIC);
     if (rx_dma_ptr == NULL) {
         panic_printk(KERN_ERR "can't allocate rx descriptior page, abort!\n");
         _GET_HAL_DATA(priv)->desc_dma_rxbuf_len   = 0;
@@ -15280,7 +14928,7 @@ static void disable_G5_rx_drop(unsigned long data) {
 #endif
 	}
 }
-struct rtl_legacy_timer G5_rx_drop_timer;
+struct timer_list G5_rx_drop_timer;
 void init_G5_rx_drop_timer(void) {
 	init_timer(&G5_rx_drop_timer);	
 	G5_rx_drop_timer.function = disable_G5_rx_drop;
@@ -15460,7 +15108,7 @@ void *rtl8192cd_init_one(struct sdio_func *psdio_func, void *ent, struct _device
 	int wds_num;
 	char baseDevName[8];
 #endif
-#if defined(CONFIG_RTK_MESH) || defined(WDS) || defined(EN_EFUSE)
+#if defined(CONFIG_RTK_MESH) || defined(WDS) || defined(EN_EFUSE) || defined(MULTI_MAC_CLONE)
 	int i;
 #endif
 
@@ -17618,12 +17266,8 @@ register_driver:
 		else
 		{
 			priv->dev = dev; 
-			{	/* A604MU: Linux 5.17+ requires eth_hw_addr_set() for dev_addr */
-				u8 a[6];
-				memcpy(a, GET_ROOT(priv)->pmib->dot11Bss.bssid, 6);
-				a[4] = a[4] + 1;
-				rtl_dev_addr_set(dev, a);
-			}
+			memcpy(dev->dev_addr, GET_ROOT(priv)->pmib->dot11Bss.bssid, 6);
+			dev->dev_addr[4] = dev->dev_addr[4] + 1;
 			memcpy(GET_MY_HWADDR, dev->dev_addr, 6);
 			//modlog("realtek_interface_add [%s]",dev->name);
 			realtek_interface_add(priv, rtk, dev->name, NL80211_IFTYPE_STATION, 0, 0);
@@ -17637,12 +17281,10 @@ register_driver:
 #if defined(VAP_MAC_DRV_READ_FLASH)
 		if(read_flash_hw_mac_vap(rtk->vap_mac[vap_idx], vap_idx))
 		{
-			u8 a[6];	/* A604MU: Linux 5.17+ requires eth_hw_addr_set() for dev_addr */
-			memcpy(a, GET_ROOT(priv)->pmib->dot11Bss.bssid, 6);
-			a[5] = a[5] + vap_idx + 1;
-			rtl_dev_addr_set(dev, a);
+			memcpy(dev->dev_addr, GET_ROOT(priv)->pmib->dot11Bss.bssid, 6);
+			dev->dev_addr[5] = dev->dev_addr[5] + vap_idx + 1;
 		} else {
-			rtl_dev_addr_set(dev, (const u8 *)(rtk->vap_mac[vap_idx]));
+			memcpy(dev->dev_addr, rtk->vap_mac[vap_idx], 6);
 		}
 #endif
 		memcpy(GET_MY_HWADDR, dev->dev_addr, 6);
@@ -17894,14 +17536,6 @@ if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
 
 	// set some default value of mib
 	set_mib_default(priv);
-
-#if defined(CONFIG_WLAN_HAL_8197F)
-	/* A604MU: overwrite the MIB defaults with the board's flash RF
-	 * calibration before anything consumes the power tables (same hook
-	 * point as the verified 2026-12-20 build). */
-	if (IS_ROOT_INTERFACE(priv))
-		realtek_load_8197f_calibration(priv);
-#endif
 
 #if defined(RTK_NL80211) && defined(UNIVERSAL_REPEATER)
 	if(IS_VXD_INTERFACE(priv))	
@@ -18508,6 +18142,12 @@ if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
 			 INIT_TIMER_EVENT_ENTRY(&priv->dfs_det_chk_timer_event, rtl8192cd_dfs_det_chk_timer, (unsigned long)priv);
 		}
 #endif
+#endif
+#ifdef CONFIG_AUTO_RF_CAL_WITH_TEMP
+		init_timer(&priv->auto_rf_cal_timer);
+		priv->auto_rf_cal_timer.data = (unsigned long)priv;
+		priv->auto_rf_cal_timer.function = harlrf_auto_cal_by_temp_timer;
+		INIT_WORK(&priv->auto_rf_cal_work, harlrf_auto_cal_by_temp_work);
 #endif
 	}
 	/*---END OF is root---*/
@@ -19336,7 +18976,7 @@ if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
             if (_GET_HAL_DATA(priv)->desc_rxdma_buf) {
 #if 1//def CONFIG_RXBD_UNCACHE_COHERENT
 				if (_GET_HAL_DATA(priv)->alloc_desc_rxdma_addr) {
-					dma_free_coherent(rtl_dma_dev(), _GET_HAL_DATA(priv)->alloc_desc_rxdma_buf_size, _GET_HAL_DATA(priv)->alloc_desc_rxdma_addr, _GET_HAL_DATA(priv)->alloc_desc_rxdma_dmahandle);
+					dma_free_coherent(NULL, _GET_HAL_DATA(priv)->alloc_desc_rxdma_buf_size, _GET_HAL_DATA(priv)->alloc_desc_rxdma_addr, _GET_HAL_DATA(priv)->alloc_desc_rxdma_dmahandle);
 					_GET_HAL_DATA(priv)->alloc_desc_rxdma_addr = NULL;
 				} else
 #endif
@@ -19549,8 +19189,9 @@ static int rtl_pseudo_dev_set_hwaddr(struct net_device *dev, void *addr)
 
 	p = ((struct sockaddr *)addr)->sa_data;
  	local_irq_save(flags);
-	rtl_dev_addr_set(dev, (const u8 *)p);	/* A604MU: 5.17+ */
-	(void)i;
+	for (i = 0; i<MACADDRLEN; ++i) {
+		dev->dev_addr[i] = p[i];
+	}
 	local_irq_restore(flags);
 	return SUCCESS;
 }
@@ -19562,7 +19203,6 @@ static const struct net_device_ops rtl8192cd_rtl_pseudodev_ops = {
         .ndo_set_mac_address    = rtl_pseudo_dev_set_hwaddr,
         .ndo_get_stats          = rtl8192cd_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = rtl8192cd_start_xmit,
 };
 #endif
@@ -19591,7 +19231,7 @@ void rtl_pseudo_dev_init(void* priv)
 	dev->priv = priv;
 	strncpy(dev->name, "port5", sizeof(dev->name)-1);
 	dev->name[sizeof(dev->name)-1] = '\0';
-	rtl_dev_addr_set(dev, (const u8 *)("\x00\xe0\x4c\x81\x86\x86"));
+	memcpy((char*)dev->dev_addr,"\x00\xe0\x4c\x81\x86\x86", MACADDRLEN);
 	if (register_netdev(dev)) {
 		printk(KERN_ERR "register_netdev() wds error!\n");
 	}
@@ -19615,8 +19255,9 @@ static int rtl_passthru_pseudo_dev_set_hwaddr(struct net_device *dev, void *addr
 
 	p = ((struct sockaddr *)addr)->sa_data;
  	local_irq_save(flags);
-	rtl_dev_addr_set(dev, (const u8 *)p);	/* A604MU: 5.17+ */
-	(void)i;
+	for (i = 0; i<MACADDRLEN; ++i) {
+		dev->dev_addr[i] = p[i];
+	}
 	local_irq_restore(flags);
 	return SUCCESS;
 }
@@ -19638,7 +19279,6 @@ static const struct net_device_ops rtl8192cd_pseudodev_ops = {
 #endif
         .ndo_get_stats          = rtl8192cd_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = rtl8192cd_start_xmit,
 };
 #endif
@@ -19692,7 +19332,7 @@ void rtl_passthru_pseudo_dev_init(void *priv)
 	strncpy(dev->name, "pwlan0", (sizeof(dev->name)-1));
 	dev->name[sizeof(dev->name)-1] = '\0';
 
-	rtl_dev_addr_set(dev, (const u8 *)("\x00\xe0\x4c\x81\x96\x96"));
+	memcpy((char*)dev->dev_addr,"\x00\xe0\x4c\x81\x96\x96", MACADDRLEN);
 		
 #ifdef __KERNEL__
 	if (register_netdev(dev)) {
@@ -20126,11 +19766,6 @@ int MDL_INIT __rtl8192cd_init(unsigned long base_addr)
 #endif
 	/*support module insmod rmmod*/
 	int wlan_index=0;
-	/* DIAGNOSTIC (A604MU): raw text anchor for manually symbolizing oops
-	 * addresses (KALLSYMS off; kernel compressed image has only ~90 KB
-	 * slack — too tight). module_base = printed value minus the offset of
-	 * __rtl8192cd_init in the rtl8192cd.ko symtab; then
-	 * oops_addr - module_base = symtab offset. */
 #if defined(CONFIG_RTL8196B)
 	//System identification for CHIP
 	no_ddr_patch = !((REG32(CHIP_OEM_ID)<C_CUT)&(REG32(DDR_SELECT)&&DDR_BOOT));
@@ -20496,14 +20131,6 @@ int MDL_INIT rtl8192cd_init(void)
 
 	gpio_func_ptr_init();
 
-	/* A604MU: platform DMA device for allocations instead of NULL (compat_dma_dev.c) */
-	{
-		extern int rtl_dma_dev_init(void);
-		int dma_rc = rtl_dma_dev_init();
-		if (dma_rc)
-			return dma_rc;
-	}
-
 	modlog("[module_init]");
 	return __rtl8192cd_init(0);
 }
@@ -20625,12 +20252,6 @@ void MDL_EXIT rtl8192cd_exit (void)
 #endif
 
 	gpio_func_ptr_deinit();
-
-	/* A604MU: unregister DMA device last, after all rings are freed */
-	{
-		extern void rtl_dma_dev_exit(void);
-		rtl_dma_dev_exit();
-	}
 }
 #else // not __KERNEL__
 void MDL_EXIT rtl8192cd_exit(void *data)
@@ -21752,7 +21373,6 @@ static const struct net_device_ops rtl8192cd_vdev_ops = {
 #endif
         .ndo_get_stats          = rtl8192cd_vdev_get_stats,
         .ndo_do_ioctl           = rtl8192cd_ioctl,
-        .ndo_siocdevprivate     = rtl8192cd_siocdevprivate, /* A604MU: 5.15+ */
         .ndo_start_xmit         = rtl8192cd_start_xmit,
 };
 #endif
@@ -21783,7 +21403,7 @@ void rtl_wlan_vdev_init(char *ifname, void *priv, char type)
 #endif
 	vdev->priv_flags |= IFF_DOMAIN_VIRTUAL;
 	strcpy(vdev->name, ifname);
-	rtl_dev_addr_set(vdev, (const u8 *)("\x00\xe0\x4c\x81\x96\x96"));
+	memcpy((char*)vdev->dev_addr,"\x00\xe0\x4c\x81\x96\x96", MACADDRLEN);
 
 	//vdev->priv init, only assign key member of rtl8192cd_priv, after all, it's a virtual device
 	vdp->wlan_priv = vdp;

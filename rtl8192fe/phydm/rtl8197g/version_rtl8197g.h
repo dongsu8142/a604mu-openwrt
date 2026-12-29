@@ -28,6 +28,6 @@
   Since 01/Aug/2015, the commit rules will be simplified. You do not need to fill up the version.h anymore, 
   only the maintenance supervisor fills it before formal release.
 */
-#define	RELEASE_DATE_8197G		20211221
+#define	RELEASE_DATE_8197G		20220324
 #define	COMMIT_BY_8197G			"BB_Mark"
-#define	RELEASE_VERSION_8197G	20
+#define	RELEASE_VERSION_8197G	22

@@ -183,9 +183,9 @@ u32 _halrf_get_efuse_tssi_offset_8197g(
 
 	if (channel >= 1 && channel <= 3)
 		offset_index = 3;
-	else if (channel >= 4 && channel <= 9)
+	else if (channel >= 4 && channel <= 8)
 		offset_index = 4;
-	else if (channel >= 10 && channel <= 14)
+	else if (channel >= 9 && channel <= 14)
 		offset_index = 5;
 
 	offset = (u32)tssi->tssi_efuse[path][offset_index];
@@ -650,7 +650,7 @@ void _halrf_driver_flash_to_tssi_de_8197g(
 	struct _hal_rf_ *rf = &dm->rf_table;
 	struct _halrf_tssi_data *tssi = &rf->halrf_tssi_data;
 	struct rtl8192cd_priv *priv = dm->priv;
-	u8 i, offset_index = 0;
+	u8 i, offset_index = 0;// j,
 
 	for (i = 0; i < 14; i++) {
 		if (i == 0)
@@ -976,9 +976,9 @@ void _halrf_tssi_set_de_8197g(
 
 	if (channel >= 1 && channel <= 3)
 		offset_index = 0;
-	else if (channel >= 4 && channel <= 9)
+	else if (channel >= 4 && channel <= 8)
 		offset_index = 1;
-	else if (channel >= 10 && channel <= 14)
+	else if (channel >= 9 && channel <= 14)
 		offset_index = 2;
 
 	for (i = 0; i < MAX_PATH_NUM_8197G; i++) {
@@ -1029,7 +1029,7 @@ void halrf_tssi_set_de_for_tx_verify_8197g(
 	u32 addr_d_bitmask[2] = {0xff000000, 0x3fc00000};
 	u32 addr_cck_d[2] = {R_0x18e8, R_0x1ef0};
 	u32 addr_cck_d_bitmask[2] = {0x01fe0000, 0x0001fe00};
-//	u32 tssi_offest_de, offset_index = 0;
+	//u32 tssi_offest_de, offset_index = 0;
 	s32 tmp, tssi_de_tmp;
 
 #if 0
@@ -1107,7 +1107,7 @@ void halrf_tssi_dck_8197g(
 	u32 bb_reg_backup[13] = {0};
 	u32 backup_num = 13;
 
-//	u32 tssi_setting[2] = {R_0x1830, R_0x4130};
+	//u32 tssi_setting[2] = {R_0x1830, R_0x4130};
 	u32 dc_offset[2] = {R_0x189c, R_0x419c};
 	u32 tssi_counter[2] = {R_0x18a4, R_0x41a4};
 	u32 txchain_clk_gat_en[2] = {R_0x1860, R_0x4160};

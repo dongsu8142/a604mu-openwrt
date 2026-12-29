@@ -289,12 +289,12 @@
 //----------------------------------------------------------------------------
 //       8188E REG_88E_BB_PAD_CTRL bits			(Offset 0x64-66, 24 bits)
 //----------------------------------------------------------------------------
-#define	BB_PAD_CTRL_88E_PAPE_EN			BIT(19)		// PAD "P_LNAON" output enable
-#define	BB_PAD_CTRL_88E_PAPE_DRV			BIT(18)		// PAD "P_LNAON" output value
-#define	BB_PAD_CTRL_88E_LNAON_SR		BIT(17)		// Control SR of PAD "P_LNAON" to control the slew rate
-#define	BB_PAD_CTRL_88E_LNAON_E2		BIT(16)		// Control E2 of PAD "P_LNAON" for its output driving capability
-#define	BB_PAD_CTRL_88E_TRSW_EN			BIT(11)		// PAD "P_TRSWP" and "P_TRSWN" output enable
-#define	BB_PAD_CTRL_88E_TRSW_DRV		BIT(10)		// PADs "P_TRSWP" and "P_TRSWN" outputs values
+#define	BB_PAD_CTRL_88E_PAPE_EN			BIT(19)		// PAD ¡§P_LNAON¡¨ output enable
+#define	BB_PAD_CTRL_88E_PAPE_DRV			BIT(18)		// PAD ¡§P_LNAON¡¨ output value
+#define	BB_PAD_CTRL_88E_LNAON_SR		BIT(17)		// Control SR of PAD ¡§P_LNAON¡¨ to control the slew rate
+#define	BB_PAD_CTRL_88E_LNAON_E2		BIT(16)		// Control E2 of PAD ¡§P_LNAON¡¨ for its output driving capability
+#define	BB_PAD_CTRL_88E_TRSW_EN			BIT(11)		// PAD ¡§P_TRSWP¡¨ and ¡§P_TRSWN¡¨ output enable
+#define	BB_PAD_CTRL_88E_TRSW_DRV		BIT(10)		// PADs ¡§P_TRSWP¡¨ and ¡§P_TRSWN¡¨ outputs values
 
 
 //----------------------------------------------------------------------------
@@ -380,7 +380,7 @@
 //       8188E REG_88E_WATCHDOG bits				(Offset 0x368-369, 16 bits)
 //----------------------------------------------------------------------------
 #define	WATCHDOG_88E_ENABLE					BIT(15)		// Enable lbc timeout watchdog
-#define	WATCHDOG_88E_R_IO_TIMEOUT_FLAG		BIT(14)		// Lbc timeout flag.Write "1" to clear
+#define	WATCHDOG_88E_R_IO_TIMEOUT_FLAG		BIT(14)		// Lbc timeout flag.Write ¡§1¡¨ to clear
 #define	WATCHDOG_88E_RECORD_Mask			0x3FFF		// Time out register address
 
 

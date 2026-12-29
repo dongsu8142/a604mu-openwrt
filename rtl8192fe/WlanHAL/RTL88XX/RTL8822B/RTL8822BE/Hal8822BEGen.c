@@ -107,7 +107,7 @@ hal_Associate_8822BE(
     //Initialization Related
     //
     pHalData->AccessSwapCtrl        = HAL_ACCESS_SWAP_MEM;
-    pHalFunc->InitPONHandler        = (NicInitPONHandler)InitPON88XX;
+    pHalFunc->InitPONHandler        = InitPON88XX;
     pHalFunc->InitMACHandler        = InitMAC88XX;
     pHalFunc->InitFirmwareHandler   = InitMIPSFirmware88XX;
     pHalFunc->InitHCIDMAMemHandler  = InitHCIDMAMem88XX;
@@ -173,7 +173,7 @@ hal_Associate_8822BE(
     pHalFunc->GetShortCutTxBuffSizeHandler  = GetShortCutTxBuffSize88XX_V1;
     pHalFunc->SetShortCutTxBuffSizeHandler  = SetShortCutTxBuffSize88XX_V1;
     pHalFunc->CopyShortCutTxDescHandler     = CopyShortCutTxDesc88XX;
-    pHalFunc->FillShortCutTxHwCtrlHandler   = (NicFillShortCutTxHwCtrlHandler)FillShortCutTxHwCtrl88XX;    
+    pHalFunc->FillShortCutTxHwCtrlHandler   = FillShortCutTxHwCtrl88XX;    
 #if CFG_HAL_HW_TX_SHORTCUT_REUSE_TXDESC            
     pHalFunc->FillHwShortCutTxDescHandler   = FillHwShortCutTxDesc88XX_V1;    
 #endif
@@ -254,17 +254,14 @@ hal_Associate_8822BE(
 #endif
     pHalFunc->SetRsvdPageHandler	        = SetRsvdPage88XX;
     pHalFunc->GetRsvdPageLocHandler	        = GetRsvdPageLoc88XX;
-    pHalFunc->DownloadRsvdPageHandler	    = (NicDownloadRsvdPageHandler)HalGeneralDummy;
+    pHalFunc->DownloadRsvdPageHandler	    = HalGeneralDummy;
     pHalFunc->C2HHandler                    = HalGeneralDummy;
     pHalFunc->C2HPacketHandler              = C2HPacket88XX;    
     pHalFunc->GetTxRPTHandler               = GetTxRPTBuf88XX;
     pHalFunc->SetTxRPTHandler               = SetTxRPTBuf88XX;    
-#if CFG_HAL_ATM_REPORT
-    /* Cast: HalGeneralDummy takes only (priv); the handler type has 7 params.
-     * Same pattern as DownloadRsvdPageHandler above. Exposed now that
-     * CONFIG_WLAN_HAL_8197F turns on ATM_REPORT (8192cd_cfg.h). */
-    pHalFunc->SetATMReportCfgHandler        = (NicSetATMReportCfgHandler)HalGeneralDummy;
-#endif //#if CFG_HAL_ATM_REPORT
+#if CFG_HAL_ATM_REPORT        
+    pHalFunc->SetATMReportCfgHandler        = HalGeneralDummy;
+#endif //#if CFG_HAL_ATM_REPORT       
 #if CFG_HAL_HW_FILL_MACID
     pHalFunc->SetCRC5ToRPTBufferHandler     = SetCRC5ToRPTBuffer88XX;        
 #endif //#if CFG_HAL_HW_FILL_MACID
@@ -1230,7 +1227,7 @@ SetBeamformStatus8822B(
 				PHYDM_DBG(p_dm_odm, DBG_TXBF, "%s, wmac_tx_bar_cnt = %d\n",  __func__, wmac_tx_bar_cnt);
 				PHYDM_DBG(p_dm_odm, DBG_TXBF, "%s, wmac_rx_sta2_ba_ok_cnt = %d\n",  __func__, wmac_rx_sta2_ba_ok_cnt);
 				PHYDM_DBG(p_dm_odm, DBG_TXBF, "%s, mu2su_tx_cnt = %d\n\n\n",  __func__, mu2su_tx_cnt);
-
+				
 				odm_set_bb_reg(p_dm_odm, 0x14D0, BIT20, 1); //reset MU counter
 			}	
 			

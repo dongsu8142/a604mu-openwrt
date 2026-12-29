@@ -74,7 +74,7 @@ void do_iqk_8197g(
 {
 	struct dm_struct *dm = (struct dm_struct *)dm_void;
 	struct dm_iqk_info *iqk = &dm->IQK_info;
-//	boolean is_recovery = (boolean)delta_thermal_index;
+	//boolean is_recovery = (boolean)delta_thermal_index;
 
 	halrf_segment_iqk_trigger(dm, true, iqk->segment_iqk);
 }
@@ -102,7 +102,7 @@ _iqk_btc_wait_indirect_reg_ready_8197g(struct dm_struct *dm)
 static u32
 _iqk_btc_read_indirect_reg_8197g(struct dm_struct *dm, u16 reg_addr)
 {
-//	u32 delay_count = 0;
+	//u32 delay_count = 0;
 
 	/* wait for ready bit before access 0x1700 */
 	_iqk_btc_wait_indirect_reg_ready_8197g(dm);
@@ -466,7 +466,7 @@ void _iqk_afe_setting_8197g(
 	struct dm_struct *dm,
 	boolean do_iqk)
 {
-//	u8 i;
+	//u8 i;
 
 	if (do_iqk) {
 		/*03_8197G_AFE_for_DPK.txt*/
@@ -794,8 +794,8 @@ void _iqk_rfe_setting_8197g(
 void _iqk_setrf_bypath_8197g(
 	struct dm_struct *dm)
 {
-//	u8 path;
-//	u32 tmp;
+	//u8 path;
+	//u32 tmp;
 
 	/*TBD*/
 }
@@ -1048,7 +1048,7 @@ void _iqk_rxk1_setting_8197g(
 	struct dm_struct *dm,
 	u8 path)
 {
-//	struct dm_iqk_info *iqk = &dm->IQK_info;
+	//struct dm_iqk_info *iqk = &dm->IQK_info;
 
 	_iqk_cal_path_off_8197g(dm);
 	odm_write_4byte(dm, 0x1b00, 0x8 | path << 1);	
@@ -1283,11 +1283,11 @@ boolean
 _lok_check_8197g(void *dm_void, u8 path)
 {
 	struct dm_struct *dm = (struct dm_struct *)dm_void;
-//	struct dm_iqk_info *iqk = &dm->IQK_info;
-//	struct _hal_rf_ *rf = &dm->rf_table;
+	//struct dm_iqk_info *iqk = &dm->IQK_info;
+	//struct _hal_rf_ *rf = &dm->rf_table;
 	u32 temp;
 	u8 idac_i, idac_q;
-//	u8 i;
+	//u8 i;
 
 	_iqk_cal_path_off_8197g(dm);
 	odm_write_4byte(dm, 0x1b00, 0x8 | path << 1);	
@@ -1341,13 +1341,13 @@ _lok_one_shot_8197g(
 {
 	struct dm_struct *dm = (struct dm_struct *)dm_void;
 	struct dm_iqk_info *iqk = &dm->IQK_info;
-//	struct _hal_rf_ *rf = &dm->rf_table;
+	//struct _hal_rf_ *rf = &dm->rf_table;
 
-//	u8 delay_count = 0;
+	//u8 delay_count = 0;
 	boolean LOK_notready = false;
-//	u32 temp = 0;
+	//u32 temp = 0;
 	u32 IQK_CMD = 0x0;
-//	u8 idac_i, idac_q;
+	//u8 idac_i, idac_q;
 
 	
 	if (for_rxk) {
@@ -1502,9 +1502,9 @@ _iqk_one_shot_8197g(void *dm_void, u8 path, u8 idx)
 {
 	struct dm_struct *dm = (struct dm_struct *)dm_void;
 	struct dm_iqk_info *iqk = &dm->IQK_info;
-//	u8 delay_count = 0;
+	//u8 delay_count = 0;
 	boolean fail = true;
-//	u32 IQK_CMD = 0x0, tmp;
+	//u32 IQK_CMD = 0x0, tmp;
 
 	if (idx == TXIQK)
 		RF_DBG(dm, DBG_RF_IQK,
@@ -2035,10 +2035,10 @@ u32 _iqk_rximr_selfcheck_8197g(
 {
 	u32 rx_ini_power_H[2], rx_ini_power_L[2]; /*[0]: psd tone; [1]: image tone*/
 	u32 tmp1, tmp2, tmp3, tmp4, tmp5;
-	u32 IQK_CMD;
-	u8 i, count = 0x0;
+	u32 IQK_CMD;//, tmp1bcc;
+	u8 i, count = 0x0;//num_k1, rximr_step,
 	u32 rximr = 0x0;
-//	boolean KFAIL = true;
+	//boolean KFAIL = true;
 
 	struct dm_struct *dm = (struct dm_struct *)dm_void;
 //	struct dm_iqk_info *iqk = &dm->IQK_info;
@@ -2400,7 +2400,7 @@ void phy_iq_calibrate_8197g(
 void _phy_imr_measure_8197g(
 	struct dm_struct *dm)
 {
-//	struct dm_iqk_info *iqk = &dm->IQK_info;
+	//struct dm_iqk_info *iqk = &dm->IQK_info;
 	u32 MAC_backup[MAC_REG_NUM_8197G], BB_backup[BB_REG_NUM_8197G], RF_backup[RF_REG_NUM_8197G][SS_8197G];
 	u32 backup_mac_reg[MAC_REG_NUM_8197G] = {0x520, 0x550};
 	u32 backup_bb_reg[BB_REG_NUM_8197G] = {0x820, 0x824, 0x1c38, 0x1c68, 0x1d60, 0x180c, 0x410c, 0x1c3c};
@@ -2433,7 +2433,7 @@ void do_lok_8197g(
 	void *dm_void)
 {
 	struct dm_struct *dm = (struct dm_struct *)dm_void;	
-//	struct dm_iqk_info *iqk = &dm->IQK_info;	
+	//struct dm_iqk_info *iqk = &dm->IQK_info;	
 	u32 MAC_backup[MAC_REG_NUM_8197G], BB_backup[BB_REG_NUM_8197G], RF_backup[RF_REG_NUM_8197G][SS_8197G];
 	u32 backup_mac_reg[MAC_REG_NUM_8197G] = {0x520, 0x550};
 	u32 backup_bb_reg[BB_REG_NUM_8197G] = {0x820, 0x824, 0x1c38, 0x1c68, 0x1d60, 0x180c, 0x410c, 0x1c3c};

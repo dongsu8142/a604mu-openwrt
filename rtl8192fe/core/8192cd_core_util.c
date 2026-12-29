@@ -2304,7 +2304,7 @@ unsigned int get_sta_encrypt_algthm(struct rtl8192cd_priv *priv, struct stat_inf
 		if (pstat)
 			privacy = pstat->dot11KeyMapping.dot11Privacy;
 		else
-			DEBUG_ERR("pstat == NULL\n");
+			DEBUG_INFO("pstat == NULL\n");
 	}
 		else
 		{
@@ -2716,4 +2716,65 @@ int IS_BCAST2(unsigned char *da)
          return FALSE;
 }
 #endif
+
+u8 a4_l2uf_pkt_check(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo, struct stat_info *pstat)
+{
+	int i = 0;
+	int payload_offset;
+	UINT8	*pframe;
+	unsigned char * dest;
+	unsigned int  	wep_mode;
+	char l2ufHex[][6] = {
+		{0x00, 0x01, 0xaf, 0x81, 0x01, 0x02}, //MTK l2uf
+		{0x00, 0x00, 0xf5, 0x81, 0x80, 0x00}, //QCA l2uf
+		{0x00, 0x01, 0xaf, 0x81, 0x01, 0x00}, //BCM l2uf
+	};
+
+#ifdef A4_STA
+		if(priv->pmib->miscEntry.a4_enable && pfrinfo->to_fr_ds == 3) {
+			dest = GetAddr1Ptr(pframe);
+		}
+		else
+#endif
+			dest = pfrinfo->da;
+
+	if (IS_MCAST(dest)) {
+		// iv, icv and mic are not be used below. Don't care them!
+		wep_mode = get_mcast_encrypt_algthm(priv);
+	} else {
+		wep_mode = get_sta_encrypt_algthm(priv, pstat);
+	}
+
+
+	pframe = get_pframe(pfrinfo);
+	payload_offset = get_hdrlen(priv, pframe);
+
+	if (GetPrivacy(pframe)) {
+#ifdef CONFIG_RTL_WAPI_SUPPORT
+		if ((wep_mode == _WAPI_SMS4_)) {
+			payload_offset += (WAPI_EXT_LEN-WAPI_ALIGNMENT_OFFSET);
+		} else
+#endif
+		if (((wep_mode == _WEP_40_PRIVACY_) || (wep_mode == _WEP_104_PRIVACY_))) {
+			payload_offset += 4;
+		}
+		else if ((wep_mode == _TKIP_PRIVACY_)) {
+			payload_offset += 8;
+		}
+		else if ((wep_mode == _CCMP_PRIVACY_)) {
+			payload_offset += 8;
+
+		}
+	}
+
+	for(i = 0; i < ARRAY_SIZE(l2ufHex); i++)
+	{
+		if(memcmp(pframe + payload_offset, l2ufHex[i], 6) == 0){
+			return _TRUE;
+		}
+	}
+
+	return _FALSE;
+}
+
 

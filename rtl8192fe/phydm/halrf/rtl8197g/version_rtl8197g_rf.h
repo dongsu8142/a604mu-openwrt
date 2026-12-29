@@ -23,4 +23,4 @@
  *
  *****************************************************************************/
 /*RTL8197G RF Parameters*/
-#define	RF_RELEASE_VERSION_8197G	19
+#define	RF_RELEASE_VERSION_8197G	22

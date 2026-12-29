@@ -118,6 +118,24 @@ void
 odm_read_and_config_mp_8197g_phy_reg_pg_8197gmp_type6(struct dm_struct *dm);
 u32 odm_get_version_mp_8197g_phy_reg_pg_8197gmp_type6(void);
 
+/******************************************************************************
+ *                           phy_reg_pg_8197gmp_type7.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_phy_reg_pg_8197gmp_type7(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_phy_reg_pg_8197gmp_type7(void);
+
+/******************************************************************************
+ *                           phy_reg_pg_8197gmp_type8.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_phy_reg_pg_8197gmp_type8(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_phy_reg_pg_8197gmp_type8(void);
+
 #endif
 #endif /* end of HWIMG_SUPPORT*/
 

@@ -353,21 +353,17 @@ HALAPI_PRINT(
  return _TRUE;
 }
 
-/*
- * A604MU: vendor version returned VOID after kmalloc (leaking memory and
- * handing halmac garbage instead of a pointer). Types match halmac 1.6.6.6.
- */
-VOID *
+VOID
 HALAPI_MALLOC(
     IN VOID *pDriver_adapter, 
     IN u32 size
 )
 {
-    return kmalloc(size, GFP_ATOMIC);
+    kmalloc(size, GFP_ATOMIC);    
 }
 
 
-u8
+VOID 
 HALAPI_FREE(
  IN VOID *pDriver_adapter, 
  IN VOID *pBuf, 
@@ -375,11 +371,10 @@ HALAPI_FREE(
 )
 {
     kfree(pBuf);
-    return _TRUE;
 }
 
 
-u8
+VOID
 HALAPI_MEMCPY(
     IN VOID *pDriver_adapter, 
     IN VOID *dest, 
@@ -388,10 +383,9 @@ HALAPI_MEMCPY(
 )
 {
     memcpy(dest,src,size);    
-    return _TRUE;
 }
 
-u8
+VOID
 HALAPI_MEMSET(
     IN VOID *pDriver_adapter, 
     IN VOID *pAddress, 
@@ -400,7 +394,6 @@ HALAPI_MEMSET(
 )
 {
     memset(pAddress,value,size);    
-    return _TRUE;
 }
 VOID
 HALAPI_DELAY_US(
@@ -420,52 +413,47 @@ HALAPI_MSLEEP(
     delay_ms(ms);  
 }
 #endif
-/*
- * A604MU: vendor MUTEX_* macros were broken (INIT never initialized the
- * spinlock, and LOCK/UNLOCK saved IRQ flags into a local variable so UNLOCK
- * restored garbage). halmac uses spinlock_t briefly (efuse_mutex, h2c_seq_mutex);
- * use spin_lock_bh/spin_unlock_bh so flags need not cross call boundaries.
- */
-u8
+VOID
 HALAPI_MUTEX_INIT(
  IN VOID *pDriver_adapter, 
  IN HALMAC_MUTEX *pMutex
 )
 {
-    spin_lock_init(pMutex);
-    return _TRUE;
+    return;
 }    
 
-u8
+VOID
 HALAPI_MUTEX_DEINIT(
  IN VOID *pDriver_adapter, 
  IN HALMAC_MUTEX *pMutex
 )
 {
-    return _TRUE;
+    return;
 }   
 
-u8
+VOID
 HALAPI_MUTEX_LOCK(
  IN VOID *pDriver_adapter, 
  IN HALMAC_MUTEX *pMutex
 )
 {
-    spin_lock_bh(pMutex);
-    return _TRUE;
+    u32 flag;
+    spin_lock_irqsave(pMutex, flag);
 }    
 
-u8
+ 
+
+VOID
 HALAPI_MUTEX_UNLOCK(
  IN VOID *pDriver_adapter, 
  IN HALMAC_MUTEX *pMutex
 )
 {
-    spin_unlock_bh(pMutex);
-    return _TRUE;
+    u32 flag;
+    spin_unlock_irqrestore(pMutex, flag);
 }    
 
-u8
+VOID
 HALAPI_EVENT_INDICATION(
  IN VOID *pDriver_adapter, 
  IN HALMAC_FEATURE_ID feature_id, 
@@ -473,7 +461,7 @@ HALAPI_EVENT_INDICATION(
  IN u8* buf, u32 size
 )
 {
-    return _TRUE;
+    return;
 }
 
 #endif 

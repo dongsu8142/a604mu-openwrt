@@ -3178,9 +3178,64 @@ static void assoc_expire(struct rtl8192cd_priv *priv)
 				    pstat->tpcache_mgt = 0xffff;
 				}
 
+				/* link time execeed protected time, start keep alive check for this station */
+				if ((OPMODE & WIFI_AP_STATE) &&
+					(priv->pmib->dot11StationConfigEntry.fast_leave_thr > 0) &&
+					(pstat->link_time > priv->pmib->dot11StationConfigEntry.alive_check_protect_time))
+				{
+					unsigned int inactive_time = 0;
+
+					/* make sure inactive_time >= 0 */
+					if (pstat->alive_check_start_timestamp == 0 ||
+						pstat->alive_check_start_timestamp < pstat->expire_to)
+					{
+						pstat->alive_check_start_timestamp = pstat->expire_to;
+					}
+
+					inactive_time = pstat->alive_check_start_timestamp - pstat->expire_to;
+
+					/* send a Qos NULL data pkt to pstat */
+					if (inactive_time < priv->pmib->dot11StationConfigEntry.fast_leave_thr)
+					{
+						issue_NullData(priv, pstat);
+					}
+					else
+					{
+						/* all keep alive checking pkts send fail, del this station */
+						if (pstat->tx_conti_fail_cnt >= priv->pmib->dot11StationConfigEntry.fast_leave_thr)
+						{
+							printk("%s: %s kickout sta[%02x:%02x:%02x:%02x:%02x:%02x]\n", __func__, priv->dev->name,
+								pstat->cmn_info.mac_addr[0], pstat->cmn_info.mac_addr[1], pstat->cmn_info.mac_addr[2],
+								pstat->cmn_info.mac_addr[3], pstat->cmn_info.mac_addr[4], pstat->cmn_info.mac_addr[5]);
+							del_station(priv, pstat, DEL_STA_SEND_DEAUTH, _RSON_DEAUTH_STA_LEAVING_);
+						}
+						else
+						{
+							/* not collect enough tx fail pkts for 3 more seconds,
+							 * this is abnormal, restart a new checking round to confirm it
+							 */
+							if (inactive_time > priv->pmib->dot11StationConfigEntry.fast_leave_thr + 3)
+							{
+								pstat->alive_check_start_timestamp = 0;
+							}
+						}
+					}
+				}
+
 				// try 3 times
-				if ((priv->expire_to - pstat->expire_to) >= 120 && (priv->expire_to - pstat->expire_to) < 123) {
-					//panic_printk("[%s %d][%s] send NULL data to check active\n", __FUNCTION__, __LINE__, priv->dev->name);
+				unsigned int check_active = 0;
+				//panic_printk("[%s %d] sta[%pm], state=0x%x\r\n", __FUNCTION__, __LINE__, pstat->cmn_info.mac_addr, pstat->state);
+				if((pstat->state & (WIFI_SLEEP_STATE | WIFI_ASOC_STATE)) != (WIFI_SLEEP_STATE | WIFI_ASOC_STATE))
+				{
+					check_active = (priv->expire_to * 2) / 5;
+				}
+				else
+				{
+					check_active = (priv->expire_to * 9) / 10;
+				}
+				//panic_printk("[%s %d] priv->expire_to=%u,pstat->expire_to=%u,check_active=%u\n", __FUNCTION__, __LINE__,priv->expire_to,pstat->expire_to,check_active);
+				if ((priv->expire_to - pstat->expire_to) >= check_active && (priv->expire_to - pstat->expire_to) < (check_active + 3)) {
+					DRV_RT_TRACE(priv, DRV_DBG_CONN_INFO, DRV_DBG_SERIOUS, "[%s %d][%s] send NULL data to check sta %pm active\n", __FUNCTION__, __LINE__, priv->dev->name, pstat->cmn_info.mac_addr);
 					issue_NullData(priv, pstat);
 				}
 
@@ -3342,9 +3397,8 @@ static void assoc_expire(struct rtl8192cd_priv *priv)
 						}else
 #endif
 						{
-							issue_deauth(priv, pstat->cmn_info.mac_addr, _RSON_DEAUTH_STA_LEAVING_);
 							DRV_RT_TRACE(priv, DRV_DBG_CONN_INFO, DRV_DBG_SERIOUS, "issue_deauth - %pm\n",pstat->cmn_info.mac_addr);
-							free_stainfo(priv, pstat);
+							del_station(priv, pstat, DEL_STA_SEND_DEAUTH, _RSON_DEAUTH_STA_LEAVING_);
 						}
 						goto assoc_loop_end;
 					}
@@ -3955,6 +4009,7 @@ static void assoc_expire(struct rtl8192cd_priv *priv)
 #endif
 			{
 				pstat->expire_to = priv->expire_to;
+				pstat->alive_check_start_timestamp = 0;
 				pstat->cmn_info.dm_ctrl |= STA_DM_CTRL_ACTIVE;
 			}
 
@@ -5403,7 +5458,7 @@ int check_hangup_pci(struct rtl8192cd_priv *priv)
 				}
 			}
 
-#if defined(CONFIG_WLAN_HAL_8812FE)	// was #if 0: enable TX-DMA-hang detector for 8812F
+#if 0//defined(CONFIG_WLAN_HAL_8812FE)
 			if (GET_CHIP_VER(priv) == VERSION_8812F) {
 				if(priv->pshare->tx_dma_status & BIT_TXPKTBUF_REQ_ERR){
 					priv->pshare->tx_dma_status1 |= priv->pshare->tx_dma_status;
@@ -5784,11 +5839,7 @@ int check_hangup_pci(struct rtl8192cd_priv *priv)
 							threshold = 0;
 						#endif
 						if (priv->pshare->beacon_pending_cnt++ >= threshold)
-							; /* DIAGNOSTIC (A604MU bring-up): beacon_hangup = 1;
-							 * The beacon-ok counter fails to advance right after AP start on this
-							 * port (fired ~2.6 s after ifup, 2026-12-23) and the recovery
-							 * rtl8192cd_close() then panics (bogus pointer in ksoftirqd).
-							 * Re-enable once the close path / beacon stats are diagnosed. */
+							beacon_hangup = 1;
 					}
 					else {
 						priv->pshare->beacon_ok_cnt =beacon_ok;
@@ -10856,7 +10907,7 @@ void pe_pwr_state(struct rtl8192cd_priv *priv, struct stat_info *pstat, unsigned
 #if 0//defined(CONFIG_VERIWAVE_CHECK)
 		if((pfrinfo->pktlen+_CRCLNG_)==32){
 			unsigned int crc = 0;
-			crc = rtl_crc32( pframe, pfrinfo->pktlen);
+			crc = crc32( pframe, pfrinfo->pktlen);
 			crc = le32_to_cpu(crc);
 			if(memcmp((void*)&crc, (void*)pframe+pfrinfo->pktlen, 4)){
 				printk("[%s %d] CRC error!!\n", __FUNCTION__, __LINE__);
@@ -11339,7 +11390,7 @@ void pwr_state(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 #endif
 		if((pfrinfo->pktlen+_CRCLNG_)==32){
 			unsigned int crc = 0;
-			crc = rtl_crc32( pframe, pfrinfo->pktlen);
+			crc = crc32( pframe, pfrinfo->pktlen);
 			crc = le32_to_cpu(crc);
 			if(memcmp((void*)&crc, (void*)pframe+pfrinfo->pktlen, 4)){
 				printk("[%s %d] CRC error!!\n", __FUNCTION__, __LINE__);
@@ -11387,12 +11438,9 @@ void pwr_state(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
                     //GET_HAL_INTERFACE(priv)->APPSOffloadMACIDPauseHandler(priv, pstat->cmn_info.aid, 1);
 
 #else
-                    /* Do not sleep MACID: clients with aggressive power-save
-                       (toggling PM every second) caused TX pauses and stalls.
-                       Deliver frames to sleeping clients immediately. */
-                    DEBUG_WARN("%s %d client into ps (MACID sleep OFF) AID = %x \n",__FUNCTION__,__LINE__,REMAP_AID(pstat));
+                    DEBUG_WARN("%s %d client into ps, set MACID sleep AID = %x \n",__FUNCTION__,__LINE__,REMAP_AID(pstat));
                     DEBUG_WARN("Pwr_state jiffies = %lu \n",jiffies);
-                    /* GET_HAL_INTERFACE(priv)->SetMACIDSleepHandler(priv, 1, REMAP_AID(pstat)); */
+                    GET_HAL_INTERFACE(priv)->SetMACIDSleepHandler(priv, 1, REMAP_AID(pstat));
 #endif
 #ifndef STA_AGING_FUNC_OFFLOAD
 					if(pstat->txpause_flag ==0){
@@ -13856,7 +13904,7 @@ static __inline__ unsigned char *update_tim(struct rtl8192cd_priv *priv,
 	        b_calhwqnum = 4;
 	    }
 #endif
-#ifdef MULTI_STA_REFINE
+#if 0 //def MULTI_STA_REFINE
 		if( priv->pshare->paused_sta_num < b_calhwqnum)
 #endif
 		{
@@ -14048,7 +14096,9 @@ static __inline__ unsigned char *update_tim(struct rtl8192cd_priv *priv,
 		pstat = list_entry(plist, struct stat_info, sleep_list);
 		plist = plist->next;
 		set_pvb = 0;
-#if defined(MULTI_STA_REFINE) && defined(SW_TX_QUEUE)
+
+/*fix bug 1092376, when sta in powersave is more than 15(b_calhwqnum = 16), pvb always set to be 1, stations wakeup event dut has not data saved for it*/
+#if 0 // defined(MULTI_STA_REFINE) && defined(SW_TX_QUEUE)
 		if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE && priv->pshare->paused_sta_num >= b_calhwqnum) {
 			set_pvb = 0x01;
 		} else
@@ -15317,11 +15367,6 @@ void update_beacon(struct rtl8192cd_priv *priv)
 		return;
 #endif
 
-#if defined(USE_OUT_SRC) || defined(CONFIG_POWER_SAVE)
-	if ( TRUE == priv->pshare->bScanInProcess )
-		return;
-#endif
-
 #ifdef CONFIG_RTL_OFFLOAD_DRIVER
 	if (OFFLOAD_ENABLE(priv) && priv->beacon_updated)
 		return;
@@ -15716,9 +15761,11 @@ if (priv->pmib->dot11RFEntry.phyBandSelect == PHY_BAND_5G)
 	pbuf = construct_mbo_ie(pbuf, &frlen, assoc_disallow);
 #endif
 
+/*
 	// Realtek proprietary IE
 	if (priv->pshare->rtk_ie_len)
 		pbuf = set_ie(pbuf, _RSN_IE_1_, priv->pshare->rtk_ie_len, priv->pshare->rtk_ie_buf, &frlen);
+*/
 
 	// Customer proprietary IE
 	if (priv->pmib->miscEntry.private_ie_len) {
@@ -15776,6 +15823,13 @@ if (priv->pmib->dot11RFEntry.phyBandSelect == PHY_BAND_5G)
 		frlen += pmib->wscEntry.beacon_ielen;
 	}
 #endif
+
+	if (pmib->tp_ie.ie_len != 0)
+	{
+		memcpy(pbuf, pmib->tp_ie.ie, pmib->tp_ie.ie_len);
+		pbuf += pmib->tp_ie.ie_len;
+		frlen += pmib->tp_ie.ie_len;
+	}
 
 #ifdef HS2_SUPPORT
 	// support hs2 enable, p2p disable
@@ -16599,11 +16653,11 @@ void init_beacon(struct rtl8192cd_priv *priv)
 
     unsigned int	frlen=0;
     unsigned char	*pbuf=(unsigned char *)priv->beaconbuf;
-    unsigned char	*pbssrate=NULL;
-    unsigned int	bssrate_len=0;
+//    unsigned char	*pbssrate=NULL;
+//    unsigned int	bssrate_len=0;
     struct FWtemplate *txfw;
     struct FWtemplate Temptxfw;
-    int ret=0;
+//    int ret=0;
 
     unsigned int rate;
 
@@ -16740,6 +16794,14 @@ void init_beacon(struct rtl8192cd_priv *priv)
 
 	//supported rates...
 
+#ifdef RTK_NL80211
+		/*supported rates for wpa3 r3 use it from hapd*/
+		if(priv->hapd_supp_rates_len){
+			memcpy(pbuf, priv->hapd_supp_rates, priv->hapd_supp_rates_len);
+			pbuf += priv->hapd_supp_rates_len;
+			frlen += priv->hapd_supp_rates_len;
+		}
+#else
 #ifdef P2P_SUPPORT
 	if(rtk_p2p_is_enabled(priv))
 		ret = get_bssrate_set(priv, _SUPPORTED_RATES_NO_CCK_, &pbssrate, &bssrate_len);
@@ -16749,7 +16811,7 @@ void init_beacon(struct rtl8192cd_priv *priv)
 
     if (ret)
         pbuf = set_ie(pbuf, _SUPPORTEDRATES_IE_, bssrate_len, pbssrate, &frlen);
-
+#endif
     //ds parameter set...
     val8 = pmib->dot11RFEntry.dot11channel;
 #if defined(RTK_5G_SUPPORT)
@@ -20884,7 +20946,7 @@ void issue_auth_req(
 	}
 #endif
 
-#ifdef RTK_MULTI_AP
+#if 0
 	if(OPMODE & WIFI_STATION_STATE){
 		if((priv->pmib->multi_ap.multiap_bss_type & BIT(7)) &&
 			(priv->pmib->dot1180211AuthEntry.dot11PrivacyAlgrthm == _NO_PRIVACY_) &&
@@ -21406,6 +21468,12 @@ void issue_asocrsp(struct rtl8192cd_priv *priv, unsigned short status,
 	}
 #endif
 
+	/*RSNXE*/
+	if(priv->rsn_xe_len){
+		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+		pbuf += priv->rsn_xe_len;
+		txinsn.fr_len += priv->rsn_xe_len;
+	}
 #ifdef HAPD_OWE
 	if(pstat->owe_dh_ie_len){
 		log2("include owe_dh_ie");
@@ -21543,9 +21611,12 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
 	struct wifi_mib *pmib;
 	unsigned char	*bssid;
 	UINT8	val8;
+	#ifndef RTK_NL80211
 	unsigned char	*pbssrate=NULL;
-	int 	bssrate_len = 0, fr_len=0;
+	int 	bssrate_len = 0;
 	int ret=0;
+	#endif
+	int 	fr_len=0;
 #ifdef CONFIG_RTK_MESH
 	UINT8 meshiearray[32];	// mesh IE buffer (Max byte is mesh_ie_MeshID)
 #endif
@@ -21631,6 +21702,18 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
 #endif
     pbuf = set_ie(pbuf, _SSID_IE_, ssid_len, ssid, (unsigned int *)&fr_len);
 
+#ifdef RTK_NL80211
+	if(priv->hapd_supp_rates_len){
+		memcpy(pbuf, priv->hapd_supp_rates, priv->hapd_supp_rates_len);
+		pbuf += priv->hapd_supp_rates_len;
+		fr_len += priv->hapd_supp_rates_len;
+	}
+	if(priv->hapd_ext_supp_rates_len){
+		memcpy(pbuf, priv->hapd_ext_supp_rates, priv->hapd_ext_supp_rates_len);
+		pbuf += priv->hapd_ext_supp_rates_len;
+		fr_len += priv->hapd_ext_supp_rates_len;
+	}
+#else
 #ifdef P2P_SUPPORT
 	if(rtk_p2p_is_enabled(priv))
 		ret = get_bssrate_set(priv, _SUPPORTED_RATES_NO_CCK_, &pbssrate, &bssrate_len);
@@ -21638,8 +21721,13 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
 #endif
 		ret = get_bssrate_set(priv, _SUPPORTEDRATES_IE_, &pbssrate, &bssrate_len);
 
-    if (ret)
-        pbuf = set_ie(pbuf, _SUPPORTEDRATES_IE_, bssrate_len, pbssrate, (unsigned int *)&fr_len);
+	if (ret)
+		pbuf = set_ie(pbuf, _SUPPORTEDRATES_IE_, bssrate_len, pbssrate, (unsigned int *)&fr_len);
+
+	/*EXT supported rates*/
+	if (get_bssrate_set(priv, _EXT_SUPPORTEDRATES_IE_, &pbssrate, &bssrate_len))
+		pbuf = set_ie(pbuf, _EXT_SUPPORTEDRATES_IE_ , bssrate_len , pbssrate, (unsigned int *)&fr_len);
+#endif
 
 #ifdef P2P_SUPPORT		// fill DSSET
 	if(rtk_p2p_is_enabled(priv) && (rtk_p2p_chk_role(priv,P2P_DEVICE))&& (rtk_p2p_chk_state(priv,P2P_S_LISTEN) )){
@@ -21690,10 +21778,6 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
             pbuf = set_ie(pbuf, _ERPINFO_IE_ , 1 , &val8, (unsigned int *)&fr_len);
         }
     }
-
-    //EXT supported rates.
-    if (get_bssrate_set(priv, _EXT_SUPPORTEDRATES_IE_, &pbssrate, &bssrate_len))
-        pbuf = set_ie(pbuf, _EXT_SUPPORTEDRATES_IE_ , bssrate_len , pbssrate, (unsigned int *)&fr_len);
 
     #if defined(HS2_SUPPORT) || defined(DOT11K)
     pbuf = construct_BSS_load_ie(priv, pbuf, &fr_len);
@@ -21810,6 +21894,12 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
 		fr_len += pmib->dot11RsnIE.rsnielen;
 	}
 
+	/*RSNXE*/
+	if(priv->rsn_xe_len){
+		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+		pbuf += priv->rsn_xe_len;
+		fr_len += priv->rsn_xe_len;
+	}
 #ifdef WIFI_WMM
 	//Set WMM Parameter Element
 	if (QOS_ENABLE && (is_11b_only != 0xf))
@@ -21966,6 +22056,13 @@ int fill_probe_rsp_content(struct rtl8192cd_priv *priv,
 		}
 	}
 #endif
+
+	if (pmib->tp_ie.ie_len != 0)
+	{
+		memcpy(pbuf, pmib->tp_ie.ie, pmib->tp_ie.ie_len);
+		pbuf += pmib->tp_ie.ie_len;
+		fr_len += pmib->tp_ie.ie_len;
+	}
 
 #ifdef BEACON_VS_IE
 	if(priv->probersp_vsie_idx != 0)
@@ -25489,10 +25586,8 @@ void start_clnt_ss(struct rtl8192cd_priv *priv)
 #endif
 
     //let vxd can do ss under 5G
-#if defined(SWITCH_CHAN) || defined(UNIVERSAL_REPEATER)	/* A604MU: matches field guard */
     if(IS_VXD_INTERFACE(priv) && priv->pmib->wscEntry.wsc_enable)
     	GET_ROOT(priv)->func_backup = GET_ROOT(priv)->pmib->miscEntry.func_off;
-#endif
 #ifdef DFS
     if (!priv->pmib->dot11DFSEntry.disable_DFS && is_DFS_channel(priv, priv->site_survey->ss_channel))
         priv->pmib->dot11DFSEntry.disable_tx = 1;
@@ -26212,12 +26307,10 @@ void rtl8192cd_ss_timer(unsigned long task_priv)
 #endif
 #endif
 
-#ifdef RTK_NL80211	/* A604MU: field and abort_scan label exist only with cfg80211 */
 	if(priv->pshare->rtk_remain_on_channel){
 		P2P_DEBUG("abort ss_timer by rtk_remain_on_channel\n");
 		goto abort_scan;
 	}
-#endif
 #if defined(P2P_SUPPORT) && defined(CONFIG_OPENWRT_SDK)
 	if (!(priv->drv_state & DRV_STATE_OPEN)){
 		P2P_DEBUG("abort ss_timer interface not opened yet\n");
@@ -26590,19 +26683,20 @@ void rtl8192cd_ss_timer(unsigned long task_priv)
     }
     else
 #endif
-    if ((idx == (priv->available_chnl_num - 1) ||
+    if (((idx == (priv->available_chnl_num - 1) && priv->site_survey->defered_ss == 0)||
         ((priv->site_survey->target_channel) && (priv->available_chnl[idx] == priv->site_survey->target_channel)) ||
-		(priv->auto_channel_use_score))&&
+        (priv->auto_channel_use_score))&&
         priv->site_survey->hidden_ap_found != HIDE_AP_FOUND  && loop_flag) {
         loop_finish = 1;
+        if(priv->site_survey->defered_ss) {
+            priv->site_survey->defered_ss--;
+        }
     }
     else {
         if (priv->site_survey->hidden_ap_found != HIDE_AP_FOUND) {
-            #if defined(DFS)
             if(priv->site_survey->defered_ss) {
                 priv->site_survey->defered_ss--;
             } else
-            #endif
             {
 #if defined(CONFIG_RTL_SIMPLE_CONFIG)
 		if(!rtk_sc_is_channel_fixed(priv))
@@ -26632,9 +26726,7 @@ void rtl8192cd_ss_timer(unsigned long task_priv)
 			{
                 priv->site_survey->ss_channel = priv->available_chnl[idx+1];
 			}
-                #if defined(DFS)
-                priv->site_survey->defered_ss = should_defer_ss(priv);
-                #endif
+                priv->site_survey->defered_ss = 1;
             }
 
 			if(priv->pmib->dot11RFEntry.disable_scan_ch14 && priv->site_survey->ss_channel == 14) {
@@ -26859,7 +26951,10 @@ void rtl8192cd_ss_timer(unsigned long task_priv)
                 if (priv->auto_channel_step)        // priv->auto_channel_step = 2
 				{
 					DEBUG_INFO(" Restart Beacon, auto_channel_step=%d\n", priv->auto_channel_step);
-					RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)&~STOP_BCN);
+					if(priv->site_survey->defered_ss != 1)
+					{
+						RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)&~STOP_BCN);
+					}
 					priv->auto_channel_step = 0;
 					goto skip_40M_ss;
 				}
@@ -26975,7 +27070,10 @@ abort_scan:
 						|| (IS_ROOT_INTERFACE(priv) && !timer_pending(&GET_VXD_PRIV(priv)->ss_timer)))
 #endif
                     {
+                        if(priv->site_survey->defered_ss != 1)
+                        {
                             RTL_W8(TXPAUSE, RTL_R8(TXPAUSE) & ~STOP_BCN); 	// Re-enable beacon
+                        }
                     }
 				}
 
@@ -27027,6 +27125,7 @@ abort_scan:
 					if (GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel == 0)
 						GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel = GET_ROOT(priv)->site_survey->original_channel;
 					SwChnl(GET_ROOT(priv), GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel, GET_ROOT(priv)->pshare->offset_2nd_chan);
+					RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)& ~STOP_BCN);
 				}
 			}
             #ifdef UNIVERSAL_REPEATER
@@ -27253,6 +27352,7 @@ abort_scan:
 				{
 					SwBWMode(priv, priv->pshare->CurrentChannelBW, priv->pshare->offset_2nd_chan);
 					SwChnl(priv, priv->pmib->dot11RFEntry.dot11channel, priv->pshare->offset_2nd_chan);
+					RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)& ~STOP_BCN);
 				}
 
 #ifdef AUTO_CHANNEL_TIMEOUT
@@ -27622,10 +27722,8 @@ abort_scan:
         }
         else
         #endif
-#if defined(DFS) && defined (UNIVERSAL_REPEATER)
 		if(IS_ROOT_INTERFACE(priv) ||
 		(IS_VXD_INTERFACE(priv) && !GET_ROOT(priv)->pmib->dot11DFSEntry.CAC_ss_counter))
-#endif
 		{
 	        if(priv->site_survey->defered_ss) {
 	            //STADEBUG("Between B53&B56, stay AP's ch for %d miliseconds\n",priv->pmib->miscEntry.ss_delay);
@@ -27634,27 +27732,19 @@ abort_scan:
 	            if(!rtk_sc_is_channel_fixed(priv))
 	            #endif
 	            {
+				SwBWMode(GET_ROOT(priv), GET_ROOT(priv)->pshare->CurrentChannelBW, GET_ROOT(priv)->pshare->offset_2nd_chan);
+				SwChnl(GET_ROOT(priv), GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel, GET_ROOT(priv)->pshare->offset_2nd_chan);
 				if (!is_DFS_channel(GET_ROOT(priv),GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel))
 					RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)&~STOP_BCN);
 				else
 					RTL_W8(TXPAUSE, RTL_R8(TXPAUSE) | STOP_BCN);
-	                SwBWMode(GET_ROOT(priv), GET_ROOT(priv)->pshare->CurrentChannelBW, GET_ROOT(priv)->pshare->offset_2nd_chan);
-	                SwChnl(GET_ROOT(priv), GET_ROOT(priv)->pmib->dot11RFEntry.dot11channel, GET_ROOT(priv)->pshare->offset_2nd_chan);
 	            }
 	            priv->pmib->dot11DFSEntry.disable_tx = 0;
 
 	        } else
 #endif
 	        {
-#if defined(CONFIG_RTL_SIMPLE_CONFIG)
-	            if(!rtk_sc_is_channel_fixed(priv))
-#endif
-				{
-					if (!is_DFS_channel(priv, priv->site_survey->ss_channel))
-						RTL_W8(TXPAUSE, RTL_R8(TXPAUSE)&~STOP_BCN);
-					else
-						RTL_W8(TXPAUSE, RTL_R8(TXPAUSE) | STOP_BCN);
-				}
+				RTL_W8(TXPAUSE, RTL_R8(TXPAUSE) | STOP_BCN);
 				SwChnl(GET_ROOT(priv), priv->site_survey->ss_channel, priv->pshare->offset_2nd_chan);
 
 	            #ifdef CONFIG_RTL_NEW_AUTOCH
@@ -27849,7 +27939,14 @@ abort_scan:
 					mod_timer(&priv->ss_timer, jiffies + SS_TO);
 				}
 #else
-				mod_timer(&priv->ss_timer, jiffies + SS_TO);
+				if ((priv->site_survey->defered_ss) && (priv->pmib->miscEntry.ss_delay))
+				{
+					mod_timer(&priv->ss_timer, jiffies + RTL_MILISECONDS_TO_JIFFIES(priv->pmib->miscEntry.ss_delay));
+				}
+				else
+				{
+					mod_timer(&priv->ss_timer, jiffies + SS_TO);
+				}
 #endif
 			}
 		}
@@ -29742,7 +29839,7 @@ unsigned int amsduUpperTP(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 		return 3*baseTP;
 	else if(mimo_mode == RF_2T2R)
 		return 2*baseTP;
-	else  // (mimo_mode == RF_1T1R), A604MU: as in driver 4.0.8
+	else if(mimo_mode == RF_1T1R)
 		return baseTP;
 
 }
@@ -29771,7 +29868,7 @@ unsigned int amsduLowerTP(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 		return 3*baseTP;
 	else if(mimo_mode == RF_2T2R)
 		return 2*baseTP;
-	else  // (mimo_mode == RF_1T1R), A604MU: as in driver 4.0.8
+	else if(mimo_mode == RF_1T1R)
 		return baseTP;
 
 }
@@ -30206,6 +30303,56 @@ void set_keymapping_wep(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 }
 #endif
 
+/*l2uf pkt for roaming*/
+int indicate_l2uf(struct rtl8192cd_priv *priv, unsigned char *src)
+{
+	int i = 0;
+	struct sk_buff *skb;
+	struct ethhdr *ehdr;
+
+	char l2ufHex[][6] = {
+		{0x00, 0x01, 0xaf, 0x81, 0x01, 0x02}, //MTK l2uf
+		{0x00, 0x00, 0xf5, 0x81, 0x80, 0x00}, //QCA l2uf
+		{0x00, 0x01, 0xaf, 0x81, 0x01, 0x00}, //BCM l2uf
+	};
+
+	char brocast_mac[ETH_ALEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
+	for (i = 0; i < ARRAY_SIZE(l2ufHex); i++)
+	{
+		skb = rtl_dev_alloc_skb(priv, RX_BUF_LEN, _SKB_RX_, 0);
+		if(!skb)
+		{
+			printk("%s alloc llc pkt failed\n", __func__);
+			return FAIL;
+		}
+
+		memset(skb->data, 0, RX_BUF_LEN);
+		ehdr = (struct ethhdr *)skb->data;
+		skb->dev = priv->dev;
+		//skb->len =  60;
+		skb->pkt_type = PACKET_BROADCAST;
+		skb->from_dev = skb->dev;
+		skb->protocol =  htons(ETH_P_802_2);
+ 		skb_reset_mac_header(skb);
+
+		memcpy(ehdr->h_dest, brocast_mac, ETH_ALEN);
+		memcpy(ehdr->h_source, src, ETH_ALEN);
+		ehdr->h_proto = htons(ETH_ALEN);
+		memcpy(skb->data+14, l2ufHex[i], 6);
+
+		skb_put(skb, 20);
+		skb->data+=14;
+		skb->len-=14;
+		if(netif_rx(skb))
+		{
+			printk("send llc pkt failed\n");
+		}
+
+	}
+
+	return SUCCESS;
+}
 
 /*-----------------------------------------------------------------------------
 OnAssocReg:
@@ -30681,15 +30828,6 @@ if(p != NULL && *(p+_ASOCREQ_RSN_AKM_type_IE_OFFSET_) == DOT11_AuthKeyType_SAE){
 		pstat->useShortPreamble = 1;
 
 	pstat->state |= WIFI_ASOC_STATE;
-
-	/* Install a static HW L2 entry on the CPU port for this STA; otherwise the
-	 * switch may learn it on LAN1 and send unicast traffic out the wire
-	 * (breaking DHCP). Implemented in rtl819x_eth.c. */
-	{
-		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
-						    int add);
-		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 1);
-	}
 
 	if (status != _STATS_SUCCESSFUL_) {
 		DRV_RT_TRACE(priv, DRV_DBG_CONN_INFO, DRV_DBG_SERIOUS, "_STATS_RATE_FAIL_\n");
@@ -31335,6 +31473,9 @@ if(p != NULL && *(p+_ASOCREQ_RSN_AKM_type_IE_OFFSET_) == DOT11_AuthKeyType_SAE){
 					else if(*p == 0x03){ /* found cellular data capabilities attribute */
 						p = p + 3; // skip this attribute
 						len = len - 3;
+					}else{
+						// Unknown/Illegal MBO attribute in association request
+						break;
 					}
 				}
 				break;
@@ -32311,6 +32452,7 @@ OnAssocReqSuccess:
 		general_wlan_IndicateEvent(priv,DOT11_EVENT_ROAMING_STA_INFO_REPORT,pstat);
 #endif
 #endif
+	indicate_l2uf(priv, pstat->cmn_info.mac_addr);
 #ifdef STA_ASSOC_STATISTIC
 //	add_sta_assoc_status(priv, pstat->cmn_info.mac_addr, pfrinfo->rf_info.rssi, status | ((frame_type == WIFI_REASSOCREQ)? 0x500 : 0x200));
 	if(frame_type == WIFI_REASSOCREQ) {
@@ -36489,6 +36631,11 @@ unsigned int issue_assocreq(struct rtl8192cd_priv *priv)
 		}
 	}
 
+	if(priv->rsn_xe_len){
+		memcpy(pbuf, priv->rsn_xe, priv->rsn_xe_len);
+		pbuf += priv->rsn_xe_len;
+		txinsn.fr_len += priv->rsn_xe_len;
+	}
 	if (pmib->dot11SuppReguClassesIE.ielen != 0) {
 		memcpy(pbuf, pmib->dot11SuppReguClassesIE.ie, pmib->dot11SuppReguClassesIE.ielen);
 		//dump_hex("SUPPORTED_REGULATORY_CLASSES_IE", pbuf, pmib->dot11SuppReguClassesIE.ielen);
@@ -37170,15 +37317,18 @@ void clean_for_join(struct rtl8192cd_priv *priv)
 				continue;
 #endif
 #ifdef MULTI_MAC_CLONE
+		if(priv->pmib->ethBrExtInfo.macclone_enable)
 			__del_mclone_addr(priv, priv->pshare->aidarray[i]->station.sa_addr);
-#else
+		else
+#endif
+		{
 			if (asoc_list_del(priv, &priv->pshare->aidarray[i]->station)
 					&& priv->pshare->aidarray[i]->station.expire_to > 0) {
 				cnt_assoc_num(priv, &(priv->pshare->aidarray[i]->station), DECREASE, (char *)__FUNCTION__);
 			}
 			if ((free_stainfo(priv, &(priv->pshare->aidarray[i]->station))) == FALSE)
 				DEBUG_ERR("free station %d fails\n", i);
-#endif
+			}
 		}
 	}
 
@@ -39231,8 +39381,8 @@ unsigned int OnAssocRsp(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 #ifdef RTK_NL80211
 	unsigned char *assocrsp_ie = NULL;
 	int assocrsp_ie_len = 0;
+	unsigned short reason=0;
 #endif
-	unsigned short reason=0;	/* A604MU: needed without cfg80211 (status check below) */
 #if defined(CONFIG_RTL_REPORT_LINK_STATUS) && defined(__ECOS)
 	int if_idx = -1;
 #endif
@@ -39918,14 +40068,14 @@ unsigned int OnAssocRsp(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
 			continue;
 		}
 		priv->pmib->multi_ap.multiap_vlan_id = vlan_id;
-
+#if 0
 		if(priv->pmib->multi_ap.multiap_association_check) {
 			if((priv->pmib->multi_ap.multiap_bss_type & BIT7) && !pstat->multiap_profile) {
 				printk("Target AP is not a Multi AP BSS, assoc reject.\n");
 				goto assoc_rejected;
 			}
 		}
-
+#endif
 	}
 #endif
 
@@ -40438,6 +40588,9 @@ assoc_rejected:
 
 #ifdef RTK_NL80211
 	/*no mater status is zero or non-zero Drv need pass-up connect-result to WPAS under cfg80211 Env*/
+	if(!reason) {
+		reason = WLAN_STATUS_UNSPECIFIED_FAILURE;
+	}
 	event_indicate_cfg80211(priv, GetAddr2Ptr(pframe), CFG80211_CONNECT_RESULT, (unsigned char *)&reason);
 #endif
 
@@ -42172,6 +42325,7 @@ void issue_NullData(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 {
 #ifdef WIFI_WMM
 	unsigned char tempQosControl[2];
+	int ret = 0;
 #endif
 	DECLARE_TXINSN(txinsn);
 
@@ -42239,6 +42393,18 @@ void issue_NullData(struct rtl8192cd_priv *priv, struct stat_info *pstat)
 	memcpy((void *)GetAddr2Ptr((txinsn.phdr)), GET_MY_HWADDR, MACADDRLEN);
 	memcpy((void *)GetAddr3Ptr((txinsn.phdr)), BSSID, MACADDRLEN);
 
+#if defined(WIFI_WMM)
+	ret = check_dz_mgmt(priv, pstat, &txinsn);
+	if (ret < 0)
+	{
+		goto send_qos_null_fail;
+	}
+	else if (ret == 1)
+	{
+		return;
+	}
+	else
+#endif
 	if ((rtl8192cd_firetx(priv, &txinsn)) == SUCCESS) {
 		//panic_printk("[%s %d][%s] send QOS NULL data success\n", __FUNCTION__, __LINE__, priv->dev->name);
 		return;

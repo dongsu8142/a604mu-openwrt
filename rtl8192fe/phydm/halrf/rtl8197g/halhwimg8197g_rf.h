@@ -38,6 +38,8 @@
  * #define CONFIG_8197G_TYPE4_DRV_DIS
  * #define CONFIG_8197G_TYPE5_DRV_DIS
  * #define CONFIG_8197G_TYPE6_DRV_DIS
+ * #define CONFIG_8197G_TYPE7_DRV_DIS
+ * #define CONFIG_8197G_TYPE8_DRV_DIS
  * #define CONFIG_8197G_8197GMP_TYPE0_DRV_DIS
  * #define CONFIG_8197G_8197GMP_TYPE1_DRV_DIS
  * #define CONFIG_8197G_8197GMP_TYPE2_DRV_DIS
@@ -45,6 +47,8 @@
  * #define CONFIG_8197G_8197GMP_TYPE4_DRV_DIS
  * #define CONFIG_8197G_8197GMP_TYPE5_DRV_DIS
  * #define CONFIG_8197G_8197GMP_TYPE6_DRV_DIS
+ * #define CONFIG_8197G_8197GMP_TYPE7_DRV_DIS
+ * #define CONFIG_8197G_8197GMP_TYPE8_DRV_DIS
  */
 
 #define CONFIG_8197G
@@ -87,6 +91,16 @@
     #undef CONFIG_8197G_TYPE6
 #endif
 
+#define CONFIG_8197G_TYPE7
+#ifdef CONFIG_8197G_TYPE7_DRV_DIS
+    #undef CONFIG_8197G_TYPE7
+#endif
+
+#define CONFIG_8197G_TYPE8
+#ifdef CONFIG_8197G_TYPE8_DRV_DIS
+    #undef CONFIG_8197G_TYPE8
+#endif
+
 #define CONFIG_8197G_8197GMP_TYPE0
 #ifdef CONFIG_8197G_8197GMP_TYPE0_DRV_DIS
     #undef CONFIG_8197G_8197GMP_TYPE0
@@ -120,6 +134,16 @@
 #define CONFIG_8197G_8197GMP_TYPE6
 #ifdef CONFIG_8197G_8197GMP_TYPE6_DRV_DIS
     #undef CONFIG_8197G_8197GMP_TYPE6
+#endif
+
+#define CONFIG_8197G_8197GMP_TYPE7
+#ifdef CONFIG_8197G_8197GMP_TYPE7_DRV_DIS
+    #undef CONFIG_8197G_8197GMP_TYPE7
+#endif
+
+#define CONFIG_8197G_8197GMP_TYPE8
+#ifdef CONFIG_8197G_8197GMP_TYPE8_DRV_DIS
+    #undef CONFIG_8197G_8197GMP_TYPE8
 #endif
 
 /******************************************************************************
@@ -213,6 +237,24 @@ odm_read_and_config_mp_8197g_txpowertrack_type6(struct dm_struct *dm);
 u32 odm_get_version_mp_8197g_txpowertrack_type6(void);
 
 /******************************************************************************
+ *                           txpowertrack_type7.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_txpowertrack_type7(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_txpowertrack_type7(void);
+
+/******************************************************************************
+ *                           txpowertrack_type8.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_txpowertrack_type8(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_txpowertrack_type8(void);
+
+/******************************************************************************
  *                           txpwr_lmt.TXT
  ******************************************************************************/
 
@@ -283,6 +325,24 @@ u32 odm_get_version_mp_8197g_txpwr_lmt_8197gmp_type5(void);
 void
 odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type6(struct dm_struct *dm);
 u32 odm_get_version_mp_8197g_txpwr_lmt_8197gmp_type6(void);
+
+/******************************************************************************
+ *                           txpwr_lmt_8197gmp_type7.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type7(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_txpwr_lmt_8197gmp_type7(void);
+
+/******************************************************************************
+ *                           txpwr_lmt_8197gmp_type8.TXT
+ ******************************************************************************/
+
+/* tc: Test Chip, mp: mp Chip*/
+void
+odm_read_and_config_mp_8197g_txpwr_lmt_8197gmp_type8(struct dm_struct *dm);
+u32 odm_get_version_mp_8197g_txpwr_lmt_8197gmp_type8(void);
 
 #endif
 #endif /* end of HWIMG_SUPPORT*/
