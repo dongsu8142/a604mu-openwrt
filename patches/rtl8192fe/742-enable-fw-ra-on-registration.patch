@@ -1,0 +1,18 @@
+--- a/drivers/net/wireless/rtl8192fe/8192cd_util.c
++++ b/drivers/net/wireless/rtl8192fe/8192cd_util.c
+@@ -1612,6 +1612,15 @@
+ #endif
+ 
+ 
++	/* init_stainfo() sets disable_ra/disable_pt=1 as a "not yet
++	   registered" sentinel, and only update_remapAid() clears them.
++	   Its callers are all CONFIG_RTL_88E_SUPPORT-guarded, so HAL chips
++	   (RTL8822BE/RTL8197F) would send dis_ra=1 in every RA mask H2C
++	   and firmware rate adaptation would never be enabled. Clear
++	   them here, at registration, for every chip. */
++	pstat->cmn_info.ra_info.disable_ra = 0;
++	pstat->cmn_info.ra_info.disable_pt = 0;
++
+ 	phydm_ra_registed(ODMPTR, pstat->cmn_info.mac_id, pstat->rssi);
+ 	
+ }
