@@ -4,7 +4,7 @@
 # Includes:
 #   - OpenWrt main (Linux 6.18.68) + LuCI (luci-light)
 #   - Feeds pinned to feeds.lock (reproducible builds)
-#   - Realtek rtl8192fe 3.8.0 unified Wi-Fi driver (2.4G RTL8197FN + 5G RTL8822BE
+#   - Realtek rtl8192cd 4.0.8.5 unified Wi-Fi driver (2.4G RTL8197FN + 5G RTL8822BE
 #     with flash RF calibration and 802.11ac Wave 2 DL MU-MIMO)
 #   - Internal 5-port 10/100 switch as Linux DSA (eth0 conduit, wan/lan1-lan4),
 #     hardware IRQ mode, and CPUIISR PKTHDR_RUNOUT clear fix
@@ -226,27 +226,27 @@ run_in_build '
 	fi
 '
 
-echo "== adding rtl8192fe vendor Wi-Fi driver (RTL8197FN 2.4G + RTL8822BE 5G, in-tree)"
+echo "== adding rtl8192cd vendor Wi-Fi driver (RTL8197FN 2.4G + RTL8822BE 5G, in-tree)"
 run_in_build '
 	set -e
 	rm -rf "$WORK_DIR/openwrt/package/kernel/rtl8192cd"
 	mkdir -p "$WORK_DIR/openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless"
 '
-copy_to_build "$PORT_DIR/rtl8192fe" "a604mu-port/rtl8192fe"
-copy_to_build "$PORT_DIR/tools/prepare_rtl8192fe.py" "a604mu-port/prepare_rtl8192fe.py"
+copy_to_build "$PORT_DIR/rtl8192cd" "a604mu-port/rtl8192cd"
+copy_to_build "$PORT_DIR/tools/prepare_rtl8192cd.py" "a604mu-port/prepare_rtl8192cd.py"
 run_in_build '
-	python3 "$WORK_DIR/a604mu-port/prepare_rtl8192fe.py" "$WORK_DIR/a604mu-port" \
-		"$WORK_DIR/openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless/rtl8192fe"
+	python3 "$WORK_DIR/a604mu-port/prepare_rtl8192cd.py" "$WORK_DIR/a604mu-port" \
+		"$WORK_DIR/openwrt/target/linux/rtl819x/files-6.18/drivers/net/wireless/rtl8192cd"
 '
 # OpenWrt applies the numbered patches to its kernel build tree.
-for driver_patch in "$PORT_DIR"/patches/rtl8192fe/[0-9][0-9][0-9]-*.patch; do
+for driver_patch in "$PORT_DIR"/patches/rtl8192cd/[0-9][0-9][0-9]-*.patch; do
 	copy_to_build "$driver_patch" "openwrt/target/linux/rtl819x/patches-6.18/${driver_patch##*/}"
 done
 copy_to_build "$PORT_DIR/files/target/linux/rtl819x/modules.mk" "openwrt/target/linux/rtl819x/modules.mk"
 run_in_build '
 	set -e
 	F="$WORK_DIR/openwrt/target/linux/rtl819x/rtl8197f/config-6.18"
-	grep -q "^CONFIG_RTL8192FE_A604MU=" "$F" || echo "CONFIG_RTL8192FE_A604MU=m" >> "$F"
+	grep -q "^CONFIG_RTL8192CD_A604MU=" "$F" || echo "CONFIG_RTL8192CD_A604MU=m" >> "$F"
 '
 
 echo "== configuring"
@@ -280,6 +280,8 @@ run_make_in_build "cd \"\$WORK_DIR/openwrt\" && make -j$JOBS"
 echo "== collecting and verifying images"
 run_in_build '
 	cd "$WORK_DIR/openwrt" &&
+	python3 "$WORK_DIR/a604mu-port/prepare_rtl8192cd.py" --verify-module \
+		"$WORK_DIR/a604mu-port" build_dir/target-*/root-rtl819x/lib/modules/*/rtl8192cd.ko &&
 	staging_dir/host/bin/fwtool -i /dev/null bin/targets/rtl819x/rtl8197f/openwrt-rtl819x-rtl8197f-iptime_a604mu-squashfs-sysupgrade.bin
 '
 mkdir -p "$PORT_DIR/images"

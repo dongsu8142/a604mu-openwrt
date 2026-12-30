@@ -5,7 +5,7 @@
 [ "$(board_name)" = "iptime,a604mu" ] || exit 0
 
 # A604MU: 64MB RAM. OpenWrt's default min_free_kbytes for the >32MB class is
-# 8192 (with watermark boost that puts wm_min near 16MB), and the rtl8192fe
+# 8192 (with watermark boost that puts wm_min near 16MB), and the rtl8192cd
 # dual-radio driver (2.4G RTL8197F + 5G RTL8822BE) pushes free memory below
 # that during init — observed 2026-12-22: OOM killer took insmod and netifd.
 # 4096 verified on device 2026-12-23: both radios init, APs come up.

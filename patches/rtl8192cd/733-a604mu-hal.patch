@@ -1,0 +1,568 @@
+Adapt HAL callbacks, interface restarts and RF setup to the A604MU.
+
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/HalCommon.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/HalCommon.c
+@@ -789,8 +789,8 @@ CheckAddrRange(
+         hiAddr  = lowAddr + sizeof(TX_BUFFER_DESCRIPTOR);            
+     } else if (type == 1) {
+         // TX DESC
+-        lowAddr = HAL_VIRT_TO_BUS(txDescBaseAddr[qNum] + offset * sizeof(TX_DESC_88XX));
+-        hiAddr  = HAL_VIRT_TO_BUS(lowAddr + sizeof(TX_DESC_88XX));        
++        lowAddr = HAL_VIRT_TO_BUS((void *)(txDescBaseAddr[qNum] + offset * sizeof(TX_DESC_88XX)));
++        hiAddr  = lowAddr + sizeof(TX_DESC_88XX);        
+     } else if (type == 2) {    
+         // RXBD
+         lowAddr = rxBaseAddr[qNum] + offset * sizeof(RX_BUFFER_DESCRIPTOR);
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/HalMacAPI.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/HalMacAPI.c
+@@ -363,7 +363,7 @@ HALAPI_MALLOC(
+ }
+ 
+ 
+-VOID 
++u8
+ HALAPI_FREE(
+  IN VOID *pDriver_adapter, 
+  IN VOID *pBuf, 
+@@ -371,10 +371,11 @@ HALAPI_FREE(
+ )
+ {
+     kfree(pBuf);
++    return _TRUE;
+ }
+ 
+ 
+-VOID
++u8
+ HALAPI_MEMCPY(
+     IN VOID *pDriver_adapter, 
+     IN VOID *dest, 
+@@ -383,9 +384,10 @@ HALAPI_MEMCPY(
+ )
+ {
+     memcpy(dest,src,size);    
++    return _TRUE;
+ }
+ 
+-VOID
++u8
+ HALAPI_MEMSET(
+     IN VOID *pDriver_adapter, 
+     IN VOID *pAddress, 
+@@ -394,6 +396,7 @@ HALAPI_MEMSET(
+ )
+ {
+     memset(pAddress,value,size);    
++    return _TRUE;
+ }
+ VOID
+ HALAPI_DELAY_US(
+@@ -413,47 +416,52 @@ HALAPI_MSLEEP(
+     delay_ms(ms);  
+ }
+ #endif
+-VOID
++/*
++ * A604MU: vendor MUTEX_* macros were broken (INIT never initialized the
++ * spinlock, and LOCK/UNLOCK saved IRQ flags into a local variable so UNLOCK
++ * restored garbage). halmac uses spinlock_t briefly (efuse_mutex, h2c_seq_mutex);
++ * use spin_lock_bh/spin_unlock_bh so flags need not cross call boundaries.
++ */
++u8
+ HALAPI_MUTEX_INIT(
+  IN VOID *pDriver_adapter, 
+  IN HALMAC_MUTEX *pMutex
+ )
+ {
+-    return;
++    spin_lock_init(pMutex);
++    return _TRUE;
+ }    
+ 
+-VOID
++u8
+ HALAPI_MUTEX_DEINIT(
+  IN VOID *pDriver_adapter, 
+  IN HALMAC_MUTEX *pMutex
+ )
+ {
+-    return;
++    return _TRUE;
+ }   
+ 
+-VOID
++u8
+ HALAPI_MUTEX_LOCK(
+  IN VOID *pDriver_adapter, 
+  IN HALMAC_MUTEX *pMutex
+ )
+ {
+-    u32 flag;
+-    spin_lock_irqsave(pMutex, flag);
++    spin_lock_bh(pMutex);
++    return _TRUE;
+ }    
+ 
+- 
+-
+-VOID
++u8
+ HALAPI_MUTEX_UNLOCK(
+  IN VOID *pDriver_adapter, 
+  IN HALMAC_MUTEX *pMutex
+ )
+ {
+-    u32 flag;
+-    spin_unlock_irqrestore(pMutex, flag);
++    spin_unlock_bh(pMutex);
++    return _TRUE;
+ }    
+ 
+-VOID
++u8
+ HALAPI_EVENT_INDICATION(
+  IN VOID *pDriver_adapter, 
+  IN HALMAC_FEATURE_ID feature_id, 
+@@ -461,7 +469,7 @@ HALAPI_EVENT_INDICATION(
+  IN u8* buf, u32 size
+ )
+ {
+-    return;
++    return _TRUE;
+ }
+ 
+ #endif 
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/HalMacAPI.h
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/HalMacAPI.h
+@@ -44,16 +44,16 @@ VOID HALAPI_SDIO_CMD53_WRITE_16(VOID *pDriver_adapter, u32 offset, u16 value);
+ VOID HALAPI_SDIO_CMD53_WRITE_32(VOID *pDriver_adapter, u32 offset, u32 value);
+ u8 HALAPI_PRINT(VOID *pDriver_adapter,u32 msg_type,u8 msg_level,s8* lpszFormat,...);
+ VOID* HALAPI_MALLOC(VOID *pDriver_adapter,u32 ms);
+-VOID HALAPI_FREE(VOID *pDriver_adapter,VOID *pBuf,u32 size);
+-VOID HALAPI_MEMCPY(VOID *pDriver_adapter,VOID *dest,VOID *src,u32 size);
+-VOID HALAPI_MEMSET(VOID *pDriver_adapter,VOID *pAddress,u8 value,u32 size);
++u8 HALAPI_FREE(VOID *pDriver_adapter,VOID *pBuf,u32 size);
++u8 HALAPI_MEMCPY(VOID *pDriver_adapter,VOID *dest,VOID *src,u32 size);
++u8 HALAPI_MEMSET(VOID *pDriver_adapter,VOID *pAddress,u8 value,u32 size);
+ VOID HALAPI_DELAY_US(VOID *pDriver_adapter,u32 us);
+ VOID HALAPI_MSLEEP(VOID *pDriver_adapter,u32 ms);
+-VOID HALAPI_MUTEX_INIT(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);   
+-VOID HALAPI_MUTEX_DEINIT(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);
+-VOID HALAPI_MUTEX_LOCK(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex); 
+-VOID HALAPI_MUTEX_UNLOCK(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);   
+-VOID HALAPI_EVENT_INDICATION(VOID *pDriver_adapter,HALMAC_FEATURE_ID feature_id,HALMAC_CMD_PROCESS_STATUS process_status,u8* buf, u32 size);
++u8 HALAPI_MUTEX_INIT(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);   
++u8 HALAPI_MUTEX_DEINIT(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);
++u8 HALAPI_MUTEX_LOCK(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex); 
++u8 HALAPI_MUTEX_UNLOCK(VOID *pDriver_adapter,HALMAC_MUTEX *pMutex);   
++u8 HALAPI_EVENT_INDICATION(VOID *pDriver_adapter,HALMAC_FEATURE_ID feature_id,HALMAC_CMD_PROCESS_STATUS process_status,u8* buf, u32 size);
+ 
+ 
+ 
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXFirmware.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXFirmware.c
+@@ -4006,22 +4006,19 @@ C2HCCXRptHandler88XX(
+ )
+ {
+ 	unsigned int tmp = 0;
+-	unsigned int *ptmp;
+ 	unsigned int mac_id, sw_define, tx_state = 0xff;
+ 	unsigned char Idx;
+ 	
+-	if((CmdLen-2) != 0x10)
+-		panic_printk("C2H CCX RPT LEN Invalid\n");
++	if (CmdLen < 2 + 2 * sizeof(tmp))
++		return;
+ 	
+-	ptmp = CmdBuf + 2;
+-	tmp = *ptmp;
++	memcpy(&tmp, CmdBuf + 2, sizeof(tmp));
+ 	tmp = le32_to_cpu(tmp);
+ 
+ 	mac_id = output_value_32(tmp, 16, 22);
+ 
+ 
+-	ptmp += 1;
+-	tmp = *ptmp;
++	memcpy(&tmp, CmdBuf + 2 + sizeof(tmp), sizeof(tmp));
+ 	tmp = le32_to_cpu(tmp);
+ 
+ 	sw_define = output_value_32(tmp, 16, 23);
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXGen.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXGen.c
+@@ -3578,7 +3578,7 @@ GetHwReg88XX(
+ 					*((pu4Byte)(val)) = (u4Byte)(data_TXPWR_LMT_8822Cmp_end - data_TXPWR_LMT_8822Cmp_start);
+ 				}
+ 			}				
+-		}
++		/* A604MU: removed stray vendor '}' (TXPWR_LMT_8812F branch failed to compile) */
+ #endif
+ #endif
+ 
+@@ -3717,7 +3717,7 @@ GetHwReg88XX(
+ 					*((pu4Byte)(val)) = (u4Byte)(data_TXPWR_LMT_8814Amp_end - data_TXPWR_LMT_8814Amp_start);
+ 				}
+ 			}
+-		}
++		/* A604MU: same stray vendor '}' as in POWERLIMITFILE_START */
+ #endif
+ #endif
+ 	}
+@@ -8192,7 +8192,7 @@ InitMAC88XX(
+             printk("halmac_cfg_rx_aggregation OK\n");                                
+         }   
+ 
+-        if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(pu1Byte)Adapter->dev->dev_addr)||
++		if (HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_mac_addr(Adapter->pHalmac_adapter,0,(union halmac_wlan_addr *)Adapter->dev->dev_addr)||
+             HALMAC_RET_SUCCESS != GET_MACHALAPI_INTERFACE(Adapter)->halmac_cfg_operation_mode(Adapter->pHalmac_adapter,HALMAC_WIRELESS_MODE_AC)) 
+         {
+             panic_printk("halmac_init_mac_cfg Failed\n");
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXPhyCfg.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXPhyCfg.c
+@@ -771,7 +771,9 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
+ 			if(GET_CHIP_VER(Adapter) == VERSION_8814B)
+ 				phydm_write_txagc_1byte_8814b((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8814b((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0),lmt_pg_idx_ht3s),rate);
+ #endif
+-#if IS_RTL8812F_SERIES
++/* A604MU: 8812F is 2T2R without 3-stream rates (MCS16-23), and
++ * txpwr_lmt_HT3S/lmt_pg_idx_ht3s are only declared for 3-4 stream chips. */
++#if IS_RTL8812F_SERIES && (defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE))
+ 			if(GET_CHIP_VER(Adapter) == VERSION_8812F) {
+ 				if (Adapter->pmib->dot11RFEntry.tssi_enable)
+ 					phydm_write_txagc_1byte_8812f((&(Adapter->pshare->_dmODM)), POWER_MIN_CHECK((Adapter->pshare->tgpwr_HT1S_NEW + (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)), Adapter->pshare->txpwr_lmt_HT3S) - tssi_lmt, rate);
+@@ -791,7 +793,8 @@ void TxLMT_OFDM_Jaguar_NEW(IN  HAL_PADAPTER	Adapter)
+ 			if(GET_CHIP_VER(Adapter) == VERSION_8814B)
+ 				phydm_write_txagc_1byte_8814b((&(Adapter->pshare->_dmODM)),config_phydm_read_txagc_diff_8814b((&(Adapter->pshare->_dmODM)),rate)-(unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)+POWER_MIN_CHECK((unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0),lmt_pg_idx_ht4s),rate);
+ #endif
+-#if IS_RTL8812F_SERIES
++/* A604MU: same for 4-stream rates (MCS24-31), absent on 8812F */
++#if IS_RTL8812F_SERIES && (defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE))
+ 			if(GET_CHIP_VER(Adapter) == VERSION_8812F) {
+ 				if (Adapter->pmib->dot11RFEntry.tssi_enable)
+ 					phydm_write_txagc_1byte_8812f((&(Adapter->pshare->_dmODM)), POWER_MIN_CHECK((Adapter->pshare->tgpwr_HT1S_NEW + (unsigned char)*(pTxAgcOffset+rate-TX_AGC_HT_NSS1_MCS0)), Adapter->pshare->txpwr_lmt_HT4S) - tssi_lmt, rate);
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXRxDesc.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXRxDesc.c
+@@ -337,7 +337,7 @@ PrepareRXBD88XX_V1(
+         }
+         else
+ #endif                 
+-        HAL_RTL_W32(RXBD_Reg[q_num], _GET_HAL_DATA(Adapter)->desc_phy_rxdma_buf);
++        HAL_RTL_W32(RXBD_Reg[q_num], (u4Byte)_GET_HAL_DATA(Adapter)->desc_phy_rxdma_buf);
+ 
+ //        HAL_RTL_W32(RXBD_Reg[q_num], \
+ //                        HAL_VIRT_TO_BUS1(Adapter, (PVOID)_GET_HAL_DATA(Adapter)->rxbdBuf_phy_addr, \
+@@ -692,7 +692,7 @@ PrepareRXBD88XX(
+ 
+ #ifdef NEW_BUUFER_ALLOCATION
+ 
+-        HAL_RTL_W32(RXBD_Reg[q_num], _GET_HAL_DATA(Adapter)->desc_phy_rxdma_buf);
++        HAL_RTL_W32(RXBD_Reg[q_num], (u4Byte)_GET_HAL_DATA(Adapter)->desc_phy_rxdma_buf);
+ 
+ #else
+ 
+@@ -845,7 +845,7 @@ UpdateRXBDInfo88XX(
+ 
+ #ifdef TRXBD_CACHABLE_REGION
+ #ifndef CONFIG_RXBD_UNCACHE_COHERENT
+-    rtl_cache_sync_wback(Adapter,(prx_dma->rx_queue[queueIndex].pRXBD_head + rxbd_idx),sizeof(RX_BUFFER_DESCRIPTOR), HAL_PCI_DMA_TODEVICE);
++    rtl_cache_sync_wback(Adapter,(unsigned long)(prx_dma->rx_queue[queueIndex].pRXBD_head + rxbd_idx),sizeof(RX_BUFFER_DESCRIPTOR), HAL_PCI_DMA_TODEVICE);
+ #endif
+    // _dma_cache_wback((unsigned long)((PVOID)(prx_dma->rx_queue[queueIndex].pRXBD_head + rxbd_idx)-CONFIG_LUNA_SLAVE_PHYMEM_OFFSET), sizeof(RX_BUFFER_DESCRIPTOR));
+    // _dma_cache_inv((unsigned long)((PVOID)(prx_dma->rx_queue[queueIndex].pRXBD_head + rxbd_idx)-CONFIG_LUNA_SLAVE_PHYMEM_OFFSET), sizeof(RX_BUFFER_DESCRIPTOR));
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXTxDesc.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXTxDesc.c
+@@ -825,10 +825,10 @@ if(IS_SUPPORT_TX_AMSDU(Adapter)){
+     pdesc_dma_buf_amsdu = (pu1Byte)(_GET_HAL_DATA(Adapter)->desc_dma_buf_virt_amsdu);
+ 
+     // BK, BE, VI, VO
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = pdesc_dma_buf_amsdu;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)pdesc_dma_buf_amsdu;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[1] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[0] + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[2] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[1] + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[3] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[2] + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;    
+@@ -933,7 +933,7 @@ original:
+ 		if(TXBD_RWPtr_Reg[q_num])
+         	HAL_RTL_W32(TXBD_RWPtr_Reg[q_num], 0);
+ 		if(TXBD_Reg[q_num]){        
+-            HAL_RTL_W32(TXBD_Reg[q_num], HAL_VIRT_TO_BUS1(Adapter,(u4Byte)ptxbd,sizeof(TX_BUFFER_DESCRIPTOR) * pTXBD_NUM[q_num],HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL);
++            HAL_RTL_W32(TXBD_Reg[q_num], HAL_VIRT_TO_BUS1(Adapter,ptxbd,sizeof(TX_BUFFER_DESCRIPTOR) * pTXBD_NUM[q_num],HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL);
+ 
+ #ifdef PCIE_POWER_SAVING_TEST            
+             _GET_HAL_DATA(Adapter)->txBD_dma_ring_addr[q_num] = HAL_VIRT_TO_BUS((u4Byte)ptxbd) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL;
+@@ -957,7 +957,7 @@ original:
+                         TXDESCSize, \
+                         TXBD_DW0_TXBUFSIZE_MSK, TXBD_DW0_TXBUFSIZE_SH);
+                 SET_DESC_FIELD_CLR(ptxbd[i].TXBD_ELE[0].Dword1, \
+-                        HAL_VIRT_TO_BUS1(Adapter,(u4Byte)&ptx_desc[i],sizeof(TX_BUFFER_DESCRIPTOR),HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL, \
++                        HAL_VIRT_TO_BUS1(Adapter,&ptx_desc[i],sizeof(TX_BUFFER_DESCRIPTOR),HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL, \
+                         TXBD_DW1_PHYADDR_LOW_MSK, TXBD_DW1_PHYADDR_LOW_SH);
+ 
+                 platform_zero_memory(&(ptxbd[i].TXBD_ELE[1]), sizeof(TXBD_ELEMENT)*(TXBD_ELE_NUM-1));
+@@ -1033,7 +1033,7 @@ original:
+                         TXDESCSize, \
+                         TXBD_DW0_TXBUFSIZE_MSK, TXBD_DW0_TXBUFSIZE_SH);
+                 SET_DESC_FIELD_CLR(ptxbd_bcn_cur->TXBD_ELE[0].Dword1, \
+-                        HAL_VIRT_TO_BUS1(Adapter,(u4Byte)&ptx_desc[i],sizeof(TX_BUFFER_DESCRIPTOR),HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL, \
++                        HAL_VIRT_TO_BUS1(Adapter,&ptx_desc[i],sizeof(TX_BUFFER_DESCRIPTOR),HAL_PCI_DMA_TODEVICE) + CONFIG_LUNA_SLAVE_PHYMEM_OFFSET_HAL, \
+                         TXBD_DW1_PHYADDR_LOW_MSK, TXBD_DW1_PHYADDR_LOW_SH);
+                 // clear for initial random value
+                 platform_zero_memory(&(ptxbd_bcn_cur->TXBD_ELE[1]), sizeof(TXBD_ELEMENT)*(TXBD_ELE_NUM-1));
+@@ -1072,10 +1072,10 @@ original:
+     //ptx_dma_amsdu = pdesc_dma_buf_amsdu;
+ 
+     // BK, BE, VI, VO
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = pdesc_dma_buf_amsdu;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)pdesc_dma_buf_amsdu;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
+     }
+ #endif
+ 
+@@ -5046,7 +5046,7 @@ FillShortCutTxHwCtrl88XX(
+     IN      PVOID           pDescData,
+     IN      PVOID           pTxDesc,
+     IN      u4Byte          direction,
+-    IN      BOOLEAN         useHW     
++    IN      u4Byte          useHW     
+ )
+ {
+     PVOID       ptx_desc;
+@@ -8367,10 +8367,10 @@ printk("ptxdesc_bcn_head:%p, tmp_tx_dma_ring_addr4:%08lx, \n", ptxdesc_bcn_head,
+     pdesc_dma_buf_amsdu = (pu1Byte)(_GET_HAL_DATA(Adapter)->desc_dma_buf_virt_amsdu);
+ 
+     // BK, BE, VI, VO
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = pdesc_dma_buf_amsdu;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)pdesc_dma_buf_amsdu;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[1] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[0] + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[2] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[1] + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+     _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[3] = _GET_HAL_DATA(Adapter)->desc_dma_buf_addr_amsdu[2] + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;    
+@@ -8667,10 +8667,10 @@ original:
+     //ptx_dma_amsdu = pdesc_dma_buf_amsdu;
+ 
+     // BK, BE, VI, VO
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = pdesc_dma_buf_amsdu;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
+-    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)pdesc_dma_buf_amsdu;
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BK].pTXBD_head_amsdu + TX_BKQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_BE].pTXBD_head_amsdu + TX_BEQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
++    ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VO].pTXBD_head_amsdu = (PTX_BUFFER_DESCRIPTOR_AMSDU)((pu1Byte)ptx_dma_amsdu->tx_amsdu_queue[HCI_TX_AMSDU_DMA_QUEUE_VI].pTXBD_head_amsdu + TX_VIQ_TXBD_NUM * sizeof(TXBD_ELEMENT)* MAX_NUM_OF_MSDU_IN_AMSDU);
+     }
+ #endif
+ 
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXTxDesc.h
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/Hal88XXTxDesc.h
+@@ -724,7 +724,7 @@ FillShortCutTxHwCtrl88XX(
+     IN      PVOID           pDescData,
+     IN      PVOID           pTxDesc,
+     IN      u4Byte          direction,
+-    IN      BOOLEAN         useHW  
++    IN      u4Byte          useHW  
+ );
+ 
+ HAL_IMEM
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.c
+@@ -30,6 +30,14 @@ Major Change History:
+ #include "../../../data_MAC_REG_8197F.c"
+ #include "../../../data_PHY_REG_8197F.c"
+ 
++static void Hal8197FNoopPHYUpdateBBRFVal(
++    HAL_PADAPTER Adapter, u1Byte channel, s4Byte offset)
++{
++    (void)Adapter;
++    (void)channel;
++    (void)offset;
++}
++
+ 
+ VAR_MAPPING(AGC_TAB_8197F, AGC_TAB_8197F);
+ VAR_MAPPING(MAC_REG_8197F, MAC_REG_8197F);
+@@ -236,6 +244,11 @@ hal_Associate_8197F(
+     pHalFunc->StopSWHandler         = StopSW88XX;
+     pHalFunc->DisableVXDAPHandler   = DisableVXDAP88XX;
+     pHalFunc->StopMBIDCAMHandler    = StopMBIDCAM88XX;
++    /* A604MU: rtl8192cd_open() calls ResetHWForSurpriseHandler when MAC IO is
++     * already enabled (interface re-open after a first open). The field was
++     * NULL -> epc=0 panic (netconsole-captured 2026-12-23). 8192EU/ES use the
++     * same generic handler; the drop's 8197F/8197G associates omit it. */
++    pHalFunc->ResetHWForSurpriseHandler = ResetHWForSurprise88XX;
+ 
+ 
+     //
+@@ -329,7 +342,7 @@ hal_Associate_8197F(
+     //
+     pHalFunc->PHYSetCCKTxPowerHandler       = PHYSetCCKTxPower88XX_N;
+     pHalFunc->PHYSetOFDMTxPowerHandler      = PHYSetOFDMTxPower88XX_N;
+-    pHalFunc->PHYUpdateBBRFValHandler       = HalGeneralDummy;
++    pHalFunc->PHYUpdateBBRFValHandler       = Hal8197FNoopPHYUpdateBBRFVal;
+     pHalFunc->PHYSwBWModeHandler            = SwBWMode88XX_97F;
+     // TODO: 8197F Power Tracking should be done
+     pHalFunc->TXPowerTrackingHandler        = TXPowerTracking_ThermalMeter_Tmp8197F;
+@@ -379,4 +392,3 @@ hal_Associate_8197F(
+     return  RT_STATUS_SUCCESS;    
+ }
+ 
+-
+--- a/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/RTL8822B/RTL8822BE/Hal8822BEGen.c
++++ b/drivers/net/wireless/rtl8192cd/WlanHAL/RTL88XX/RTL8822B/RTL8822BE/Hal8822BEGen.c
+@@ -93,6 +93,26 @@ ResetHWForSurprise8822BE(
+ }
+ 
+ 
++/* The common 88XX power-on routine takes no clock selector. */
++static enum rt_status a604mu_init_pon(HAL_PADAPTER adapter, u4Byte clk)
++{
++    return InitPON88XX(adapter);
++}
++
++static BOOLEAN a604mu_no_reserved_page(HAL_PADAPTER adapter, pu4Byte buf,
++                                        u4Byte len, u1Byte retry)
++{
++    return _FALSE;
++}
++
++#if CFG_HAL_ATM_REPORT
++static void a604mu_no_atm_report(HAL_PADAPTER adapter, u1Byte enabled,
++                                  u1Byte ranges, u1Byte period, pu1Byte ids,
++                                  pu1Byte lengths, u1Byte count)
++{
++}
++#endif
++
+ enum rt_status
+ hal_Associate_8822BE(
+ 	 HAL_PADAPTER        Adapter,
+@@ -107,7 +127,7 @@ hal_Associate_8822BE(
+     //Initialization Related
+     //
+     pHalData->AccessSwapCtrl        = HAL_ACCESS_SWAP_MEM;
+-    pHalFunc->InitPONHandler        = InitPON88XX;
++    pHalFunc->InitPONHandler        = a604mu_init_pon;
+     pHalFunc->InitMACHandler        = InitMAC88XX;
+     pHalFunc->InitFirmwareHandler   = InitMIPSFirmware88XX;
+     pHalFunc->InitHCIDMAMemHandler  = InitHCIDMAMem88XX;
+@@ -254,13 +274,13 @@ hal_Associate_8822BE(
+ #endif
+     pHalFunc->SetRsvdPageHandler	        = SetRsvdPage88XX;
+     pHalFunc->GetRsvdPageLocHandler	        = GetRsvdPageLoc88XX;
+-    pHalFunc->DownloadRsvdPageHandler	    = HalGeneralDummy;
++    pHalFunc->DownloadRsvdPageHandler	    = a604mu_no_reserved_page;
+     pHalFunc->C2HHandler                    = HalGeneralDummy;
+     pHalFunc->C2HPacketHandler              = C2HPacket88XX;
+     pHalFunc->GetTxRPTHandler               = GetTxRPTBuf88XX;
+     pHalFunc->SetTxRPTHandler               = SetTxRPTBuf88XX;
+ #if CFG_HAL_ATM_REPORT
+-    pHalFunc->SetATMReportCfgHandler        = HalGeneralDummy;
++    pHalFunc->SetATMReportCfgHandler        = a604mu_no_atm_report;
+ #endif //#if CFG_HAL_ATM_REPORT
+ #if CFG_HAL_HW_FILL_MACID
+     pHalFunc->SetCRC5ToRPTBufferHandler     = SetCRC5ToRPTBuffer88XX;
+--- a/drivers/net/wireless/rtl8192cd/efuse_97f/efuse.c
++++ b/drivers/net/wireless/rtl8192cd/efuse_97f/efuse.c
+@@ -24,19 +24,17 @@ inline void set_rom_progress(u1Byte value)
+ 
+ void get_efuse_data(u1Byte offset, u1Byte len, pu1Byte value)
+ {
+-    // TODO: endian issue ???????//
+-    // beforce calling this function, you must guarantee that the function "load_efuse_data_to_reg" has been called
+-    u1Byte UNIT = 4;
+-    u1Byte cnt = len / UNIT;
+-    u4Byte i;
+-
+-    if ((len % UNIT) != 0) {
+-        cnt += 1;
+-    }
+-
+-    for (i = 0; i < cnt; i++) {
+-        memcpy(REG32(REG_EFUSE_P0_0 + offset + i), value, UNIT);
+-        value += UNIT;
++    /* The caller has loaded the shadow registers. Never use their
++     * contents as an address or copy past a partial last word. */
++    while (len) {
++        u32 word = REG32(REG_EFUSE_P0_0 + (offset & ~3U));
++        unsigned int skip = offset & 3U;
++        unsigned int count = min_t(unsigned int, len, sizeof(word) - skip);
++
++        memcpy(value, (u8 *)&word + skip, count);
++        value += count;
++        offset += count;
++        len -= count;
+     }
+ }
+ 
+@@ -412,4 +410,3 @@ u1Byte load_efuse_data(PEFUSE_DATA pefuse_data, u1Byte bPrint)
+     set_rom_progress(ROM_PROGRESS_LOAD_EFUSE_TO_MEM_OK);
+     return STATUS_EFUSE_SUCCESS;
+ }
+-
+--- a/drivers/net/wireless/rtl8192cd/phydm/halrf/rtl8197f/halrf_dpk_8197f.c
++++ b/drivers/net/wireless/rtl8192cd/phydm/halrf/rtl8197f/halrf_dpk_8197f.c
+@@ -1068,6 +1068,7 @@ u8 phy_lut_sram_read_8197f(
+ 
+ 	return 1;
+ #endif
++	return 0;
+ }
+ 
+ void phy_lut_sram_write_8197f(
+@@ -1661,6 +1662,7 @@ u8 _dpk_calibrate_8197f(
+ 		rfcal_info->is_dp_path_bok = 1;
+ 	}
+ #endif
++	return dpk_info->dpk_path_ok & BIT(path);
+ }
+ 
+ void _dpk_on_8197f(
+@@ -1893,7 +1895,7 @@ void phy_dpk_track_8197f(
+ 
+ 	for (i = 0; i < THERMAL_DPK_AVG_NUM; i++) {
+ 		if (dpk_info->thermal_dpk_avg[0][i]) {
+-			thermal_dpk_avg += dpk_info->thermal_dpk_avg[i];
++			thermal_dpk_avg += dpk_info->thermal_dpk_avg[0][i];
+ 			thermal_dpk_avg_count++;
+ 		}
+ 	}
+--- a/drivers/net/wireless/rtl8192cd/phydm/phydm_soml.c
++++ b/drivers/net/wireless/rtl8192cd/phydm/phydm_soml.c
+@@ -172,7 +172,11 @@ void phydm_adaptive_soml_callback(void *dm_void)
+ 	phydm_adsl(dm);
+ }
+ #if (DM_ODM_SUPPORT_TYPE == ODM_AP)
+-DEFINE_TIMER_CALLBACK(phydm_adaptive_soml_callback);
++void phydm_adaptive_soml_callback_wrapper(struct timer_list *t)
++{
++	struct rtk_timer_list *timer = timer_container_of(timer, t, timer);
++	phydm_adaptive_soml_callback((void *)timer->data);
++}
+ #endif
+ #endif
+ 
+--- a/drivers/net/wireless/rtl8192cd/phydm/rtl8197f/phydm_rtl8197f.c
++++ b/drivers/net/wireless/rtl8192cd/phydm/rtl8197f/phydm_rtl8197f.c
+@@ -144,7 +144,7 @@ void phydm_dynamic_ant_weighting_8197f(
+ }
+ #endif
+ 
+-phydm_hwsetting_8197f(
++void phydm_hwsetting_8197f(
+ 	struct dm_struct *dm)
+ {
+ 	phydm_dynamic_disable_ecs(dm);

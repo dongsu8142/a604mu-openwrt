@@ -1,5 +1,5 @@
 #!/bin/sh
-# netifd handler for the Realtek rtl8192fe 3.8.0 vendor Wi-Fi driver on ipTIME A604MU
+# netifd handler for the Realtek rtl8192cd 4.0.8.5 vendor Wi-Fi driver on ipTIME A604MU
 # (RTL8197FN integrated 2.4 GHz = wlan0, RTL8822BE PCIe 5 GHz = wlan1).
 # Configures the driver via /usr/sbin/rtlmib (SIOCDEVPRIVATE set_mib, GPL-2.0).
 # All options are written explicitly on setup because driver MIB state persists

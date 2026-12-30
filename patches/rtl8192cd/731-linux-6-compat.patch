@@ -1,0 +1,611 @@
+Adapt Realtek BSP interfaces to Linux 6.18, WEXT and private ioctls.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd.h
+@@ -83,6 +83,11 @@
+ #define TX_SC_ENT           _PARA_NAME(tx_sc_ent)
+ #define TX_SC_REPLACE_IDX   _PARA_NAME(tx_sc_replace_idx)
+ 
++/* Keep the HCI callback types in file scope. */
++struct rtl8192cd_priv;
++struct tx_insn;
++struct stat_info;
++
+ struct hci_ops_s {
+ 	int (*start_xmit)(struct sk_buff *skb, struct net_device *dev, int tx_flag);
+ 	int (*firetx)(struct rtl8192cd_priv *priv, struct tx_insn* txcfg);
+@@ -6468,7 +6473,6 @@ struct priv_shared_info {
+ 	unsigned int			RegCB0;
+ 	unsigned int			RegEB0;
+ 	unsigned int			RegCB4;
+-	
+ #endif
+ 
+ #if defined(CONFIG_VERIWAVE_CHECK)
+@@ -8750,6 +8754,10 @@ typedef struct rtl8192cd_priv {
+ 	int	chan_backup;
+ 	int	bw_backup;
+ 	int	offset_backup;
++#endif
++#if defined(SWITCH_CHAN) || defined(UNIVERSAL_REPEATER)
++	/* A604MU: repeater (WPS on vxd) saves and restores func_off even without
++	 * SWITCH_CHAN; vendor only declared this field under SWITCH_CHAN */
+ 	int func_backup;
+ #endif
+ #if defined(CONFIG_RTL_8812_SUPPORT)||defined(CONFIG_WLAN_HAL_8881A)||defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_RTL_8723B_SUPPORT) ||defined(CONFIG_WLAN_HAL_8822BE)||defined(CONFIG_WLAN_HAL_8197F) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE) ||defined(CONFIG_WLAN_HAL_8822CE) ||defined(CONFIG_WLAN_HAL_8812FE)
+--- a/drivers/net/wireless/rtl8192cd/8192cd_aes.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_aes.c
+@@ -324,8 +324,8 @@ void aes128k128d(unsigned char *key, unsigned char *data, unsigned char *ciphert
+ }
+ 
+ #if defined(CONFIG_IEEE80211W) || defined(CONFIG_IEEE80211R)
+-extern void AES_Encrypt(const unsigned long *in_blk, unsigned long *out_blk);
+-extern unsigned long *AES_SetKey(const unsigned long *in_key, const unsigned long key_len);
++extern void AES_Encrypt(const u32 *in_blk, u32 *out_blk);
++extern u32 *AES_SetKey(const u32 *in_key, const u32 key_len);
+ #define AES_BLOCK_SIZE 16
+ static void gf_mulx(unsigned char *pad)
+ {
+@@ -356,11 +356,16 @@ int omac1_aes_128_vector(const unsigned char *key, int num_elem,
+ 			 const unsigned char *addr[], const int *len, unsigned char *mac)
+ {
+ 	void *ctx;
+-	unsigned char cbc[AES_BLOCK_SIZE], pad[AES_BLOCK_SIZE];
++	/* The SDK word interface requires aligned 32-bit inputs on MIPS. */
++	u32 aligned_key[AES_BLOCK_SIZE / sizeof(u32)];
++	unsigned char cbc[AES_BLOCK_SIZE] __aligned(4);
++	unsigned char pad[AES_BLOCK_SIZE] __aligned(4);
+ 	const unsigned char *pos, *end;	
+ 	int i, e, left, total_len;
+ 	
+-	ctx = AES_SetKey(key, 128);
++	memcpy(aligned_key, key, sizeof(aligned_key));
++	ctx = AES_SetKey(aligned_key, 128);
++	memzero_explicit(aligned_key, sizeof(aligned_key));
+ 	if (ctx == NULL)
+ 		return -1;
+ 	memset(cbc, 0, AES_BLOCK_SIZE);
+@@ -385,13 +390,13 @@ int omac1_aes_128_vector(const unsigned char *key, int num_elem,
+ 			}
+ 		}
+ 		if (left > AES_BLOCK_SIZE)
+-			AES_Encrypt(cbc, cbc);
++			AES_Encrypt((u32 *)cbc, (u32 *)cbc);
+ 		left -= AES_BLOCK_SIZE;
+ 	}
+ 
+ 	memset(pad, 0, AES_BLOCK_SIZE);
+ 	
+-	AES_Encrypt(pad, pad);
++	AES_Encrypt((u32 *)pad, (u32 *)pad);
+ 	gf_mulx(pad);
+ 
+ 	if (left || total_len == 0) {
+@@ -410,19 +415,8 @@ int omac1_aes_128_vector(const unsigned char *key, int num_elem,
+ 	for (i = 0; i < AES_BLOCK_SIZE; i++)
+ 		pad[i] ^= cbc[i];
+ 
+-	/* fix mac un-alignment issue */
+-//	unsigned char _mac[AES_BLOCK_SIZE];
+-	u32 _mac[(AES_BLOCK_SIZE+sizeof(u32)-1)/sizeof(u32)] = {0};
+-	u32 *_pad;
+-	u32 __padbuf[(AES_BLOCK_SIZE+sizeof(u32)-1)/sizeof(u32)];
+-	if(((u32)pad)&0x3){ /*not doubleword aligned*/
+-		memcpy(__padbuf, pad, AES_BLOCK_SIZE);
+-		_pad= __padbuf;
+-	}else{ /*double word aligned*/
+-		_pad = (u32*)pad;
+-	}
+-	AES_Encrypt(_pad, _mac);
+-	memcpy(mac, _mac, AES_BLOCK_SIZE);
++	AES_Encrypt((u32 *)pad, (u32 *)cbc);
++	memcpy(mac, cbc, AES_BLOCK_SIZE);
+ 	
+ 	return 0;
+ }
+--- a/drivers/net/wireless/rtl8192cd/8192cd_br_ext.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_br_ext.c
+@@ -13,7 +13,7 @@
+ #ifdef __KERNEL__
+ #include <linux/if_arp.h>
+ #include <net/ip.h>
+-#include <net/ipx.h>
++/* net/ipx.h was removed in Linux 5.15; wire definitions live in compat_kernel.h */
+ #include <linux/atalk.h>
+ #include <linux/udp.h>
+ #include <linux/if_pppox.h>
+--- a/drivers/net/wireless/rtl8192cd/8192cd_comapi.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_comapi.c
+@@ -950,16 +950,37 @@ int rtl_giwrange(struct net_device *dev,
+ 	range->encoding_size[1]=13;
+ 	range->num_encoding_sizes = 2;
+ 	range->max_encoding_tokens = 4;
+-	range->num_channels = priv->available_chnl_num;
+-	range->num_frequency = priv->available_chnl_num;
+-	
+-	for (i = 0; i < priv->available_chnl_num && i < IW_MAX_FREQUENCIES; i++) {
+-		u32 m = 0;
+-		range->freq[i].i = i + 1;
+-		//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
+-		MAP_CHANNEL_ID_TO_KHZ(priv->available_chnl[i], m);
+-		range->freq[i].m = m* 100;
+-		range->freq[i].e = 1;
++	/*
++	 * A604MU: SIOCGIWRANGE must report the chip's regulatory CAPABILITIES, not the
++	 * plan of the current mode (priv->available_chnl). Otherwise a 5 GHz radio running
++	 * 2.4 - or still down at boot, driver default BGN - looks 2.4-only to iwinfo/LuCI,
++	 * the 5 GHz band and 11ac disappear from the UI, and any LuCI save (even an SSID
++	 * rename) writes band=2g over the working config: self-lock, 03.09 and 18.11.2026.
++	 * rtl_reg_cap_channels() reads the same regulatory tables as get_available_channel
++	 * for every band the chip supports. Fallback to the old list if it returns 0.
++	 */
++	{
++		unsigned int cap_chnl[IW_MAX_FREQUENCIES];
++		int cap_n = rtl_reg_cap_channels(priv, cap_chnl, IW_MAX_FREQUENCIES);
++		const unsigned int *chnl = (cap_n > 0) ? cap_chnl : priv->available_chnl;
++		int chnl_num = (cap_n > 0) ? cap_n : priv->available_chnl_num;
++
++		range->num_channels = chnl_num;
++		range->num_frequency = chnl_num;
++
++		for (i = 0; i < chnl_num && i < IW_MAX_FREQUENCIES; i++) {
++			u32 m = 0;
++			/*
++			 * Was `range->freq[i].i = i + 1` (array index instead of channel number).
++			 * On 2.4 GHz it matched by coincidence, but on 5 GHz channel 36 was
++			 * reported as "1", making libiwinfo treat the 5 GHz radio as 2.4 GHz.
++			 */
++			range->freq[i].i = chnl[i];
++			//range->freq[val].m = CH_HZ_ID_MAP[i].freqKHz * 100000;
++			MAP_CHANNEL_ID_TO_KHZ(chnl[i], m);
++			range->freq[i].m = m* 100;
++			range->freq[i].e = 1;
++		}
+ 	}
+ 
+ // Commented by Albert 2009/10/13
+@@ -1338,6 +1359,42 @@ int rtl_siwrate(struct net_device *dev,
+     return 0;
+ }
+ 
++/*
++ * SIOCGIWRATE previously returned the internal rate ID multiplied by 1000000
++ * instead of the actual bitrate (legacy in 500 kbps units, HT = 0x80 + MCS,
++ * VHT = 0xA0 + 10*(NSS-1) + MCS), causing LuCI to show bogus values like
++ * 143 Mbps for HT MCS15 or 179 Mbps for VHT NSS2 MCS9.
++ * Convert rate ID -> bps using the same table as /proc/wlanX/sta_info.
++ */
++static unsigned int rtl_rate_id_to_bps(struct rtl8192cd_priv *priv, unsigned int id)
++{
++#ifdef RTK_AC_SUPPORT
++	extern const u2Byte VHT_MCS_DATA_RATE[4][2][40];
++	unsigned int bw = MIN_NUM(priv->pshare->is_40m_bw, 3);
++	unsigned int sgi = (priv->pshare->ht_current_tx_info & BIT(1)) ? 1 : 0;
++
++	if (id >= VHT_RATE_ID) {
++		unsigned int idx = id - VHT_RATE_ID;
++
++		if (idx >= 40)
++			return 0;
++		return VHT_MCS_DATA_RATE[bw][sgi][idx] * 500000;
++	}
++	if (is_HT_rate((unsigned char)id)) {
++		unsigned int mcs = id - HT_RATE_ID;
++
++		if (mcs >= 16)
++			return 0;
++		return VHT_MCS_DATA_RATE[MIN_NUM(bw, 1)][sgi][(mcs < 8) ? mcs : mcs + 2]
++		       * 500000;
++	}
++#else
++	if (id >= HT_RATE_ID)
++		return 0;
++#endif
++	return id * 500000;
++}
++
+ int rtl_giwrate(struct net_device *dev,
+ 			       struct iw_request_info *info,
+ 			       union iwreq_data *wrqu, char *extra)
+@@ -1367,7 +1424,7 @@ int rtl_giwrate(struct net_device *dev,
+ 		txRate = get_rate_from_bit_value(priv->pmib->dot11StationConfigEntry.fixedTxRate);
+ 
+ 	//printk ("txRate = %d\n", txRate);
+-	wrqu->bitrate.value = txRate * 1000000;
++	wrqu->bitrate.value = rtl_rate_id_to_bps(priv, txRate);
+     wrqu->bitrate.disabled = 0;
+ 
+     return 0;
+--- a/drivers/net/wireless/rtl8192cd/8192cd_debug.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_debug.c
+@@ -225,15 +225,15 @@ drv_cmd(
+ 		unsigned int			out_len
+ )
+ {
+-		char *token;
++		char *token, *cursor = (char *)input;
+ 		unsigned int	Argc = 0;
+ 		char		Argv[MAX_ARGC][MAX_ARGV];
+ 		unsigned char i;
+ 	
+ 		do {
+-			token = strsep(&input, ", ");
++			token = strsep(&cursor, ", ");
+ 			if (token) {
+-				strcpy(Argv[Argc], token);
++				strscpy(Argv[Argc], token, sizeof(Argv[Argc]));
+ 				Argc++;
+ 			} else
+ 				break;
+--- a/drivers/net/wireless/rtl8192cd/8192cd_headers.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd_headers.h
+@@ -441,6 +441,7 @@ EXTERN int should_restrict_Nrate(struct rtl8192cd_priv *priv, struct stat_info *
+ EXTERN void validate_oper_rate(struct rtl8192cd_priv *priv);
+ EXTERN void get_oper_rate(struct rtl8192cd_priv *priv);
+ EXTERN int get_bssrate_set(struct rtl8192cd_priv *priv, int bssrate_ie, unsigned char **pbssrate, unsigned int *bssrate_len);
++EXTERN int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max);
+ EXTERN int get_available_channel(struct rtl8192cd_priv *priv);
+ EXTERN int is_which_band_channel(unsigned int channel, unsigned char band);
+ EXTERN int is80MSubChannel(unsigned int channel, unsigned int channel2);
+@@ -1040,6 +1041,7 @@ EXTERN int signin_beacon_desc(struct rtl8192cd_priv * priv,unsigned int * beacon
+ 
+ EXTERN void update_all_wifi_txrx_pkts(struct rtl8192cd_priv *rootPriv);
+ #if defined(CONFIG_VERIWAVE_CHECK)
++EXTERN bool is_veriwave_testing(struct rtl8192cd_priv *priv);
+ EXTERN void rtl8192cd_check_veriwave_timer(unsigned long task_priv);
+ EXTERN void update_wifi_allitf_txrx_stats(struct rtl8192cd_priv *priv);
+ EXTERN unsigned int rtk_crc32(unsigned char *buf, int len);
+@@ -2060,6 +2062,10 @@ EXTERN int get_array_val (unsigned char *dst, char *src, int len);
+ EXTERN int del_sta(struct rtl8192cd_priv *priv, unsigned char *data);
+ EXTERN void drvmac_loopback(struct rtl8192cd_priv *priv);
+ EXTERN int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd);
++/* A604MU: Linux 5.15+ routes SIOCDEVPRIVATE+N (set_mib/get_mib) exclusively to
++ * ndo_siocdevprivate; ndo_do_ioctl is no longer invoked for them. */
++EXTERN int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
++				    void __user *data, int cmd);
+ #ifdef	SUPPORT_TX_MCAST2UNI
+ EXTERN int ioctl_AddDelMCASTGroup2STA(struct net_device *dev, struct ifreq *ifr, int cmd);
+ #endif
+--- a/drivers/net/wireless/rtl8192cd/8192cd_ioctl.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_ioctl.c
+@@ -1073,6 +1073,53 @@ extern int rtl_giwpower(struct net_device *dev,
+ 
+ #endif
+ 
++#ifndef WIFI_WPAS_CLI
++/*
++ * SIOCGIWNAME handler for AP mode.
++ *
++ * The vendor slot was NULL (causing the kernel to return -EOPNOTSUPP), which
++ * made libiwinfo (wext_probe) ignore the interface so LuCI showed no wireless
++ * info. Vendor rtl_wx_get_name() is client-only (WIFI_WPAS_CLI disables the
++ * built-in WPA2-PSK authenticator).
++ */
++static int rtl_giwname(struct net_device *dev,
++			struct iw_request_info *info,
++			union iwreq_data *wrqu, char *extra)
++{
++	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
++	struct wifi_mib *pmib;
++	unsigned char type;
++	char buf[32];
++	int len = 0;
++
++	if (priv == NULL)
++		return -ENETDOWN;
++
++	pmib = GET_MIB(priv);
++	if (pmib == NULL)
++		return -ENETDOWN;
++
++	type = pmib->dot11BssType.net_work_type;
++
++	len += scnprintf(buf + len, sizeof(buf) - len, "IEEE 802.11");
++	if (type & WIRELESS_11A)
++		len += scnprintf(buf + len, sizeof(buf) - len, "a");
++	if (type & WIRELESS_11B)
++		len += scnprintf(buf + len, sizeof(buf) - len, "b");
++	if (type & WIRELESS_11G)
++		len += scnprintf(buf + len, sizeof(buf) - len, "g");
++	if (type & WIRELESS_11N)
++		len += scnprintf(buf + len, sizeof(buf) - len, "n");
++	if (type & WIRELESS_11AC)
++		len += scnprintf(buf + len, sizeof(buf) - len, "ac");
++
++	strncpy(wrqu->name, buf, IFNAMSIZ);
++	wrqu->name[IFNAMSIZ - 1] = '\0';
++
++	return 0;
++}
++#endif /* !WIFI_WPAS_CLI */
++
+ static const iw_handler rtl_iwhandler[] =
+ {
+ 	(iw_handler) NULL,						/* SIOCSIWCOMMIT */
+@@ -1081,7 +1128,7 @@ static const iw_handler rtl_iwhandler[] =
+ 	(iw_handler) rtl_wx_dummy,                              /* SIOCSIWNWID   */
+ 	(iw_handler) rtl_wx_dummy,                              /* SIOCGIWNWID   */
+ #else
+-	(iw_handler) NULL /* supported */,		/* SIOCGIWNAME	 */
++	(iw_handler) rtl_giwname,				/* SIOCGIWNAME	 */
+ 	(iw_handler) NULL,						/* SIOCSIWNWID	 */
+ 	(iw_handler) NULL,						/* SIOCGIWNWID	 */
+ #endif
+@@ -3656,6 +3703,7 @@ int _atoi(char *s, int base)
+ {
+ 	int k = 0;
+ 	int sign = 1;
++
+ 	if (NULL == s){
+ 		return 0;
+ 	}
+@@ -13047,9 +13095,7 @@ void rtl8192cd_SSReq_SeachAndWait(struct net_device* net_dev, int sec)
+ }
+ #endif
+ 
+-#ifndef CONFIG_RTL_COMAPI_WLTOOLS
+-static
+-#endif
++/* A604MU: non-static — called on writes to /proc/wlanX/SS_Result (8192cd_proc.c) */
+ int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len)
+ {
+ 	 INT8 ret = 0;
+@@ -15655,6 +15701,14 @@ void handle_SIOC_HADP_AUTH_resp(struct rtl8192cd_priv *priv ,struct iwreq *wrq)
+ }
+ #endif
+ 
++/* A604MU: Linux 5.15+ routes private ioctls here; the driver reads data from
++ * wrq->u.data.pointer itself, so simply forward ifr. */
++int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
++			     void __user *data, int cmd)
++{
++	return rtl8192cd_ioctl(dev, ifr, cmd);
++}
++
+ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
+ {
+ 	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
+--- a/drivers/net/wireless/rtl8192cd/8192cd_proc.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_proc.c
+@@ -5470,6 +5470,25 @@ static int rtl8192cd_proc_err_access(char *buf, char **start, off_t offset,
+ 
+ 
+ #ifdef AUTO_TEST_SUPPORT
++/*
++ * A604MU: trigger a site survey by writing to /proc/wlanX/SS_Result.
++ * Standard paths (iwpriv at_ss, SIOCGIWRTLSCANREQ 0x8B33) rely on WEXT,
++ * which is absent in Linux 6.18. Invokes the same rtl8192cd_ss_req().
++ */
++/* declaration in headers.h is guarded by CONFIG_RTL_COMAPI_WLTOOLS */
++extern int rtl8192cd_ss_req(struct rtl8192cd_priv *priv, unsigned char *data, int len);
++static int rtl8192cd_proc_SSR_write(struct file *file, const char *buffer,
++				unsigned long count, void *data)
++{
++	struct net_device *dev = (struct net_device *)data;
++	struct rtl8192cd_priv *priv = GET_DEV_PRIV(dev);
++	int rc = rtl8192cd_ss_req(priv, NULL, 0);
++
++	if (rc)
++		printk("%s: site survey not started (%d)\n", dev->name, rc);
++	return count;
++}
++
+ #ifdef CONFIG_RTL_PROC_NEW
+ static int rtl8192cd_proc_SSR_read(struct seq_file *s, void *data)
+ #else
+@@ -11492,7 +11511,7 @@ static int rtl8192cd_proc_ofld_hcidma_drxdesc_idx_write(struct file *file, const
+ #endif
+ 	RTK_DECLARE_WRITE_PROC_OPS(rtl8192cd_proc_led);
+ #ifdef AUTO_TEST_SUPPORT
+-	RTK_DECLARE_READ_PROC_OPS(rtl8192cd_proc_SSR_read);
++	RTK_DECLARE_READ_WRITE_PROC_OPS(rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+ #endif
+ #if defined(RTLWIFINIC_GPIO_CONTROL)
+ 	RTK_DECLARE_READ_WRITE_PROC_OPS(rtl8192cd_proc_gpio_ctrl_read, rtl8192cd_proc_gpio_ctrl_write);
+@@ -11914,7 +11933,7 @@ void MDL_DEVINIT rtl8192cd_proc_init(struct net_device *dev)
+ 		RTK_CREATE_PROC_WRITE_ENTRY(p, "led", rtl8192cd_proc_led);		
+ 
+ #ifdef AUTO_TEST_SUPPORT
+-		RTK_CREATE_PROC_READ_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read);
++		RTK_CREATE_PROC_READ_WRITE_ENTRY(p, "SS_Result", rtl8192cd_proc_SSR_read, rtl8192cd_proc_SSR_write);
+ #endif
+ 
+ #ifdef RTLWIFINIC_GPIO_CONTROL
+--- a/drivers/net/wireless/rtl8192cd/8192cd_psk.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_psk.c
+@@ -1110,7 +1110,7 @@ static void CalcGTK(unsigned char *addr, unsigned char *nonce,
+ 	memcpy(keyout, tmp, keyoutlen);
+ }
+ 
+-static int MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
++static int rtl_MIN(unsigned char *ucStr1, unsigned char *ucStr2, unsigned int ulLen)
+ {
+ 	int i;
+ 	for (i = 0 ; i < ulLen ; i++) {
+@@ -1137,14 +1137,14 @@ static void CalcPTK(unsigned char *addr1, unsigned char *addr2,
+ {
+ 	unsigned char data[2 * ETHER_ADDRLEN + 2 * KEY_NONCE_LEN], tmpPTK[128]={0};
+ 
+-	if (MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
++	if (rtl_MIN(addr1, addr2, ETHER_ADDRLEN) <= 0) {
+ 		memcpy(data, addr1, ETHER_ADDRLEN);
+ 		memcpy(data + ETHER_ADDRLEN, addr2, ETHER_ADDRLEN);
+ 	} else {
+ 		memcpy(data, addr2, ETHER_ADDRLEN);
+ 		memcpy(data + ETHER_ADDRLEN, addr1, ETHER_ADDRLEN);
+ 	}
+-	if (MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
++	if (rtl_MIN(nonce1, nonce2, KEY_NONCE_LEN) <= 0) {
+ 		memcpy(data + 2 * ETHER_ADDRLEN, nonce1, KEY_NONCE_LEN);
+ 		memcpy(data + 2 * ETHER_ADDRLEN + KEY_NONCE_LEN, nonce2, KEY_NONCE_LEN);
+ 	} else {
+@@ -5714,7 +5714,7 @@ static void ClientEAPOLKeyRecvd(struct rtl8192cd_priv *priv, struct stat_info *p
+                     }
+                 }
+ 
+-                pkde = (unsigned char *)pkde + (2 + pkde->length);
++                pkde = (struct KDE *)((unsigned char *)pkde + 2 + pkde->length);
+             }
+ 		} else {
+             if (!DecGTK(pStaInfo->EAPOLMsgRecvd, pStaInfo->PTK + PTK_LEN_EAPOLMIC, PTK_LEN_EAPOLENC,
+--- a/drivers/net/wireless/rtl8192cd/8192cd_rx.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_rx.c
+@@ -54,7 +54,7 @@
+ #ifdef CONFIG_RTL_8198F
+ #include "./rtl_types.h"  //Charlie
+ #else
+-#include <net/rtl/rtl_types.h>
++#include "./rtl_types.h"
+ #endif
+ #undef __MIPS16
+ #if CONFIG_RTL_DISABLE_WLAN_MIPS16
+--- a/drivers/net/wireless/rtl8192cd/8192cd_security.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_security.c
+@@ -451,7 +451,12 @@ int DOT11_Process_Disconnect_Req(struct net_device *dev, struct iw_point *data)
+ 
+ #if defined(CONFIG_PCI_HCI)
+ 	if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
+-		ret = __DOT11_Process_Disconnect_Req(dev, data);
++		DOT11_DISCONNECT_REQ req;
++
++		if (!data || data->length < sizeof(req) ||
++		    copy_from_user(&req, data->pointer, sizeof(req)))
++			return -EFAULT;
++		ret = __DOT11_Process_Disconnect_Req(dev, &req);
+ 	}
+ #endif
+ #if defined(CONFIG_USB_HCI) || defined(CONFIG_SDIO_HCI)
+--- a/drivers/net/wireless/rtl8192cd/8192cd_sme.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_sme.c
+@@ -5578,7 +5578,11 @@ int check_hangup_pci(struct rtl8192cd_priv *priv)
+ 							threshold = 0;
+ 						#endif
+ 						if (priv->pshare->beacon_pending_cnt++ >= threshold)
+-							beacon_hangup = 1;
++							; /* DIAGNOSTIC (A604MU bring-up): beacon_hangup = 1;
++							 * The beacon-ok counter fails to advance right after AP start on this
++							 * port (fired ~2.6 s after ifup, 2026-12-23) and the recovery
++							 * rtl8192cd_close() then panics (bogus pointer in ksoftirqd).
++							 * Re-enable once the close path / beacon stats are diagnosed. */
+ 					}
+ 					else {
+ 						priv->pshare->beacon_ok_cnt =beacon_ok;
+@@ -13126,7 +13130,13 @@ static __inline__ unsigned char *update_tim(struct rtl8192cd_priv *priv,
+             num_acq = NUM_AC_QUEUE_V2;
+ #endif
+ 
+-	        u1Byte	macID_list[num_acq];
++#if IS_RTL88XX_MAC_V4
++	        u1Byte macID_list[NUM_AC_QUEUE_V1];
++#elif IS_RTL88XX_MAC_V3
++	        u1Byte macID_list[NUM_AC_QUEUE_V2];
++#else
++	        u1Byte macID_list[NUM_AC_QUEUE];
++#endif
+ 	        u1Byte	macID_index;
+ 	      	memset(macID_list, 0, num_acq);    
+ 	        if(RT_STATUS_SUCCESS == GET_HAL_INTERFACE(priv)->GetMACIDQueueInTXPKTBUFHandler(priv,macID_list))
+@@ -14204,7 +14214,8 @@ if (GET_CHIP_VER(priv)==VERSION_8812E || GET_CHIP_VER(priv)==VERSION_8723B)
+ #endif
+ #if defined(CONFIG_PCI_HCI)
+ 		if (GET_HCI_TYPE(priv) == RTL_HCI_PCIE) {
+-			memset((void *)&pdesc->Dword7, 0, 8);			
++			pdesc->Dword7 = 0;
++			pdesc->Dword8 = 0;			
+ 			pdesc->Dword0 |= set_desc(TX_BMC|TX_FirstSeg | TX_LastSeg | ((32)<<TX_OffsetSHIFT));
+ 		}
+ #endif
+--- a/drivers/net/wireless/rtl8192cd/8192cd_util.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_util.c
+@@ -4661,6 +4661,25 @@ int find40MChannel(unsigned int chnl_list[], unsigned int chnl_num)
+ }
+ 
+ 
++/* WEXT must advertise hardware capabilities even before the radio opens. */
++int rtl_reg_cap_channels(struct rtl8192cd_priv *priv, unsigned int *list, int max)
++{
++	int reg = priv->pmib->dot11StationConfigEntry.dot11RegDomain;
++	int i, n = 0;
++
++	if (reg < DOMAIN_FCC || reg >= DOMAIN_MAX)
++		reg = DOMAIN_FCC;
++	if (GET_CHIP_VER(priv) == VERSION_8822B) {
++		for (i = 0; i < reg_channel_5g_full_band[reg-1].len && n < max; i++)
++			if (is_available_channel(priv, reg_channel_5g_full_band[reg-1].channel[i]))
++				list[n++] = reg_channel_5g_full_band[reg-1].channel[i];
++	} else {
++		for (i = 0; i < reg_channel_2_4g[reg-1].len && n < max; i++)
++			list[n++] = reg_channel_2_4g[reg-1].channel[i];
++	}
++	return n;
++}
++
+ int get_available_channel(struct rtl8192cd_priv *priv)
+ {
+ 	int i, reg;
+@@ -13709,7 +13728,12 @@ int ap_neighbor_add(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
+ }
+ #endif
+ 
+-#if defined(CONFIG_WLAN_HAL_8197F) && defined(__OSK__)
++/* __OSK__ dropped from the vendor guard: the callers (8192cd_hw.c board-type
++ * init, 8192cd_proc.c chip string) are guarded by CONFIG_WLAN_HAL_8197F only,
++ * so in a plain Linux-module build the reference existed without this
++ * definition (modpost: "rtl819x_bond_option" undefined). The bond option
++ * (97FN/97FS/97FB package strap) is needed for 8197F package-type detection. */
++#if defined(CONFIG_WLAN_HAL_8197F)
+ 
+ #define SYSTEM_REG_BASE 	0xB8000000
+ #define BSP_BOND_OPTION		(SYSTEM_REG_BASE + 0xC)
+--- a/drivers/net/wireless/rtl8192cd/8192cd_util.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd_util.h
+@@ -2482,7 +2482,7 @@ const static OP_CLASS global_op_class[] =
+ };
+ 
+ /*Operating Classes in United States*/
+-const static OP_CLASS us_op_class[] =
++static const OP_CLASS us_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {2,   0,  beacon_channel_118},
+@@ -2493,7 +2493,7 @@ const static OP_CLASS us_op_class[] =
+ };
+ 
+ /*Operating Classes in Europe*/
+-const static OP_CLASS eu_op_class[] =
++static const OP_CLASS eu_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {2,   0,  beacon_channel_118},
+@@ -2503,7 +2503,7 @@ const static OP_CLASS eu_op_class[] =
+ };
+ 
+ /*Operating Classes in Japan*/
+-const static OP_CLASS jp_op_class[] =
++static const OP_CLASS jp_op_class[] =
+ {
+     {1,   0,  beacon_channel_115},
+     {30,  1,  beacon_channel_81},
+--- a/drivers/net/wireless/rtl8192cd/EdcaTurboCheck.h
++++ b/drivers/net/wireless/rtl8192cd/EdcaTurboCheck.h
+@@ -1,6 +1,9 @@
+ #ifndef __EDCATURBOCHECK_H__
+ #define __EDCATURBOCHECK_H__
+ 
++struct rtl8192cd_priv;
++struct sta_info;
++
+ void EdcaParaInit(
+ 	struct rtl8192cd_priv *priv
+ 	);
+--- a/drivers/net/wireless/rtl8192cd/mesh_ext/mesh_sme.c
++++ b/drivers/net/wireless/rtl8192cd/mesh_ext/mesh_sme.c
+@@ -5374,7 +5374,7 @@ int mesh_open(DRV_PRIV *priv, struct net_device *dev)
+         #else
+ 			dev->priv = priv;
+         #endif                
+-			memcpy((void *)dev->dev_addr, priv->pmib->dot11OperationEntry.hwaddr, MACADDRLEN);
++			rtl_dev_addr_set(dev, (const u8 *)priv->pmib->dot11OperationEntry.hwaddr);	/* A604MU: 5.17+ */
+ 		}
+ 		else if(
+         #if defined(CUSTOMIZE_WLAN_IF_NAME)

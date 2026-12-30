@@ -1,0 +1,403 @@
+Schedule pending queues from their head packets and guard TX aggregation.
+
+--- a/drivers/net/wireless/rtl8192cd/core/8192cd_core_tx.c
++++ b/drivers/net/wireless/rtl8192cd/core/8192cd_core_tx.c
+@@ -14638,7 +14638,9 @@ __inline__ static int rtl8192cd_swq_dequeue(struct rtl8192cd_priv *priv, struct
+ 		; // don't do amsdu for wds
+ 	} else
+ 	#endif
+-	if (pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)) {
++	/* The 8197F has no TX A-MSDU DMA engine. */
++	if (AMSDU_ENABLE && IS_SUPPORT_TX_AMSDU(priv) &&
++	    pstat->AMSDU_AMPDU_support && !(pstat->state & WIFI_SLEEP_STATE)) {
+ 		if (pstat->aggre_mthd & AGGRE_MTHD_MSDU)
+ 			return rtl8192cd_swq_dequeue_amsdu(priv, pstat, qnum, dqnum, releaseALL, pstat->amsdu_level);
+ 		else if (priv->pshare->rf_ft_var.amsdusmallpkts && pstat->sml_big_pkt_diff > 1 && (pstat->AMSDU_AMPDU_support & STA_RX_AMSDU_SUPPORT))
+@@ -14742,99 +14744,120 @@ __inline__ static UINT32 get_swq_tri_time_using_sw_timer(struct stat_info *pstat
+ }
+ 
+ 
+-#define GET_TRI_TIME_VALUE(tri_time,skb,priv,num_of_tri_time)              \
+-    do {                                                                     \
+-		if (IS_UDP_PROTO(skb->data))                                         \
+-			 tri_time =priv->pshare->rf_ft_var.udp_tri_time##num_of_tri_time; \
+-		else                                                                  \
+-			 tri_time =priv->pshare->rf_ft_var.tri_time##num_of_tri_time;     \
+-	} while (0)    
+-
+-__inline__ static UINT32 get_swq_tri_time_using_hw_timer(struct rtl8192cd_priv *priv, struct sk_buff *skb, struct stat_info *pstat)
++static UINT32 get_swq_tri_time_using_hw_timer(struct rtl8192cd_priv *priv,
++					      struct sk_buff *skb, struct stat_info *pstat)
+ {
+-    /*please reference to JIRA:APDEVELOP-181*/
+-    
+-    UINT32 tri_time;
++	const struct rf_finetune_var *rf = &priv->pshare->rf_ft_var;
++	unsigned int rate = pstat->tx_avarage;
++	int udp;
+ 
+-    if ((priv->pshare->swq_numActiveSTA > priv->pshare->rf_ft_var.swq_turbo_sta_th) &&
+-			(priv->up_time - priv->pshare->swq_turbo_time) < priv->pshare->rf_ft_var.swqmaxturbotime){
+-		tri_time = 20;
+-	}
+-	else if (priv->pshare->traffic_mode == TRAFFIC_MODE_RX){
+-		tri_time = priv->pshare->rf_ft_var.tri_time_rx;
+-	}
+-	else if (pstat->tx_avarage > MBPS_TO_BIT(110)){      // 110M~
+-        GET_TRI_TIME_VALUE(tri_time,skb,priv,1);
+-	}
+-	else if (pstat->tx_avarage > MBPS_TO_BIT(15)){       //15M~110M
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,2);
+-	}
+-	else if (pstat->tx_avarage > MBPS_TO_BIT(5)){        //5M~15M
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,3);
+-	}
+-	else if (pstat->tx_avarage > KBPS_TO_BIT(2200)){      //2.2M~5M
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,4);
+-	}
+-	else if (pstat->tx_avarage > MBPS_TO_BIT(2)){        //2M~2.2M
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,5);
+-	}
+-	else if (pstat->tx_avarage > KBPS_TO_BIT(800)){      //800K~2M
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,6);
+-	}
+-	else if (pstat->tx_avarage > KBPS_TO_BIT(200)){      //200K~800K
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,7);
+-	}
+-	else{
+-		GET_TRI_TIME_VALUE(tri_time,skb,priv,8);
+-	}
++	if (priv->pshare->swq_numActiveSTA > rf->swq_turbo_sta_th &&
++	    priv->up_time - priv->pshare->swq_turbo_time < rf->swqmaxturbotime)
++		return 20;
++	if (priv->pshare->traffic_mode == TRAFFIC_MODE_RX)
++		return rf->tri_time_rx;
+ 
+-    return tri_time;
++	/* Check the linear length before reading either protocol byte. */
++#ifdef __KERNEL__
++	unsigned int len = skb_headlen(skb);
++#else
++	unsigned int len = skb->len;
++#endif
++	udp = len >= 24 && IS_UDP_PROTO(skb->data);
++	if (len >= 28 && skb->data[12] == 0x81 && skb->data[13] == 0x00)
++		udp = IS_UDP_PROTO((skb->data + 4));
++	if (rate > MBPS_TO_BIT(110))
++		return udp ? rf->udp_tri_time1 : rf->tri_time1;
++	if (rate > MBPS_TO_BIT(15))
++		return udp ? rf->udp_tri_time2 : rf->tri_time2;
++	if (rate > MBPS_TO_BIT(5))
++		return udp ? rf->udp_tri_time3 : rf->tri_time3;
++	if (rate > KBPS_TO_BIT(2200))
++		return udp ? rf->udp_tri_time4 : rf->tri_time4;
++	if (rate > MBPS_TO_BIT(2))
++		return udp ? rf->udp_tri_time5 : rf->tri_time5;
++	if (rate > KBPS_TO_BIT(800))
++		return udp ? rf->udp_tri_time6 : rf->tri_time6;
++	if (rate > KBPS_TO_BIT(200))
++		return udp ? rf->udp_tri_time7 : rf->tri_time7;
++	return udp ? rf->udp_tri_time8 : rf->tri_time8;
+ }
+ 
+-__inline__ static UINT32 get_swq_tri_time(struct rtl8192cd_priv *priv, struct sk_buff *skb, struct stat_info *pstat, int q_num)
++/* A timer stores an absolute deadline. Derive the interval separately for
++ * each queue, including when MU qtime is zero (automatic timing). */
++static UINT32 get_swq_tri_time(struct rtl8192cd_priv *priv, struct sk_buff *skb,
++			      struct stat_info *pstat, int q_num)
+ {
+-    UINT32 tri_time;
+-    
+-    if(priv->pshare->swq_use_hw_timer) {
++	UINT32 delay, now, deadline;
++
++	if (priv->pshare->swq_use_hw_timer) {
++#if (MU_BEAMFORMING_SUPPORT == 1)
++		if (pstat->muPartner_num && priv->pshare->rf_ft_var.qtime)
++			delay = priv->pshare->rf_ft_var.qtime;
++		else
++#endif
+ #if defined(WIFI_LOGO_11N_4_2_47) && !defined(SMP_LOAD_BALANCE_SUPPORT)
+-        if(priv->is_ssid_ps && list_empty(&pstat->sleep_list)) {
+-            tri_time = 500;		
+-        } else
++		if (priv->is_ssid_ps && list_empty(&pstat->sleep_list))
++			delay = 500;
++		else
+ #endif
+-        if (skb_queue_len(&pstat->swq.swq_queue[q_num]) >= pstat->swq.q_aggnum[q_num]) {
+-            tri_time = 1;
+-        } else {
+-            tri_time = get_swq_tri_time_using_hw_timer(priv,skb,pstat);
+-            pstat->swq.swq_tri_time[q_num] = tri_time;
+-	}
+-           
+-    	if(pstat->swq.swq_prev_timeout[q_num] != tri_time) {
+-    		pstat->swq.swq_prev_timeout[q_num] = tri_time;
+-    		pstat->swq.swq_timeout_change[q_num] = 1;                                 
+-    	}  
++		if (skb_queue_len(&pstat->swq.swq_queue[q_num]) >= pstat->swq.q_aggnum[q_num])
++			delay = 1;
++		else
++			delay = get_swq_tri_time_using_hw_timer(priv, skb, pstat);
+ 
+-        //get hw timer setting
++		if (pstat->swq.swq_prev_timeout[q_num] != delay) {
++			pstat->swq.swq_prev_timeout[q_num] = delay;
++			pstat->swq.swq_timeout_change[q_num] = 1;
++		}
+ #ifdef CONFIG_WLAN_HAL
+-	if ( IS_HAL_CHIP(priv) ) {
+-		UINT32 tsf_time;
+-		GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_TSF_TIMER, (pu1Byte)&tsf_time);
+-		tri_time = tsf_time + tri_time*1000;
+-	} else
++		if (IS_HAL_CHIP(priv))
++			GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_TSF_TIMER, (pu1Byte)&now);
++		else
+ #endif
+-	{
+-		tri_time = RTL_R32(TSFTR1) + tri_time*1000;
+-	} 
+-    } 
+-    else {
+-        tri_time = get_swq_tri_time_using_sw_timer(pstat);
+-        pstat->swq.swq_tri_time[q_num] = tri_time;
++			now = RTL_R32(TSFTR1);
++		deadline = now + delay * 1000;
++	} else {
++		delay = get_swq_tri_time_using_sw_timer(pstat);
++		deadline = jiffies + RTL_MILISECONDS_TO_JIFFIES(delay);
++	}
++	pstat->swq.swq_tri_time[q_num] = delay;
++	return deadline ? deadline : 1;
++}
+ 
+-        tri_time = jiffies + RTL_MILISECONDS_TO_JIFFIES(tri_time);
+-    }
++static void swq_arm_pending(struct rtl8192cd_priv *priv, struct stat_info *pstat, int q_num)
++{
++	UINT32 deadline;
++	unsigned int id;
++	struct sk_buff *head;
++
++	if (!pstat->swq.swq_empty[q_num]) /* vendor flag: 1 means pending */
++		return;
+ 
+-    return tri_time;   
++	id = pstat->swq.swq_timer_id[q_num];
++	if (id) {
++		if (!pstat->swq.swq_timer_status[q_num])
++			return;
++		deadline = priv->pshare->swq_timer[id - 1].timeout;
++	} else {
++		/* The incoming skb may have already left the queue. */
++		head = skb_peek(&pstat->swq.swq_queue[q_num]);
++		if (!head)
++			return;
++		deadline = get_swq_tri_time(priv, head, pstat, q_num);
++		if (rtl8192cd_swq_addtimer(priv, pstat, q_num, deadline) < 0)
++			return;
++	}
++	pstat->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, deadline);
+ }
+ 
++#if (MU_BEAMFORMING_SUPPORT == 1)
++/* Check both bounds before accessing a partner, including the last iteration. */
++#define for_each_mu_partner(sta, partner) \
++	for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < (sta)->muPartner_num && \
++	     (((partner) = (sta)->muPartner[pn]), 1); ++pn)
++#endif
++
+ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct sk_buff *skb, struct stat_info	*pstat)
+ {
+ 	int q_len, pri, q_num;
+@@ -14844,11 +14867,10 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 	PRT_BEAMFORMING_INFO	pBeamInfo = &(priv->pshare->BeamformingInfo);
+ #endif
+ 	unsigned char change = 0;
+-	UINT32 tri_time = 0;
+ 	int i, pn;
+ 
+ #if (MU_BEAMFORMING_SUPPORT == 1)
+-    struct stat_info *psta_mu = pstat ? pstat->muPartner : NULL;
++    struct stat_info *psta_mu = pstat ? pstat->muPartner[0] : NULL;
+ #endif
+ 
+ 	pri = skb->cb[_SKB_CB_PRIORITY];
+@@ -14882,7 +14904,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 		if(pstat->muPartner_num){
+ 			if(pstat->swq.swq_en[q_num]) {
+ 				unsigned char cond_flag = 0;
+-				for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++				for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 					psta_mu = pstat->muPartner[pn];
+ 					if (psta_mu && psta_mu->tx_avarage < (MBPS_TO_BIT(priv->pshare->rf_ft_var.mutp_th_lower))) {
+ 						cond_flag = 1;
+@@ -14892,14 +14914,14 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 				if(pstat->tx_avarage < (MBPS_TO_BIT(priv->pshare->rf_ft_var.mutp_th_lower)) || cond_flag) 
+ 				{
+ 					pstat->swq.swq_en[q_num] = 0; /*disable swq*/  
+-					for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++					for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 						psta_mu = pstat->muPartner[pn];
+ 						if (psta_mu)
+ 							psta_mu->swq.swq_en[q_num] = 0;
+ 					}
+ 					if (pstat->swq.swq_timer_id[q_num])
+ 						rtl8192cd_swq_deltimer(priv, pstat, q_num);
+-					for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++					for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 						psta_mu = pstat->muPartner[pn];
+ 						if (psta_mu && psta_mu->swq.swq_timer_id[q_num])
+ 						rtl8192cd_swq_deltimer(priv, psta_mu, q_num);
+@@ -14907,7 +14929,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 					if(pstat->swq.swq_empty[q_num]) {
+ 						rtl8192cd_swq_dequeue(priv, pstat, q_num, 0, SWQ_DEQ_ALL);                          
+ 					}
+-					for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++					for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 						psta_mu = pstat->muPartner[pn];
+ 						if(psta_mu && psta_mu->swq.swq_empty[q_num]) {
+             	    	rtl8192cd_swq_dequeue(priv, psta_mu, q_num, 0, SWQ_DEQ_ALL);                          
+@@ -14916,7 +14938,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 				}
+ 			} else {
+ 				unsigned char cond_flag = 1;
+-				for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++				for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 					psta_mu = pstat->muPartner[pn];
+ 					if (psta_mu && !(psta_mu->tx_avarage > (MBPS_TO_BIT(priv->pshare->rf_ft_var.mutp_th_up))) ) {
+ 						cond_flag = 0;
+@@ -14928,7 +14950,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 		        	pstat->swq.swq_prev_timeout[q_num] = 1;
+ 		        	pstat->swq.swq_timeout_change[q_num] = 0;
+ 		        	pstat->swq.swq_keeptime[q_num] = 0;
+-				for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++				for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 					psta_mu = pstat->muPartner[pn];
+ 					if (psta_mu) {
+ 						psta_mu->swq.swq_en[q_num] = 1; /*enable swq*/ 
+@@ -15140,7 +15162,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 			if (qlen <= pstat->mu_deq_num) {
+ 				need_fire = 0;
+ 			} else {
+-				for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++				for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 					psta_mu = pstat->muPartner[pn];
+ 					if (psta_mu) {
+ 						qlen = skb_queue_len(&psta_mu->swq.swq_queue[q_num]);
+@@ -15286,7 +15308,7 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+             unsigned int cur_amsdu = priv->pmib->dot11nConfigEntry.dot11nCurAMSDUSendNum;
+             
+ 			psta[0] = pstat;
+-			for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++			for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 				psta_mu = pstat->muPartner[pn];
+ 				if (psta_mu) {
+ 				    psta[psta_num++] = psta_mu;
+@@ -15387,90 +15409,14 @@ __inline__ static int rtl8192cd_swq_enqueue(struct rtl8192cd_priv *priv, struct
+ 		}
+ 	}
+ 
++	swq_arm_pending(priv, pstat, q_num);
+ #if (MU_BEAMFORMING_SUPPORT == 1)
+-	if(pstat->muPartner_num) {
+-		if(pstat->swq.swq_empty[q_num]) { /*queue not empty, add timer for it*/        
+-	        if (pstat->swq.swq_timer_id[q_num] == 0)
+-	        {
+-				if(priv->pshare->swq_use_hw_timer) {
+-					if(priv->pshare->rf_ft_var.qtime)
+-						tri_time = priv->pshare->rf_ft_var.qtime;
+-					if(pstat->swq.swq_prev_timeout[q_num] != tri_time) {
+-	                    pstat->swq.swq_prev_timeout[q_num] = tri_time;
+-	                    pstat->swq.swq_timeout_change[q_num] = 1;                                 
+-	                }  
+-
+-#ifdef CONFIG_WLAN_HAL
+-					if ( IS_HAL_CHIP(priv) ) {
+-						UINT32 tsf_time;
+-						GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_TSF_TIMER, (pu1Byte)&tsf_time);
+-						tri_time = tsf_time + tri_time*1000;
+-					} else
+-#endif
+-					{
+-						tri_time = RTL_R32(TSFTR1) + tri_time*1000;
+-					}
+-				} else {
+-					tri_time = jiffies + RTL_MILISECONDS_TO_JIFFIES(tri_time);
+-				}
+-				rtl8192cd_swq_addtimer(priv, pstat, q_num, tri_time);           
+-	            pstat->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, tri_time);   /*need to re-setup timer*/                        
+-	        } else if(pstat->swq.swq_timer_status[q_num]) { /*re-set the timer*/
+-            	pstat->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, priv->pshare->swq_timer[pstat->swq.swq_timer_id[q_num] - 1].timeout); 
+-        	}			
+-		}
+-		for (pn = 0; pn < pstat->muPartner_num; ++pn) {
+-			psta_mu = pstat->muPartner[pn];
+-			if(psta_mu && psta_mu->swq.swq_empty[q_num]) { /*queue not empty, add timer for it*/        
+-	        if (psta_mu->swq.swq_timer_id[q_num] == 0)
+-	        {
+-				if(priv->pshare->swq_use_hw_timer) {
+-					if(priv->pshare->rf_ft_var.qtime)
+-						tri_time = priv->pshare->rf_ft_var.qtime;
+-					if(psta_mu->swq.swq_prev_timeout[q_num] != tri_time) {
+-	                    psta_mu->swq.swq_prev_timeout[q_num] = tri_time;
+-	                    psta_mu->swq.swq_timeout_change[q_num] = 1;                                 
+-	                }  
+-
+-#ifdef CONFIG_WLAN_HAL
+-					if ( IS_HAL_CHIP(priv) ) {
+-						UINT32 tsf_time;
+-						GET_HAL_INTERFACE(priv)->GetHwRegHandler(priv, HW_VAR_TSF_TIMER, (pu1Byte)&tsf_time);
+-						tri_time = tsf_time + tri_time*1000;
+-					} else
++	for_each_mu_partner(pstat, psta_mu) {
++		if (psta_mu)
++			swq_arm_pending(priv, psta_mu, q_num);
++	}
+ #endif
+-					{
+-						tri_time = RTL_R32(TSFTR1) + tri_time*1000;
+-					}
+-				} else {
+-					tri_time = jiffies + RTL_MILISECONDS_TO_JIFFIES(tri_time);
+-				}
+-				rtl8192cd_swq_addtimer(priv, psta_mu, q_num, tri_time);           
+-	            psta_mu->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, tri_time);   /*need to re-setup timer*/                        
+-	        } else if(psta_mu->swq.swq_timer_status[q_num]) { /*re-set the timer*/
+-            	psta_mu->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, priv->pshare->swq_timer[psta_mu->swq.swq_timer_id[q_num] - 1].timeout); 
+-        	}
+-		}
+-		}
+-	} 
+-	else
+-#endif	
+-	{
+-		if(pstat->swq.swq_empty[q_num]) { /* queue is not empty, add timer for it */		
+-			if (pstat->swq.swq_timer_id[q_num] == 0)
+-			{   
+-                tri_time = get_swq_tri_time(priv,skb,pstat,q_num);
+-				if (tri_time == 0)
+-					tri_time = 1;
+ 
+-                rtl8192cd_swq_addtimer(priv, pstat, q_num, tri_time);           
+-				pstat->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, tri_time);   /*need to re-setup timer*/                        
+-			} else if(pstat->swq.swq_timer_status[q_num]) { /*re-set the timer*/
+-				pstat->swq.swq_timer_status[q_num] = rtl8192cd_swq_settimer(priv, priv->pshare->swq_timer[pstat->swq.swq_timer_id[q_num] - 1].timeout); 
+-			}
+-		}
+-	}
+-	
+ exit:  
+     return 0;
+ }
+@@ -15615,7 +15561,7 @@ static __always_inline void do_swq_timeout(unsigned long task_priv)
+ 									min_mu_deq_num = pstat->mu_deq_num;
+ 							}	
+ 							psta[0] = pstat;
+-							for (pn = 0; pn < pstat->muPartner_num; ++pn) {
++							for (pn = 0; pn < MAX_NUM_MU_PARTNER && pn < pstat->muPartner_num; ++pn) {
+ 								_psta_mu = pstat->muPartner[pn];
+ 								if (_psta_mu) {
+ 									psta[psta_num++] = _psta_mu;

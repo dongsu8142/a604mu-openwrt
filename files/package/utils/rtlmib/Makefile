@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# rtlmib — replacement for "iwpriv wlanX set_mib/get_mib" for the rtl8192fe driver
+# rtlmib — replacement for "iwpriv wlanX set_mib/get_mib" for the rtl8192cd driver
 # (kernel 6.18 has no WEXT, so iwpriv does not work). Used by /lib/netifd/wireless/rtl8192cd.sh.
 
 include $(TOPDIR)/rules.mk
@@ -14,7 +14,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/rtlmib
   SECTION:=utils
   CATEGORY:=Utilities
-  TITLE:=set_mib/get_mib for the Realtek rtl8192fe Wi-Fi driver
+  TITLE:=set_mib/get_mib for the Realtek rtl8192cd Wi-Fi driver
   DEPENDS:=@TARGET_rtl819x
 endef
 

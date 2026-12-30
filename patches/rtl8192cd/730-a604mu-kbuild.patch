@@ -1,0 +1,349 @@
+Build the Cudy GP3000 driver for the A604MU radio pair and 64 MiB RAM.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd_cfg.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd_cfg.h
+@@ -227,7 +227,7 @@
+ // Disable CONFIG_RTL_CUSTOM_PASSTHRU if using PCI_BIOS (CONFIG_NET_PCI).
+ // After registering PCI driver, rtl_wlan_customPassthru_init() is called but failed
+ // since pcie probe has not been executed and non of priv has been added to wlan_device.
+-#if !defined(__ECOS) && !(defined(CONFIG_OPENWRT_SDK) && defined(__LINUX_3_10__)) && !defined(__OSK__) && !defined(CONFIG_NET_PCI) /*eric-sync ??*/
++#if !defined(__ECOS) && !(defined(CONFIG_OPENWRT_SDK) && defined(__LINUX_3_10__)) && !defined(__OSK__) && !defined(CONFIG_NET_PCI) && !defined(A604MU_NO_PASSTHRU) /*eric-sync ??*/
+ #define CONFIG_RTL_CUSTOM_PASSTHRU
+ #endif
+ 
+@@ -392,7 +392,7 @@
+ //-------------------------------------------------------------
+ // Debug function
+ //-------------------------------------------------------------
+-//#define _DEBUG_RTL8192CD_		// defined when debug print is used
++#define _DEBUG_RTL8192CD_		// diagnostics via debug_* MIBs; masks default to 0 (quiet)
+ #define _IOCTL_DEBUG_CMD_		// defined when read/write register/memory command is used in ioctl
+ //#define _AMPSDU_AMSDU_DEBUG_		// defined when debug for ampdu_amsdu
+ #define ADAPTIVITY_STATS_DEBUG		// stats for adaptivity
+@@ -1263,7 +1263,7 @@
+ //-------------------------------------------------------------
+ #if defined(CONFIG_WLAN_HAL_8814AE) || defined(CONFIG_WLAN_HAL_8822BE) || defined(CONFIG_WLAN_HAL_8192EE) || defined(CONFIG_WLAN_HAL_8198F) || defined(CONFIG_WLAN_HAL_8814BE) || defined(CONFIG_WLAN_HAL_8192FE) || defined(CONFIG_WLAN_HAL_8812FE)
+ #define SUPPORT_TX_AMSDU
+-#if defined(NOT_RTK_BSP) || defined(CONFIG_RTL8672)
++#if defined(NOT_RTK_BSP) || defined(CONFIG_RTL8672) || defined(A604MU_SWQ_AMSDU)
+ #define SUPPORT_TX_SWQ_AMSDU
+ #define SWQ_AMSDU_SMLPKT_LEN	768
+ #endif
+@@ -1334,7 +1334,7 @@
+ //-------------------------------------------------------------
+ // Use static buffer for STA private buffer
+ //-------------------------------------------------------------
+-#if !defined(CONFIG_RTL8196B_GW_8M) && !defined(CONFIG_WIRELESS_LAN_MODULE) && !defined(WIFI_LIMITED_MEM) && !defined(__OSK__) && !defined(NOT_RTK_BSP)// && !defined(CONFIG_WLAN_HAL_8198F)
++#if !defined(CONFIG_RTL8196B_GW_8M) && !defined(CONFIG_WIRELESS_LAN_MODULE) && !defined(CONFIG_RTL8192CD_MODULE) && !defined(WIFI_LIMITED_MEM) && !defined(__OSK__) && !defined(NOT_RTK_BSP)// && !defined(CONFIG_WLAN_HAL_8198F)
+ #define PRIV_STA_BUF
+ #endif
+ #if defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_RTL_NFJROM_MP) && (defined(CONFIG_RTL_8812_SUPPORT) || defined(__ECOS))
+@@ -1998,7 +1998,7 @@
+ #if defined(WIFI_BUFFER_LIMITED)
+ #define WLAN_HAL_TX_AMSDU_MAX_NUM   4  // recommended value: 4, 6, 8,
+ #define WLAN_HAL_TX_AMSDU_NUM       4  // priv->pmib->dot11nConfigEntry.dot11nAMSDUSendNum
+-#elif defined(_CORTINA_) || defined(NOT_RTK_BSP)
++#elif defined(_CORTINA_) || defined(NOT_RTK_BSP) || defined(A604MU_SWQ_AMSDU)
+ #define WLAN_HAL_TX_AMSDU_MAX_NUM   8  // recommended value: 4, 6, 8,
+ #define WLAN_HAL_TX_AMSDU_NUM       8  // priv->pmib->dot11nConfigEntry.dot11nAMSDUSendNum
+ #else
+@@ -3033,7 +3033,9 @@
+ #ifdef RTK_SYSLOG_SUPPORT
+ 	extern int wlanlog_printk(const char *fmt, ...);
+ #else
+-	extern int scrlog_printk(const char * fmt, ...);
++#ifndef scrlog_printk
++#define scrlog_printk printk
++#endif
+ #endif
+ #ifdef CONFIG_RTK_MESH
+ /*
+@@ -3226,7 +3228,7 @@
+ 				#ifdef WMM_DSCP_C42
+ 					#define NUM_TX_DESC    2048
+ 				#else
+-					#define NUM_TX_DESC    2048 //768
++					#define NUM_TX_DESC    1024 /* A604MU has 64 MiB RAM. */
+ 				#endif
+ 			#elif defined(CONFIG_WLAN_HAL_8812FE)
+ 				#define NUM_TX_DESC    2048
+@@ -3380,7 +3382,7 @@
+ #ifdef CONFIG_RTL_NFJROM_MP
+ 	#define NUM_RX_DESC_2G NUM_RX_DESC
+ #elif (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8822BE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8821CE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8822CE)) || (defined(CONFIG_WLAN_HAL_8197F) && defined(CONFIG_WLAN_HAL_8812FE))
+-	#define NUM_RX_DESC_2G 400  /* wlan1 97F */
++	#define NUM_RX_DESC_2G NUM_RX_DESC /* Match the 8197F rx_infoL[] allocation. */
+ #elif defined(CONFIG_WLAN_HAL_8192EE) && defined(CONFIG_WLAN_HAL_8822BE)
+ 	#define NUM_RX_DESC_2G NUM_RX_DESC  /* wlan1 92E */
+ #elif defined(CONFIG_WLAN_HAL_8192FE) && defined(CONFIG_WLAN_HAL_8812FE)
+@@ -3457,6 +3459,9 @@
+     #define NUM_STAT		(RTL8188E_NUM_STAT - 1)
+ #elif defined(__ECOS)
+     #define NUM_STAT		(32 - 1)
++#elif defined(A604MU_NUM_STAT)
++	/* A604MU: clients per radio, see a604mu.mk */
++	#define NUM_STAT		A604MU_NUM_STAT
+ #elif defined(CONFIG_RTL_SHRINK_MEMORY_SIZE)
+ 	#define NUM_STAT		16	// for reduce ram size
+ #else
+@@ -4489,6 +4494,16 @@
+ #endif
+ #endif
+ 
++/* Hold a complete 3839-byte A-MSDU plus headers on both radios. */
++#undef MAX_RX_BUF_LEN
++#undef MIN_RX_BUF_LEN
++#undef MAX_RX_BUF_LEN_1
++#undef MIN_RX_BUF_LEN_1
++#define MAX_RX_BUF_LEN   4600
++#define MIN_RX_BUF_LEN   4600
++#define MAX_RX_BUF_LEN_1 4600
++#define MIN_RX_BUF_LEN_1 4600
++
+ #ifdef CONFIG_WLAN_HAL
+ #define PRE_ALLOCATED_HDR		(NUM_TX_DESC<<1)
+ #else
+--- a/drivers/net/wireless/rtl8192cd/Makefile
++++ b/drivers/net/wireless/rtl8192cd/Makefile
+@@ -1,3 +1,6 @@
++# A604MU: in-tree build - config instead of make command line
++include $(src)/a604mu.mk
++
+ #
+ # drivers/net/rtl8192cd
+ #
+@@ -510,12 +513,10 @@ ifeq ($(CONFIG_WLAN_HAL_88XX),y)
+ 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX -I$(src)/WlanHAL/HalMac88XX -I$(src)/core/WlanHAL/RTL88XX
+ 	rtl8192cd-objs += WlanHAL/RTL88XX/Hal88XXFirmware.o \
+ 										WlanHAL/RTL88XX/Hal88XXGen.o \
+-										WlanHAL/RTL88XX/Hal88XXHWImg.o \
+ 										WlanHAL/RTL88XX/Hal88XXIsr.o	\
+ 										WlanHAL/RTL88XX/Hal88XXPwrSeqCmd.o \
+ 										WlanHAL/RTL88XX/Hal88XXRxDesc.o \
+ 										WlanHAL/RTL88XX/Hal88XXTxDesc.o \
+-										WlanHAL/RTL88XX/Hal88XXVerify.o \
+ 										WlanHAL/RTL88XX/Hal88XXPhyCfg.o \
+ 										WlanHAL/RTL88XX/Hal88XXDM.o																
+ endif
+@@ -585,15 +586,10 @@ endif
+ endif
+ 
+ ifeq ($(CONFIG_WLAN_HAL_8197F),y)
++	# Only build the HAL objects used by the integrated radio.
+ 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8197F -I$(src)/efuse_97f
+-	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8197F/Hal8197FFirmware.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FHWImg.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FIsr.o \
++	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8197F/Hal8197FGen.o \
+ 										WlanHAL/RTL88XX/RTL8197F/Hal8197FPwrSeqCmd.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FRxDesc.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FTxDesc.o \
+-										WlanHAL/RTL88XX/RTL8197F/Hal8197FVerify.o \
+ 										WlanHAL/RTL88XX/RTL8197F/Hal8197FPhyCfg.o \
+ 										WlanHAL/RTL88XX/RTL8197F/RTL8197FE/Hal8197FEGen.o 					
+ endif
+@@ -623,7 +619,7 @@ endif
+ 
+ ifeq ($(CONFIG_WLAN_HAL_8822BE),y)
+ 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8822B
+-	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8822B/Hal8822BFirmware.o \
++	rtl8192cd-objs += \
+ 										WlanHAL/RTL88XX/RTL8822B/RTL8822BE/Hal8822BEGen.o \
+ 										WlanHAL/RTL88XX/RTL8822B/Hal8822BGen.o \
+ 										WlanHAL/RTL88XX/RTL8822B/Hal8822BPwrSeqCmd.o \
+@@ -643,8 +639,7 @@ endif
+ 
+ ifeq ($(CONFIG_WLAN_HAL_8812FE),y)
+ 	EXTRA_CFLAGS += -I$(src)/WlanHAL/RTL88XX/RTL8812F
+-	rtl8192cd-objs += WlanHAL/RTL88XX/RTL8812F/Hal8812FFirmware.o \
+-										WlanHAL/RTL88XX/RTL8812F/RTL8812FE/Hal8812FEGen.o \
++	rtl8192cd-objs +=										WlanHAL/RTL88XX/RTL8812F/RTL8812FE/Hal8812FEGen.o \
+ 										WlanHAL/RTL88XX/RTL8812F/Hal8812FGen.o \
+ 										WlanHAL/RTL88XX/RTL8812F/Hal8812FPwrSeqCmd.o \
+ 										WlanHAL/RTL88XX/RTL8812F/Hal8812FPhyCfg.o \
+@@ -839,173 +834,14 @@ obj-y += wps/sercomm_intf.o
+ endif
+ 
+ #
+-# Record git SHA-1 ID, branch name, tag name
+-#
+-ifeq ($(shell cd $(src); git rev-parse HEAD &> /dev/null && echo 1 || echo 0), 1)
+-	EXTRA_CFLAGS += -D'GIT_SHA="$(shell cd $(src); git rev-parse HEAD)"'
+-	EXTRA_CFLAGS += -D'GIT_BR="$(shell cd $(src); git rev-parse --abbrev-ref HEAD | grep -v HEAD)"'
+-	EXTRA_CFLAGS += -D'GIT_TAG="$(shell cd $(src); git tag --points-at HEAD)"'
+-endif
+-
+-#
+-# Record svn revision
+-#
+-ifeq ($(shell command -v svnversion &> /dev/null && svnversion -n | grep -v "Un" &> /dev/null && echo 1 || echo 0), 1)
+-	EXTRA_CFLAGS += -D'SVN_REV="$(shell svnversion -n $(src))"'
+-endif
+-
+-ifneq ($(origin DIR_BOARD), undefined)
+-	EXTRA_CFLAGS += -I$(DIR_BOARD)
+-endif
+-
+-EXTRA_CFLAGS += -fsigned-char
+-#EXTRA_CFLAGS += -I$(DIR_BOARD) -Werror
+-#EXTRA_CFLAGS += -I$(DIR_LINUX)/drivers/net/rtl819x/
+-#EXTRA_CFLAGS += -DDEBUG -g
+-
+-#
+-#Build C code for TXT or BIN file
+-#
+-$(obj)/8192cd_hw.o :  $(SRCS_TXT) $(SRCS_BIN) $(SRCS_BIN_U) $(TXPWR_HEADER)
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR)/%.txt FORCE
+-	rm -f $(obj)/TXPWR_92C.h
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_D)/%.txt FORCE
+-	rm -f $(obj)/TXPWR_92D.h
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_D)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_D)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@				
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_E)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_E)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_E)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8723)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8723)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8723)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@		
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_92E)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_92E)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_92E)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_97F)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_97F)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_97F)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_98F)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_98F)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_98F)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@	
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822B)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822B)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822B)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822C)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822C)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8822C)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812F)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812F)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8812F)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@	
+-	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8821C)/%.txt FORCE
+-	@perl -f $(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8821C)/%.bin FORCE
+-	@perl -f $(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8821C)/%.BIN FORCE
+-	@perl -f $(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@		
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814B)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814B)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814B)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8881A)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8881A)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8881A)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8814)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-	
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8192F)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8192F)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_8192F)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_PE)/%.txt FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_PE)/%.bin FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-$(obj)/data_%.c: $(src)/$(RTL_WLAN_DATA_DIR_PE)/%.BIN FORCE
+-	$(obj)/bin2c.pl $(notdir $(basename $@)) < $< > $@
+-	
+-$(obj)/TXPWR_92C.h: $(TXPWR_LMT_TXT_92C) FORCE 		 
+-	@echo $(TXPWR_LMT_FNAME_92C) > $(obj)/tmp_TXPWR
+-	$(obj)/tplmt2h.pl < $(obj)/tmp_TXPWR > $@
+-	rm -f $(obj)/tmp_TXPWR
+-$(obj)/TXPWR_92D.h: $(TXPWR_LMT_TXT_92D) FORCE 		 
+-	@echo $(TXPWR_LMT_FNAME_92D) > $(obj)/tmp_TXPWR
+-	$(obj)/tplmt2h.pl < $(obj)/tmp_TXPWR > $@
+-	rm -f $(obj)/tmp_TXPWR	
+-#########################################################sync g6###
+-modules:
+-	$(MAKE) ARCH=$(ARCH) CROSS_COMPILE=$(CROSS_COMPILE) -C $(BACKPORT_DIR) M=$(shell pwd) modules
+-strip:
+-	$(CROSS_COMPILE)strip $(MODULE_NAME).ko --strip-unneeded
+-#########################################################sync g6###
+-#below section only needed at 511t-H(LUNA) ; ax1500 base SDK don't need it
+-menuconfig:
+-	./kconfig/mconf Kconfig
+-	@cp .config config_8192cd_511t
+-	@cp .config config_8192cd.h
+-	@sed -i '/#/d' config_8192cd.h
+-	@sed -i 's/=y/ 1/g' config_8192cd.h
+-	@sed -i 's/=/\ /g' config_8192cd.h
+-	@sed -i 's/CONFIG_/#define CONFIG_/g' config_8192cd.h
+-
++# A604MU prepares the firmware and radio tables before kbuild.
++EXTRA_CFLAGS += -fsigned-char -Wno-declaration-after-statement
++rtl8192cd-objs += efuse_97f/efuse.o
++# Kernel 6.x does not read EXTRA_CFLAGS
++ccflags-y += $(EXTRA_CFLAGS)
++
++ccflags-y += -I$(src)/compat -include $(src)/compat_dma.h
++ccflags-y += -include $(src)/compat_timer.h -include $(src)/compat_kernel.h
++ccflags-y += -Wno-error
++rtl8192cd-objs += compat_bsp_glue.o compat_dma_dev.o compat_dma_cache.o
++ccflags-y += -DCONFIG_RTL8192CD_MODULE

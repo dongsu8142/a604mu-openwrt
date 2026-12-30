@@ -39,7 +39,7 @@ jobs:
         run: |
           python3 -m py_compile \
             apply_a604mu.py \
-            tools/prepare_rtl8192fe.py \
+            tools/prepare_rtl8192cd.py \
             tools/verify_factory_image.py \
             files/target/linux/rtl819x/image/a604mu-factory.py
 
@@ -100,7 +100,7 @@ jobs:
       - name: Config & defaults sanity checks
         run: |
           grep -q '^CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y$' configs/a604mu.config
-          grep -q '^CONFIG_PACKAGE_kmod-rtl8192fe=y$' configs/a604mu.config
+          grep -q '^CONFIG_PACKAGE_kmod-rtl8192cd=y$' configs/a604mu.config
           grep -q '^CONFIG_PACKAGE_luci-light=y$' configs/a604mu.config
           ! grep -q '^CONFIG_PACKAGE_kmod-netconsole=y$' configs/a604mu.config
           grep -q 'ssid=OpenWrt' files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
@@ -214,7 +214,7 @@ jobs:
             echo ""
             echo "- **OpenWrt**: \`${OPENWRT_COMMIT}\` (Linux 6.18.68)"
             echo "- **LuCI**: \`${LUCI_COMMIT}\`"
-            echo "- **Wi-Fi Driver**: \`rtl8192fe 3.8.0\` (2.4G RTL8197FN + 5G RTL8822BE, DL MU-MIMO, flash RF calibration)"
+            echo "- **Wi-Fi Driver**: \`rtl8192cd 4.0.8.5\` (2.4G RTL8197FN + 5G RTL8822BE, DL MU-MIMO, flash RF calibration)"
             echo "- **Defaults**: SSID \`OpenWrt\`, encryption \`none\`, Wi-Fi disabled on first boot (connect via LAN \`192.168.1.1\`)"
             echo ""
             echo "### SHA256 Checksums"

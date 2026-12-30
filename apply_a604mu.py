@@ -70,7 +70,7 @@ shutil.copyfile(
 )
 minfree_initd.chmod(0o755)
 
-# --- rtl8192fe vendor Wi-Fi: netifd handler + radio detection + rtlmib tool ---
+# --- rtl8192cd vendor Wi-Fi: netifd handler + radio detection + rtlmib tool ---
 # The driver has no cfg80211/nl80211 path; netifd drives it through the private
 # MIB. /lib/netifd/wireless/rtl8192cd.sh is the netifd handler and talks to the
 # driver with the rtlmib helper (SIOCDEVPRIVATE set_mib/get_mib); the rtlmib
@@ -167,7 +167,7 @@ old = """\t# update wifi config before additional ieee80211 hotplug events
 """
 new = """\t/sbin/kmodloader
 
-\t# update wifi config after the driver is loaded (rtl8192fe probe
+\t# update wifi config after the driver is loaded (rtl8192cd probe
 \t# takes ~28 s; running it before kmodloader finds no radios)
 \t[ -f /etc/board.json ] && /sbin/wifi config
 """
@@ -701,8 +701,8 @@ module_platform_driver(rtl_eth_driver);"""
 assert old in eth_text, "module_platform_driver anchor not found"
 eth_text = eth_text.replace(old, new, 1)
 
-# --- A604MU: WiFi STA <-> on-chip switch L2 sync (called by rtl8192fe) ---
-# rtl8192fe calls rtl819x_wifi_sta_l2_sync(mac, add) on STA assoc/disassoc to
+# --- A604MU: WiFi STA <-> on-chip switch L2 sync (called by rtl8192cd) ---
+# rtl8192cd calls rtl819x_wifi_sta_l2_sync(mac, add) on STA assoc/disassoc to
 # register/unregister the STA MAC as a static L2 entry on the CPU port (6), so
 # unicast/DHCP reaches wireless clients instead of being mislearned on a LAN
 # port. fid 0 = LAN client (matches hwnat's client entry). Standalone (no hwnat
@@ -722,7 +722,7 @@ eth_text = eth_text.replace(old, new, 1)
 
 # the sync function + export, just before the platform driver registration
 old = "module_platform_driver(rtl_eth_driver);"
-new = r'''/* A604MU: WiFi STA <-> on-chip switch L2 sync (rtl8192fe wireless driver). */
+new = r'''/* A604MU: WiFi STA <-> on-chip switch L2 sync (rtl8192cd wireless driver). */
 int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 {
 	struct rtl_eth *p = rtl_l2_eth;
@@ -820,7 +820,7 @@ define Device/iptime_a604mu
   IMAGE_SIZE := 7936k
   KERNEL_SIZE := 2816k
   KERNEL := kernel-bin | append-dtb | lzma | loader-kernel
-  DEVICE_PACKAGES := dnsmasq kmod-rtl8192fe
+  DEVICE_PACKAGES := dnsmasq kmod-rtl8192cd
   IMAGES := sysupgrade.bin factory.bin
   IMAGE/sysupgrade.bin := append-kernel | pad-to $$(KERNEL_SIZE) | \\
 \tappend-rootfs | pad-rootfs | check-size | a604mu-sysupgrade | append-metadata

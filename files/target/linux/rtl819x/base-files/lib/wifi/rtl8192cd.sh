@@ -1,5 +1,5 @@
 #!/bin/sh
-# Initial Wi-Fi setup for the rtl8192fe vendor driver on the ipTIME A604MU.
+# Initial Wi-Fi setup for the rtl8192cd vendor driver on the ipTIME A604MU.
 # `wifi config` (run by /etc/init.d/boot on first boot) finds the driver's radios
 # in /proc/wlanN and appends the missing ones to /etc/config/wireless.
 #

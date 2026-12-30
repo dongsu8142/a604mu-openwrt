@@ -1,0 +1,23 @@
+Hook the vendor rtl8192cd 4.0.8.5 driver (RTL8197F 2.4 GHz + RTL8822BE 5 GHz)
+into the kernel tree, built in-tree. The driver lives in
+files-6.18/drivers/net/wireless/rtl8192cd, its chip/feature config is a604mu.mk
+there, and the kernel symbol is Kconfig.a604mu (enables Wireless Extensions for
+iwinfo/LuCI).
+
+--- a/drivers/net/wireless/Makefile
++++ b/drivers/net/wireless/Makefile
+@@ -23,3 +23,5 @@
+ obj-$(CONFIG_WLAN_VENDOR_ZYDAS) += zydas/
+ 
+ obj-$(CONFIG_WLAN) += virtual/
++
++obj-$(CONFIG_RTL8192CD_A604MU) += rtl8192cd/
+--- a/drivers/net/wireless/Kconfig
++++ b/drivers/net/wireless/Kconfig
+@@ -39,4 +39,6 @@
+ 
+ source "drivers/net/wireless/virtual/Kconfig"
+ 
++source "drivers/net/wireless/rtl8192cd/Kconfig.a604mu"
++
+ endif # WLAN

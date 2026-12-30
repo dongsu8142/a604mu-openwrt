@@ -2,7 +2,7 @@
 # A604MU: lower vm.min_free_kbytes before the Wi-Fi driver loads.
 #
 # /etc/init.d/boot (S10) runs /sbin/kmodloader, which insmods
-# /etc/modules.d/60-rtl8192cd (rtl8192fe dual radio). The vendor driver's
+# /etc/modules.d/60-rtl8192cd (rtl8192cd dual radio). The vendor driver's
 # init allocates its RX/TX buffer pools in one burst; with OpenWrt's default
 # min_free_kbytes=8192 (watermark boost puts wm_min near 16MB on this 64MB
 # board) that burst trips the OOM killer — observed 2026-12-22: insmod and

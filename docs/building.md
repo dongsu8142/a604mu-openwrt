@@ -29,11 +29,11 @@ Optional environment variables:
 
 ## Updating the Wi-Fi driver
 
-Keep `rtl8192fe/` identical to the archive in [SOURCES.md](../SOURCES.md). `tools/prepare_rtl8192fe.py` stages board settings, compatibility code and 5 GHz radio inputs from `files/rtl8192fe/` in the kernel copy and generates the `data_*.c` arrays. OpenWrt applies `patches/rtl8192fe/NNN-description.patch` in numerical order.
+Keep `rtl8192cd/` identical to the archive in [SOURCES.md](../SOURCES.md). `tools/prepare_rtl8192cd.py` stages board settings and compatibility code from `files/rtl8192cd/` in the kernel copy. It generates `data_*.c` from the original `WlanHAL/Data/8197F/` and `WlanHAL/Data/8822B/` inputs. OpenWrt applies `patches/rtl8192cd/NNN-description.patch` in numerical order. After the build, the script checks the root filesystem's `rtl8192cd.ko` for both firmware images and the MIB names used by `netifd`.
 
 1. Check the new archive SHA-256 and version headers. Replace the entire source directory to avoid stale files. Preserve executable bits and symbolic links.
-2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192fe.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
-3. Run `python3 -m unittest discover -s tests -p test_rtl8192fe.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
+2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192cd.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
+3. Run `python3 -m unittest discover -s tests -p test_rtl8192cd.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
 
 ## Outputs (`images/`)
 
