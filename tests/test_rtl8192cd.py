@@ -92,6 +92,23 @@ class DriverTests(unittest.TestCase):
                 vendor = ROOT / "rtl8192cd/WlanHAL/Data" / chip
                 self.assertEqual(firmware, (vendor / f"rtl{chip}fw.bin").read_bytes())
 
+    def test_station_expiry_boundary(self):
+        src = (self.driver / "8192cd_osdep.c").read_text(errors="replace")
+        assignment = next(line for line in src.splitlines() if "priv->expire_to = (EXPIRETIME" in line)
+        run_c("""
+static unsigned seconds(unsigned EXPIRETIME) {
+    struct { unsigned expire_to; } sta, *priv = &sta;
+""" + assignment + """
+    return sta.expire_to;
+}
+int main(void) {
+    assert(seconds(0) == 86400);
+    assert(seconds(100) == 1);
+    assert(seconds(200) == 2);
+    assert(seconds(30000) == 300);
+}
+""")
+
     def test_ra_watchdog(self):
         source = (self.driver / "phydm/phydm_rainfo.c").read_text()
         level = extract(source, "static u8 phydm_initial_rate_level", "void phydm_ra_registed")

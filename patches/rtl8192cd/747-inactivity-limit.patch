@@ -1,0 +1,13 @@
+Honor a one-second inactivity limit while retaining the disabled fallback.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
+@@ -10817,7 +10817,7 @@ do_hw_init:
+ #ifdef PCIE_POWER_SAVING_DEBUG
+ 	priv->expire_to = 60;
+ #else
+-	priv->expire_to = (EXPIRETIME > 100)? (EXPIRETIME / 100) : 86400; /*10ms to 1s*/
++	priv->expire_to = (EXPIRETIME >= 100)? (EXPIRETIME / 100) : 86400; /*10ms to 1s*/
+ #endif
+ 
+ #if defined(UNIVERSAL_REPEATER) || defined(MBSSID)
