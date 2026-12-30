@@ -137,6 +137,86 @@ int main(void) {
 }
 """)
 
+    def test_l2_follows_accepted_association_response(self):
+        sme = (self.driver / "8192cd_sme.c").read_text(errors="replace")
+        # The station state bit is set before the request can still be rejected.
+        # Open and PSK associations both send the result through issue_asocrsp.
+        request = extract(sme, "pstat->state |= WIFI_ASOC_STATE;",
+                          "if (status != _STATS_SUCCESSFUL_)")
+        response = extract(sme, "void issue_asocrsp(", "issue_asocrsp_fail:")
+        submit = response[response.index("if ((rtl8192cd_firetx("):]
+        run_c(r"""
+#define WIFI_ASOC_STATE 0x400
+#define _STATS_SUCCESSFUL_ 0
+#define SUCCESS 1
+#define rtl8192cd_firetx(priv, tx) (queued)
+struct stat_info { int state; struct { unsigned char mac_addr[6]; } cmn_info; };
+static int registrations;
+int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add) {
+    registrations += add;
+    return 0;
+}
+static void rtl_sta_l2_attach(struct stat_info *s) {
+    rtl819x_wifi_sta_l2_sync(s->cmn_info.mac_addr, 1);
+}
+static void associate(struct stat_info *pstat, int status, int queued) {
+""" + request + submit + r"""
+}
+int main(void) {
+    struct stat_info sta = {0};
+    associate(&sta, 18, 1); /* rejection delivered */
+    assert(registrations == 0);
+    associate(&sta, 0, 0); /* accepted, but TX failed */
+    assert(registrations == 0);
+    associate(&sta, 0, 1);
+    assert(registrations == 1);
+}
+""")
+
+    def test_l2_station_ownership(self):
+        util = (self.driver / "8192cd_util.c").read_text(errors="replace")
+        # Disassociation and reauthentication can release and reinitialize a
+        # station directly, without going through free_stainfo.
+        release = extract(util, "void release_stainfo(", "\n}")
+        self.assertTrue("rtl_sta_l2_detach(pstat)" in release,
+                        "release_stainfo must drop the station's L2 reference")
+        free = extract(util, "free_stainfo(struct rtl8192cd_priv", "\n}")
+        self.assertFalse("rtl819x_wifi_sta_l2_sync(" in free,
+                         "free_stainfo must not delete a second reference")
+        attach = extract(util, "void rtl_sta_l2_attach(", "\n}") + "\n}\n"
+        detach = extract(util, "void rtl_sta_l2_detach(", "\n}") + "\n}\n"
+        run_c(r"""
+#include <stdbool.h>
+#include <errno.h>
+#define pr_warn_ratelimited(...)
+struct stat_info { int l2_registered; struct { unsigned char mac_addr[6]; } cmn_info; };
+static int refs, error, adds, deletes;
+int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add) {
+    if (add) adds++; else deletes++;
+    if (error) return error;
+    refs += add ? 1 : -1;
+    return 0;
+}
+""" + attach + detach + r"""
+int main(void) {
+    struct stat_info old = {0}, next = {0};
+    error = -ENOSPC;
+    rtl_sta_l2_attach(&old);
+    rtl_sta_l2_detach(&old);
+    assert(adds == 1 && !deletes && !old.l2_registered);
+    error = 0;
+    rtl_sta_l2_attach(&old);
+    rtl_sta_l2_attach(&old); /* duplicate association */
+    assert(adds == 2 && refs == 1);
+    rtl_sta_l2_attach(&next); /* same MAC on another radio */
+    rtl_sta_l2_detach(&old);
+    rtl_sta_l2_detach(&old);
+    assert(refs == 1 && deletes == 1);
+    rtl_sta_l2_detach(&next);
+    assert(!refs && deletes == 2);
+}
+""")
+
     def test_leave_and_recovery(self):
         source = (self.driver / "HalDMOutSrc.c").read_text()
         detect = extract(source, "void DetectSTAExistance88XX", "\n}\n#endif") + "\n}"

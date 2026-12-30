@@ -1,0 +1,82 @@
+Hold a switch entry only after submitting a successful association response.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd.h
+@@ -2925,6 +2925,7 @@ struct stat_info {
+ 	 ****************************************************************/
+ 	unsigned int		auth_seq;
+ 	unsigned char		chg_txt[128];
++	unsigned char		l2_registered;
+ 
+ 	unsigned int		frag_to;
+ 	unsigned int		frag_count;
+--- a/drivers/net/wireless/rtl8192cd/8192cd_headers.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd_headers.h
+@@ -334,6 +334,7 @@ EXTERN void init_rainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat);
+ EXTERN void clear_short_cut_cache(struct rtl8192cd_priv *priv, struct stat_info *pstat);
+ #endif
+ #endif
++EXTERN void rtl_sta_l2_attach(struct stat_info *pstat);
+ EXTERN void release_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat);
+ EXTERN struct stat_info *alloc_stainfo(struct rtl8192cd_priv *priv, unsigned char *hwaddr, int id);
+ #ifdef AP_SWPS_OFFLOAD
+--- a/drivers/net/wireless/rtl8192cd/8192cd_sme.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_sme.c
+@@ -19280,6 +19280,8 @@ if((GET_CHIP_VER(priv) != VERSION_8812E) && (GET_CHIP_VER(priv) != VERSION_8881A
+ 	log(" %pm",pstat->cmn_info.mac_addr);
+ 
+ 	if ((rtl8192cd_firetx(priv, &txinsn)) == SUCCESS) {
++		if (status == _STATS_SUCCESSFUL_ && pstat)
++			rtl_sta_l2_attach(pstat);
+ //#if !defined(CONFIG_RTL865X_KLD) && !defined(CONFIG_RTL8196B_KLD)
+ #if 0
+ 		if(!SWCRYPTO && !IEEE8021X_FUN &&
+--- a/drivers/net/wireless/rtl8192cd/8192cd_util.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_util.c
+@@ -2291,6 +2291,29 @@ void clear_short_cut_cache(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+ #endif
+ #endif
+ 
++extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add);
++
++/* One switch reference per accepted association, including across roaming. */
++void rtl_sta_l2_attach(struct stat_info *pstat)
++{
++	if (pstat->l2_registered)
++		return;
++	if (rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 1)) {
++		pr_warn_ratelimited("rtl8192cd: could not register switch entry\n");
++		return;
++	}
++	pstat->l2_registered = 1;
++}
++
++static void rtl_sta_l2_detach(struct stat_info *pstat)
++{
++	if (!pstat->l2_registered)
++		return;
++	pstat->l2_registered = 0;
++	if (rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 0))
++		pr_warn_ratelimited("rtl8192cd: could not remove switch entry\n");
++}
++
+ void release_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+ {
+ 	int				i, idx;
+@@ -2300,6 +2323,7 @@ void release_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat)
+     struct reorder_ctrl_timer *prc_timer;
+ 	struct reorder_ctrl_entry *rc_entry=NULL;
+ 
++	rtl_sta_l2_detach(pstat);
+     idx = pstat->cmn_info.mac_addr[5];
+ 	tmp_pstat = priv->sta_ary[idx].pstat;
+ 	if(tmp_pstat && isEqualMACAddr(tmp_pstat->cmn_info.mac_addr, pstat->cmn_info.mac_addr))
+@@ -7322,6 +7346,8 @@ void restore_backup_sta(struct rtl8192cd_priv *priv, void *pInfo)
+ 			memcpy(((unsigned char *)pstat)+offset,
+ 				((unsigned char *)&pBackup->sta[i]->station)+offset, sizeof(struct stat_info)-offset);
+ 			asoc_list_add(priv, pstat);
++			if (pBackup->sta[i]->station.l2_registered)
++				rtl_sta_l2_attach(pstat);
+ 
+ 			if (!pstat->cmn_info.ra_info.disable_ra) {
+ 				priv->pshare->remapped_aidarray[pstat->cmn_info.mac_id-1] = pstat->cmn_info.aid;

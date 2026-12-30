@@ -48,22 +48,6 @@ Track station loss and recovery and synchronize the switch forwarding table.
  #if defined(BR_SHORTCUT) && defined(RTL_CACHED_BR_STA)
  #ifdef CONFIG_VERIWAVE_CHECK
  					if(!is_veriwave_testing(priv))
-@@ -28709,6 +28710,15 @@ if((pstat) && (pstat->wpa_sta_info->state == PSK_STATE_PTKINITNEGOTIATING)) {
- 
- 	pstat->state |= WIFI_ASOC_STATE;
- 
-+	/* Install a static HW L2 entry on the CPU port for this STA; otherwise the
-+	 * switch may learn it on LAN1 and send unicast traffic out the wire
-+	 * (breaking DHCP). Implemented in rtl819x_eth.c. */
-+	{
-+		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
-+						    int add);
-+		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 1);
-+	}
-+
- 	if (status != _STATS_SUCCESSFUL_) {
- 		DRV_RT_TRACE(priv, DRV_DBG_CONN_INFO, DRV_DBG_SERIOUS, "_STATS_RATE_FAIL_\n");
- 		goto OnAssocReqFail;
 @@ -31963,6 +31973,8 @@ unsigned int OnDisassoc(struct rtl8192cd_priv *priv, struct rx_frinfo *pfrinfo)
  #endif
  
@@ -92,24 +76,6 @@ Track station loss and recovery and synchronize the switch forwarding table.
  #ifdef TRX_VI_DATA_LOG
  		if (skb->cb[_SKB_CB_QNUM] == VI_QUEUE)
  			priv->ext_stats.tx_vi_drop_pkts++;
---- a/drivers/net/wireless/rtl8192cd/8192cd_util.c
-+++ b/drivers/net/wireless/rtl8192cd/8192cd_util.c
-@@ -3032,6 +3032,15 @@ int	free_stainfo(struct rtl8192cd_priv *priv, struct stat_info *pstat)
- 		DEBUG_ERR("illegal free an NULL stat obj\n");
- 		return FAIL;
- 	}
-+
-+	/* Remove the STA's static HW L2 entry (installed on association in
-+	 * 8192cd_sme.c). Implemented in rtl819x_eth.c; no-op if absent. */
-+	{
-+		extern int rtl819x_wifi_sta_l2_sync(const unsigned char *mac,
-+						    int add);
-+		rtl819x_wifi_sta_l2_sync(pstat->cmn_info.mac_addr, 0);
-+	}
-+
- #ifdef CONFIG_FON
- 	int idx=wlan_find_idx_by_linux_name(priv->dev->name);
- 	Fonclient *pFonClient;
 --- a/drivers/net/wireless/rtl8192cd/HalDMOutSrc.c
 +++ b/drivers/net/wireless/rtl8192cd/HalDMOutSrc.c
 @@ -128,11 +128,21 @@ void DetectSTAExistance88XX(struct rtl8192cd_priv *priv, struct tx_rpt *report,

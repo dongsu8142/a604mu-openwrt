@@ -726,6 +726,8 @@ old = "module_platform_driver(rtl_eth_driver);"
 new = r'''/* A604MU: WiFi STA <-> on-chip switch L2 sync (rtl8192cd wireless driver). */
 int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 {
+	/* A roaming client may be associated with two radios at once. */
+	static u8 refs[256][4];
 	struct rtl_eth *p = rtl_l2_eth;
 	u32 entry[8], old[8], swtcr0;
 	u8 row = mac[0] ^ mac[1] ^ mac[2] ^ mac[3] ^ mac[4] ^ mac[5];
@@ -744,29 +746,46 @@ int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 			spin_unlock_irqrestore(&rtl_l2_lock, flags);
 			return err;
 		}
+		if (!memchr_inv(old, 0, sizeof(old))) {
+			if (empty < 0)
+				empty = col;
+			continue;
+		}
 		if (old[0] == (((u32)mac[1] << 24) | ((u32)mac[2] << 16) |
 			       ((u32)mac[3] << 8) | mac[4]) &&
 		    (old[1] & 0xff) == mac[0]) {
 			found = col;
 			break;
 		}
-		if (empty < 0 && !memchr_inv(old, 0, sizeof(old)))
-			empty = col;
-	}
-
-	err = rtl_tlu_stop(p->swcore, &swtcr0);
-	if (err) {
-		spin_unlock_irqrestore(&rtl_l2_lock, flags);
-		return err;
 	}
 
 	slot = (found >= 0) ? found : empty;
-	if ((add && slot < 0) || (!add && found < 0)) {
-		rtl_tlu_start(p->swcore, swtcr0);
-		spin_unlock_irqrestore(&rtl_l2_lock, flags);
-		return (add && slot < 0) ? -ENOSPC : 0;
+	err = 0;
+	if (found < 0 && !add)
+		goto unlock;
+	if (slot < 0) {
+		err = -ENOSPC;
+		goto unlock;
 	}
 
+	/* Only release entries installed as static CPU destinations. */
+	if (found < 0 || !(old[1] & BIT(18)) || !(old[1] & BIT(14)))
+		refs[row][slot] = 0;
+	if (!add && !refs[row][slot])
+		goto unlock;
+	if (add && refs[row][slot]) {
+		if (refs[row][slot] == 255)
+			err = -EOVERFLOW;
+		else
+			refs[row][slot]++;
+		goto unlock;
+	}
+	if (!add && --refs[row][slot])
+		goto unlock;
+
+	err = rtl_tlu_stop(p->swcore, &swtcr0);
+	if (err)
+		goto unlock;
 	memset(entry, 0, sizeof(entry));
 	if (add) {
 		entry[0] = ((u32)mac[1] << 24) | ((u32)mac[2] << 16) |
@@ -776,8 +795,11 @@ int rtl819x_wifi_sta_l2_sync(const unsigned char *mac, int add)
 	}
 	err = rtl_tbl_wr(p->swcore, RTL_TBL_ADDR(RTL_TBL_L2, (row << 2) | slot),
 			 entry, 8);
+	if (!err && add)
+		refs[row][slot] = 1;
 
 	rtl_tlu_start(p->swcore, swtcr0);
+unlock:
 	spin_unlock_irqrestore(&rtl_l2_lock, flags);
 	return err;
 }
