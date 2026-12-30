@@ -50,6 +50,10 @@ class NetifdFunctionsTest(unittest.TestCase):
         out = run_sh('rtl_rates b 0 1; rtl_rates a 2 1; rtl_rates g 0 1; rtl_rates g 1 0')
         self.assertEqual(out.splitlines(), ["15 15", "4032 320", "4095 15", "4080 336"])
 
+    def test_very_high_density_excludes_low_rates(self):
+        self.assertEqual(run_sh('rtl_rates g 3 1; rtl_rates g 3 0; rtl_rates g 2 1'),
+                         '3840 256\n3840 256\n4040 8')
+
     def test_ack_timeout(self):
         # 100 m -> clamped to 64 us default; 10000 m -> 93 us; auto/empty -> 0.
         out = run_sh('rtl_ack_timeout 100; rtl_ack_timeout 10000; rtl_ack_timeout auto; rtl_ack_timeout ""')

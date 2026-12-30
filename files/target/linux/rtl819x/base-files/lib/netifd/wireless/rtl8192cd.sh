@@ -100,7 +100,7 @@ rtl_rates() {
 				echo "4095 15"              # driver default: all / 1 2 5.5 11
 			elif [ "$density" = 1 ]; then
 				echo "4092 12"              # 5.5 6 9 11 12..54 / 5.5 11
-			elif [ "$density" = 2 ] || [ "$legacy" != 0 ]; then
+			elif [ "$density" = 2 ]; then
 				if [ "$legacy" = 0 ]; then
 					echo "4032 320"         # 12..54 / 12 24
 				else
