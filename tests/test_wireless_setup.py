@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / (
 
 STUBS = """
 json_select() { :; }
-json_get_vars() { :; }
+json_get_vars() { cell_density="$density"; legacy_rates="$legacy"; }
 json_get_var() {
     case "$2" in
         channel) raw_channel="$requested" ;;
@@ -39,6 +39,8 @@ case "$channel" in auto|'') channel=0 ;; esac
 hwmode=g
 [ "$channel" -gt 14 ] && hwmode=a
 details=$5
+density=$6
+legacy=$7
 modes=$3
 amsdu=$4
 drv_rtl8192cd_setup "$1"
@@ -46,7 +48,7 @@ drv_rtl8192cd_setup "$1"
 
 
 class WirelessSetupTest(unittest.TestCase):
-    def setup_radio(self, radio, channel, modes="ap", amsdu="ok", expected=0, details=""):
+    def setup_radio(self, radio, channel, modes="ap", amsdu="ok", expected=0, details="", density="", legacy=""):
         source = SCRIPT.read_text()
         functions = source[source.index("# htmode ->"):source.index("add_driver rtl8192cd")]
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,7 +56,7 @@ class WirelessSetupTest(unittest.TestCase):
             (Path(tmp) / "wlan1").mkdir()
             result = subprocess.run(
                 ["sh", "-c", functions.replace("/proc/", "./") + STUBS,
-                 "setup", radio, channel, modes, amsdu, details],
+                 "setup", radio, channel, modes, amsdu, details, density, legacy],
                 cwd=tmp, capture_output=True, text=True,
             )
         self.assertEqual(result.returncode, expected, result.stderr)
@@ -74,6 +76,11 @@ class WirelessSetupTest(unittest.TestCase):
                                  "a 76 4080 336 3")
         self.assertEqual(self.setup_radio("radio0", "auto", details="1")[1],
                          "g 11 4095 15 0")
+
+    def test_no_cck_rates_disables_11b(self):
+        for density, legacy, rates in (("3", "1", "3840 256"), ("0", "0", "4080 336")):
+            result = self.setup_radio("radio0", "1", details="1", density=density, legacy=legacy)
+            self.assertEqual(result[1], f"g 10 {rates} 0")
 
     def test_unsupported_only(self):
         self.assertEqual(self.setup_radio("radio0", "6", "sta", expected=1),

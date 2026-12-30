@@ -477,6 +477,11 @@ drv_rtl8192cd_setup() {
 
 	rates="$(rtl_rates "$hwmode" "${cell_density:-0}" "${legacy_rates:-1}")"
 	oprates="${rates% *}"; basicrates="${rates#* }"
+	# validate_oper_rate() restores CCK rates whenever 11b is advertised.
+	if [ "$hwmode" = g ] && [ "$((oprates & 15))" = 0 ]; then
+		band=$((band & ~1))
+		deny_legacy=$((deny_legacy | 1))
+	fi
 
 	# Multiple SSIDs per radio (wlanX-va0...): the driver enables VAP beacons when
 	# opening the root interface only if vap_enable=1 (8192cd_osdep.c, MBSSID). Without
