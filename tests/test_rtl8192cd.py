@@ -92,6 +92,15 @@ class DriverTests(unittest.TestCase):
                 vendor = ROOT / "rtl8192cd/WlanHAL/Data" / chip
                 self.assertEqual(firmware, (vendor / f"rtl{chip}fw.bin").read_bytes())
 
+    def test_radio_tx_ring_budget(self):
+        cfg = (self.driver / "8192cd_cfg.h").read_text(errors="replace")
+        self.assertIn("#define NUM_TX_DESC    A604MU_TX_DESC", cfg)
+        flags = (self.driver / "a604mu.mk").read_text()
+        count = int(re.search(r"-DA604MU_TX_DESC=(\d+)", flags)[1])
+        self.assertEqual(count, 512)
+        osdep = (self.driver / "8192cd_osdep.c").read_text(errors="replace")
+        self.assertIn("BUILD_BUG_ON(sizeof(struct rtl8192cd_hw) > 1024 * 1024)", osdep)
+
     def test_mib_length_opt_in(self):
         src = (self.driver / "8192cd_ioctl.c").read_text(errors="replace")
         func = extract(src, "int rtl8192cd_siocdevprivate(", "\n}") + "\n}"

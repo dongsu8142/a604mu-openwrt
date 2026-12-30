@@ -63,7 +63,7 @@ Build the Cudy GP3000 driver for the A604MU radio pair and 64 MiB RAM.
  					#define NUM_TX_DESC    2048
  				#else
 -					#define NUM_TX_DESC    2048 //768
-+					#define NUM_TX_DESC    1024 /* A604MU has 64 MiB RAM. */
++					#define NUM_TX_DESC    A604MU_TX_DESC
  				#endif
  			#elif defined(CONFIG_WLAN_HAL_8812FE)
  				#define NUM_TX_DESC    2048

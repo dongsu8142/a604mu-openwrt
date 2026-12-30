@@ -1,0 +1,12 @@
+Keep the per-radio atomic allocation within a 1 MiB page block on MIPS.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
+@@ -15110,6 +15110,7 @@ void *rtl8192cd_init_one(struct sdio_func *psdio_func, void *ent, struct _device
+ 			printk("****** %s %d, allocated addr %p\n", __FUNCTION__, __LINE__, &dma_virt);
+ 		}
+ #else
++		BUILD_BUG_ON(sizeof(struct rtl8192cd_hw) > 1024 * 1024);
+ 		phw = (struct rtl8192cd_hw *)kmalloc((sizeof(struct rtl8192cd_hw)), GFP_ATOMIC);
+ 		if (!phw) {
+ 			rc = -ENOMEM;
