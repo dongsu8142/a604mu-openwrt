@@ -159,27 +159,11 @@ echo "== updating and installing feeds (pinned by feeds.lock)"
 if [ -f "$PORT_DIR/feeds.lock" ]; then
 	copy_to_build "$PORT_DIR/feeds.lock" "feeds.lock"
 fi
+copy_to_build "$PORT_DIR/tools/setup_feeds.sh" "setup_feeds.sh"
 run_in_build "
 	set -e
 	cd \"\$WORK_DIR/openwrt\"
-	if [ $FAST -eq 0 ] || [ ! -d feeds/luci ]; then
-		./scripts/feeds update -a
-	fi
-	if [ -f \"\$WORK_DIR/feeds.lock\" ]; then
-		while read -r feed commit; do
-			case \$feed in ''|\#*) continue ;; esac
-			git -C feeds/\$feed cat-file -e \$commit^{commit} 2>/dev/null || git -C feeds/\$feed fetch -q --depth=1 origin \$commit || git -C feeds/\$feed fetch -q --unshallow origin
-			git -C feeds/\$feed checkout -q --force \$commit
-			git -C feeds/\$feed clean -qfd
-		done < \"\$WORK_DIR/feeds.lock\"
-	elif [ -d feeds/luci/.git ]; then
-		for f in feeds/*/; do
-			[ -d \$f/.git ] && echo \"\$(basename \$f) \$(git -C \$f rev-parse HEAD)\"
-		done > \"\$WORK_DIR/feeds.lock\"
-	fi
-	if [ $FAST -eq 0 ] || [ ! -d package/feeds/luci ]; then
-		./scripts/feeds install -a
-	fi
+	bash \"\$WORK_DIR/setup_feeds.sh\" \"\$WORK_DIR/feeds.lock\" $FAST
 "
 if [ ! -f "$PORT_DIR/feeds.lock" ]; then
 	copy_from_build "feeds.lock" "$PORT_DIR/feeds.lock"
@@ -265,7 +249,14 @@ fi
 run_in_build '
 	set -e
 	cd "$WORK_DIR/openwrt"
-	make defconfig >/dev/null
+	mkdir -p tmp
+	if ! make defconfig >/dev/null 2>tmp/a604mu-defconfig.err ||
+	   grep -qi "error:" tmp/a604mu-defconfig.err; then
+		cat tmp/a604mu-defconfig.err >&2
+		exit 1
+	fi
+	cat tmp/a604mu-defconfig.err >&2
+	grep -qx "CONFIG_PACKAGE_kmod-rtl8192cd=y" .config
 	grep -q "CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y" .config
 	grep -q "CONFIG_PACKAGE_luci-light=y" .config
 '
