@@ -1,0 +1,148 @@
+Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd.h
++++ b/drivers/net/wireless/rtl8192cd/8192cd.h
+@@ -7374,6 +7374,9 @@ typedef struct rtl8192cd_priv {
+ #endif
+ 	int						drv_state;		// bit0 - init, bit1 - open/close
+ 	struct net_device		*dev;
++	/* Persistent across the vendor's internal radio resets. */
++	struct napi_struct rx_napi;
++	struct sk_buff_head *rx_batch;
+ 	
+ #ifdef RTK_NL80211
+ 	//struct wiphy 			*wiphy;
+--- a/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_osdep.c
+@@ -99,6 +99,7 @@ int (*send_packet_to_upper_layer)(struct sk_buff *skb) = netif_rx ;
+ #include "./8192cd.h"
+ #include "./8192cd_hw.h"
+ #include "./8192cd_headers.h"
++#include "a604mu_napi.h"
+ #include "./8192cd_rx.h"
+ #include "./8192cd_debug.h"
+ 
+@@ -2073,6 +2074,8 @@ InterruptRxHandle(
+ #if defined(__KERNEL__) || defined(__ECOS)
+ #if defined(RTL8190_ISR_RX) && defined(RTL8190_DIRECT_RX)
+ #if defined(RX_TASKLET)
++	if (rtl_napi_irq(priv))
++		return;
+ 	if (rtk_tasklet_set_triggered(&(priv->pshare->rx_tasklet))) {
+ 		GET_HAL_INTERFACE(priv)->DisableRxRelatedInterruptHandler(priv);
+ #ifdef __ECOS
+@@ -14028,8 +14031,10 @@ static void free_site_survey_res(struct ss_res *res)
+ 
+ #if defined(__LINUX_2_6__) && !defined(CONFIG_COMPAT_NET_DEV_OPS)
+ static const struct net_device_ops rtl8192cd_netdev_ops = {
+-        .ndo_open               = rtl8192cd_open,
+-        .ndo_stop               = rtl8192cd_close,
++	.ndo_init               = rtl_napi_init,
++	.ndo_uninit             = rtl_napi_uninit,
++	.ndo_open               = rtl_napi_open,
++	.ndo_stop               = rtl_napi_stop,
+         .ndo_set_mac_address    = rtl8192cd_set_hwaddr,
+ #if !defined(__LINUX_2_6_42__) || (defined(__LINUX_3_0__) && !defined(__LINUX_3_2__))
+ #if defined(CONFIG_RTL8685) || defined(CONFIG_RTL8685S) || defined(CONFIG_RTL8685SB)
+--- a/drivers/net/wireless/rtl8192cd/core/8192cd_core_rx.c
++++ b/drivers/net/wireless/rtl8192cd/core/8192cd_core_rx.c
+@@ -26,6 +26,7 @@
+ #include "../8192cd.h"
+ #include "../8192cd_hw.h"
+ #include "../8192cd_headers.h"
++#include "../a604mu_napi.h"
+ #include "../8192cd_rx.h"
+ #include "./8192cd_core_rx.h"
+ 
+@@ -1900,7 +1901,12 @@ void rtl_netif_rx(struct rtl8192cd_priv *priv, struct sk_buff *pskb, struct stat
+ 		if (rtk_tasklet_set_triggered(&(priv->pshare->rxq_tasklet)))
+ 			smp_call_function_single_async(SMP_RX_LB_OFFLOAD_CPU, &(priv->pshare->rxq_tasklet_csd));
+ #else
+-		netif_rx(pskb);
++		/* A VAP has its own device lifetime. Only feed this NAPI
++		 * instance packets addressed to its physical interface. */
++		if (priv->rx_batch && pskb->dev == priv->dev)
++			__skb_queue_tail(priv->rx_batch, pskb);
++		else
++			netif_rx(pskb);
+ #endif
+     #endif
+ 	}
+@@ -8658,8 +8664,9 @@ __MIPS16
+ #endif
+ __IRAM_IN_865X
+ #endif
+-void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
++int rtl_rx_drain(struct rtl8192cd_priv *priv, int budget, struct sk_buff_head *batch)
+ {
++	int done = 0;
+ 	struct rtl8192cd_hw     *phw;
+ 	struct sk_buff          *pskb, *new_skb;
+ 	struct rx_frinfo        *pfrinfo;
+@@ -8713,7 +8720,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+     int cur_host_idx, hw_idx;
+ 
+ 	if (!(priv->drv_state & DRV_STATE_OPEN))
+-		return;
++		return done;
+ 
+     SMP_LOCK_RECV(y);
+ 
+@@ -8729,6 +8736,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+ 		max_cnt = (NUM_RX_DESC_IF(priv) *2/3);
+     
+     RTL_WLAN_RX_ATOMIC_PROTECT_ENTER;
++	priv->rx_batch = batch;
+ 
+     // Currently, only one queue for rx...    
+     q_num   = 0;
+@@ -8751,6 +8759,8 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+ 
+ 	while (cur_host_idx != hw_idx)
+ 	{
++		if (budget && n >= budget)
++			break;
+ 		n++;
+ 		if (n > max_cnt)
+ 		{
+@@ -9525,13 +9535,17 @@ rx_done:
+     GET_HAL_INTERFACE(priv)->UpdateRXBDHostIdxHandler(priv, q_num, rxbdOkCnt);
+ #endif
+ 
++	/* A time limit can end the loop before the packet limit. Keep
++	 * polling in that case, even if no new interrupt will arrive. */
++	done = cur_host_idx == hw_idx ? n : budget;
+ out_unlock:
++	priv->rx_batch = NULL;
+     RTL_WLAN_RX_ATOMIC_PROTECT_EXIT;
+ 
+     SMP_UNLOCK_RECV(y);
+ 
+ 	if (!IS_DRV_OPEN(priv))
+-		return;
++		return done;
+ 
+ #if defined(RTL8190_ISR_RX) && defined(RTL8190_DIRECT_RX)
+ 	if (OPMODE & WIFI_AP_STATE) {
+@@ -9564,6 +9578,12 @@ out_unlock:
+ 
+ 	if(priv->pshare->skip_mic_chk)
+ 		--priv->pshare->skip_mic_chk;
++	return done;
++}
++
++void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
++{
++	rtl_rx_drain(priv, 0, NULL);
+ }
+ 
+ 
+--- a/drivers/net/wireless/rtl8192cd/Makefile
++++ b/drivers/net/wireless/rtl8192cd/Makefile
+@@ -843,5 +843,5 @@ ccflags-y += $(EXTRA_CFLAGS)
+ ccflags-y += -I$(src)/compat -include $(src)/compat_dma.h
+ ccflags-y += -include $(src)/compat_timer.h -include $(src)/compat_kernel.h
+ ccflags-y += -Wno-error
+-rtl8192cd-objs += compat_bsp_glue.o compat_dma_dev.o compat_dma_cache.o
++rtl8192cd-objs += compat_bsp_glue.o compat_dma_dev.o compat_dma_cache.o a604mu_napi.o
+ ccflags-y += -DCONFIG_RTL8192CD_MODULE

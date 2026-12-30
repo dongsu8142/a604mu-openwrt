@@ -92,6 +92,32 @@ class DriverTests(unittest.TestCase):
                 vendor = ROOT / "rtl8192cd/WlanHAL/Data" / chip
                 self.assertEqual(firmware, (vendor / f"rtl{chip}fw.bin").read_bytes())
 
+    def test_hal_rx_poll_budget(self):
+        src = (self.driver / "core/8192cd_core_rx.c").read_text(errors="replace")
+        drain = extract(src, "int rtl_rx_drain(", "void rtl88XX_rx_isr(")
+        head = extract(drain, "while (cur_host_idx != hw_idx)", "#if defined (CONFIG_RTK_VOIP_QOS)")
+        end = extract(drain, "done = cur_host_idx", "out_unlock:")
+        run_c(r"""
+#define jiffies elapsed
+static int drain(int count, int budget, int elapsed) {
+    struct { struct { unsigned rx_break_by_pkt,rx_break_by_time; } ext_stats; } state={0}, *priv=&state;
+    int n=0, max_cnt=170, start_time=0, max_time=2, done=0;
+    int cur_host_idx=0, hw_idx=count;
+""" + head + """
+        cur_host_idx++;
+    }
+""" + end + """
+    return done;
+}
+int main(void) {
+    assert(drain(70,32,0)==32);
+    assert(drain(6,32,0)==6);
+    assert(drain(0,32,0)==0);
+    assert(drain(6,32,3)==32);
+    assert(drain(70,0,0)==70);
+}
+""")
+
     def test_radio_tx_ring_budget(self):
         cfg = (self.driver / "8192cd_cfg.h").read_text(errors="replace")
         self.assertIn("#define NUM_TX_DESC    A604MU_TX_DESC", cfg)

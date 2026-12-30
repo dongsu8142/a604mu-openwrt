@@ -35,6 +35,12 @@ Keep `rtl8192cd/` identical to the archive in [SOURCES.md](../SOURCES.md). `tool
 2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192cd.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
 3. Run `python3 -m unittest discover -s tests -p test_rtl8192cd.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
 
+## Optional NAPI receive path
+
+The vendor tasklet remains the default. Loading the module with `napi=1` polls each RTL8197F and RTL8822BE RX ring in batches of up to 32 descriptors. The driver submits physical interface packets to GRO after releasing its RX lock. Virtual APs retain their existing delivery path.
+
+For hardware comparisons, arrange wired recovery access, change the module entry in `/etc/modules.d/60-rtl8192cd` to `rtl8192cd napi=1`, then reboot. Check for `Y` in `/sys/module/rtl8192cd/parameters/napi`. Remove the option and reboot to restore the default. Avoid unloading the driver on a running router.
+
 ## Outputs (`images/`)
 
 `build.sh` checks sysupgrade metadata with OpenWrt `fwtool`, verifies both images with `tools/verify_factory_image.py`, and generates `SHA256SUMS`:

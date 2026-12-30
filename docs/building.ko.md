@@ -35,6 +35,12 @@
 2. 원본과 비교한 뒤 출처와 `tests/test_rtl8192cd.py`의 원본 해시를 갱신합니다. 무선 펌웨어 해시는 해당 칩의 펌웨어 변경을 확인한 경우에만 갱신합니다.
 3. `python3 -m unittest discover -s tests -p test_rtl8192cd.py`로 임시 복사본에서 검증합니다. 충돌한 패치만 수정하고 `./build.sh --fast`로 상위 커널의 Makefile과 Kconfig에 적용되는 737번 패치까지 확인합니다.
 
+## 선택 사항인 NAPI 수신 경로
+
+기본값은 기존 tasklet입니다. 커널 모듈을 처음 로드할 때 `napi=1`을 지정하면 RTL8197F와 RTL8822BE의 수신 링을 한 번에 최대 32개씩 처리합니다. 물리 인터페이스로 전달하는 패킷만 잠금 해제 후 GRO로 보냅니다. 가상 AP는 기존 전달 경로를 유지합니다.
+
+실기기 비교 시 유선 복구 경로를 갖춘 상태에서 `/etc/modules.d/60-rtl8192cd`의 모듈 항목을 `rtl8192cd napi=1`로 바꾸고 재부팅합니다. `/sys/module/rtl8192cd/parameters/napi`가 `Y`인지 확인합니다. 기본값으로 복귀하려면 옵션을 지우고 재부팅합니다. 동작 중인 드라이버를 언로드하지 마세요.
+
 ## 빌드 산출물 (`images/`)
 
 `build.sh`는 OpenWrt `fwtool`로 sysupgrade 메타데이터를 확인하고 `tools/verify_factory_image.py`로 두 이미지를 검증한 뒤 `SHA256SUMS`를 생성합니다:
