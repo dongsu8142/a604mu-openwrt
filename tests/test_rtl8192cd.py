@@ -92,6 +92,30 @@ class DriverTests(unittest.TestCase):
                 vendor = ROOT / "rtl8192cd/WlanHAL/Data" / chip
                 self.assertEqual(firmware, (vendor / f"rtl{chip}fw.bin").read_bytes())
 
+    def test_mib_length_opt_in(self):
+        src = (self.driver / "8192cd_ioctl.c").read_text(errors="replace")
+        func = extract(src, "int rtl8192cd_siocdevprivate(", "\n}") + "\n}"
+        run_c("""
+#define __user
+#define RTL8192CD_IOCTL_GET_MIB 2
+struct net_device;
+struct iwreq { struct { struct { unsigned short length, flags; } data; } u; };
+#define ifreq iwreq
+static int result;
+#define rtl8192cd_ioctl(dev,ifr,cmd) (result)
+""" + func + """
+int main(void) {
+    struct iwreq req = {0};
+    req.u.data.length = 1;
+    assert(rtl8192cd_siocdevprivate(NULL,&req,NULL,2)==0);
+    req.u.data.flags = 0x604d;
+    assert(rtl8192cd_siocdevprivate(NULL,&req,NULL,2)==2);
+    assert(rtl8192cd_siocdevprivate(NULL,&req,NULL,1)==0);
+    result = -1;
+    assert(rtl8192cd_siocdevprivate(NULL,&req,NULL,2)==-1);
+}
+""")
+
     def test_station_expiry_boundary(self):
         src = (self.driver / "8192cd_osdep.c").read_text(errors="replace")
         assignment = next(line for line in src.splitlines() if "priv->expire_to = (EXPIRETIME" in line)

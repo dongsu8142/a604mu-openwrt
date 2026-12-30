@@ -1,0 +1,20 @@
+Return exact GET lengths to opt-in rtlmib clients without changing legacy calls.
+
+--- a/drivers/net/wireless/rtl8192cd/8192cd_ioctl.c
++++ b/drivers/net/wireless/rtl8192cd/8192cd_ioctl.c
+@@ -15706,7 +15706,14 @@ void handle_SIOC_HADP_AUTH_resp(struct rtl8192cd_priv *priv ,struct iwreq *wrq)
+ int rtl8192cd_siocdevprivate(struct net_device *dev, struct ifreq *ifr,
+ 			     void __user *data, int cmd)
+ {
+-	return rtl8192cd_ioctl(dev, ifr, cmd);
++	struct iwreq *wrq = (struct iwreq *)ifr;
++	int ret = rtl8192cd_ioctl(dev, ifr, cmd);
++
++	/* SIOCDEVPRIVATE does not copy ifr back. Opt-in rtlmib clients
++	 * receive byte count + 1 so zero still identifies older drivers. */
++	if (!ret && cmd == RTL8192CD_IOCTL_GET_MIB && wrq->u.data.flags == 0x604d)
++		return wrq->u.data.length + 1;
++	return ret;
+ }
+ 
+ int rtl8192cd_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)

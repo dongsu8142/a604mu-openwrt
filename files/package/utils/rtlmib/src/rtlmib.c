@@ -47,17 +47,22 @@ int main(int argc, char **argv)
 	strncpy(buf, argv[3], sizeof(buf) - 1);
 	wrq.u.data.pointer = buf;
 	wrq.u.data.length = strlen(buf) + 1;
+	if (!set)
+		wrq.u.data.flags = 0x604d; /* Request byte count + 1, patch 748. */
 
 	fd = socket(AF_INET, SOCK_DGRAM, 0);
 	if (fd < 0) { perror("socket"); return 1; }
 	rc = ioctl(fd, set ? RTL_SET_MIB : RTL_GET_MIB, &wrq);
 	if (rc < 0) { perror(set ? "set_mib" : "get_mib"); close(fd); return 1; }
 	if (!set) {
-		/* Kernel 6.x does not copy ifreq back for SIOCDEVPRIVATE (need_copyout
-		 * = false), so response length is unavailable — print the first 32 bytes */
-		for (i = 0; i < 32; i++)
-			printf("%02x%s", (unsigned char)buf[i], (i + 1) % 16 ? " " : "\n");
-		printf("\n");
+		if (rc == 0 || (size_t)(rc - 1) > sizeof(buf)) {
+			fprintf(stderr, "get_mib: invalid or unavailable response length\n");
+			close(fd);
+			return 1;
+		}
+		for (i = 0; i < rc - 1; i++)
+			printf("%02x%s", (unsigned char)buf[i],
+			       ((i + 1) % 16 == 0 || i + 2 == rc) ? "\n" : " ");
 	}
 	close(fd);
 	return 0;
