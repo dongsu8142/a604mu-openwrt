@@ -24,7 +24,7 @@ static int fake_call(int fd, int cmd, struct rtl_iwreq *req) {
         buf[0] = 76;
         return req->u.data.flags == 0x604d ? n+1 : 0;
     }
-    printf("%d %s\\n", fd, buf);
+    printf("%d %s\n", fd, buf);
     return !strncmp((char *)buf, "fail=", 5) ? -1 : 0;
 }
 #define ioctl fake_call
@@ -39,3 +39,19 @@ static int fake_call(int fd, int cmd, struct rtl_iwreq *req) {
         self.assertEqual(self.invoke("get", "band").stdout.split(), ["4c"])
         self.assertEqual(self.invoke("get", "oprates").stdout.split(), ["4c", "00", "00", "00"])
         self.assertNotEqual(self.invoke("get", "unknown").returncode, 0)
+
+    def test_batch_on_one_socket(self):
+        args = ["ssid=dual band", "ampdu=1", "basicrates=336"]
+        result = self.invoke("set", *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = [row.split(" ", 1) for row in result.stdout.splitlines()]
+        self.assertEqual([call[1] for call in calls], args)
+        self.assertEqual(len(set(row[0] for row in calls)), 1)
+        self.assertNotEqual(self.invoke("get", "band", "channel").returncode, 0)
+
+    def test_batch_stops_without_logging_values(self):
+        result = self.invoke("set", "ampdu=1", "fail=private", "hiddenAP=1")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("private", result.stderr)
+        self.assertNotIn("hiddenAP", result.stdout)
+        self.assertEqual(len(result.stdout.splitlines()), 2)

@@ -204,18 +204,12 @@ rtl_unsupported_vif() {
 	unsupported_vif=1
 }
 
-# Write MIB fields one by one and stop on the first failure (passed as separate
-# arguments so spaces in SSID are preserved).
+# Write MIB fields on one socket per group, preserving SSID argument boundaries.
+# rtlmib checks the whole group and stops at the first failed ioctl.
 rtl_apply_mib() {
 	local ifname="$1"
 	shift
-	while [ $# -gt 0 ]; do
-		$RTLMIB "$ifname" set "$1" >/dev/null 2>&1 || {
-			echo "rtl8192cd: $ifname: set_mib ${1%%=*} failed" >&2
-			return 1
-		}
-		shift
-	done
+	"$RTLMIB" "$ifname" set "$@" >/dev/null
 }
 
 # MAC filter: aclmode 0 = off, 1 = allow list, 2 = deny list.
