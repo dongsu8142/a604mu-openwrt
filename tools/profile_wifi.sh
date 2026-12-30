@@ -42,15 +42,20 @@ function read_stats(   i, name) {
     close("stats")
     if (!("tx_fails" in current)) exit 1
 }
-function stations() {
+function stations(   active) {
     while ((getline < "sta_info")>0) {
-        if ($1=="aid:") printf "  aid=%d", $2
+        if ($1=="aid:") {
+            if (active) printf "\n"
+            printf "  aid=%d", $2
+            active=1
+        }
+        if (!active) continue
         if ($1~/^(rssi|tx_fail|bDrop|isSendNDPA|isRssiApplyMU|muPartner_num|maxAggNum):$/)
             printf " %s%s", $1, $2
         if ($1=="current_tx_rate:") printf " rate=%s %s %s", $2,$3,$4
         if ($1=="aggre" && $2=="mthd:") printf " aggregation=%s", $3
-        if ($1=="bDrop:") printf "\n"
     }
+    if (active) printf "\n"
     close("sta_info")
 }
 function delta(now, old) {return now>=old ? now-old : now+4294967296-old}
