@@ -28,10 +28,17 @@ for_each_interface() {
         *) "$2" ;;
     esac
 }
-rtl_setup_vif() { echo "ap $vif_idx channel $channel"; }
+rtl_setup_vif() {
+    echo "ap $vif_idx channel $channel"
+    [ -z "$details" ] || echo "$hwmode $band $oprates $basicrates $ldpc_mib"
+}
 requested=$2
 channel=$requested
 case "$channel" in auto|'') channel=0 ;; esac
+# When band is absent, netifd infers the mode from the channel.
+hwmode=g
+[ "$channel" -gt 14 ] && hwmode=a
+details=$5
 modes=$3
 amsdu=$4
 drv_rtl8192cd_setup "$1"
@@ -39,7 +46,7 @@ drv_rtl8192cd_setup "$1"
 
 
 class WirelessSetupTest(unittest.TestCase):
-    def setup_radio(self, radio, channel, modes="ap", amsdu="ok", expected=0):
+    def setup_radio(self, radio, channel, modes="ap", amsdu="ok", expected=0, details=""):
         source = SCRIPT.read_text()
         functions = source[source.index("# htmode ->"):source.index("add_driver rtl8192cd")]
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,7 +54,7 @@ class WirelessSetupTest(unittest.TestCase):
             (Path(tmp) / "wlan1").mkdir()
             result = subprocess.run(
                 ["sh", "-c", functions.replace("/proc/", "./") + STUBS,
-                 "setup", radio, channel, modes, amsdu],
+                 "setup", radio, channel, modes, amsdu, details],
                 cwd=tmp, capture_output=True, text=True,
             )
         self.assertEqual(result.returncode, expected, result.stderr)
@@ -59,6 +66,14 @@ class WirelessSetupTest(unittest.TestCase):
             for raw, value in (("", default), ("auto", "0"), ("0", "0"), (manual, manual)):
                 with self.subTest(radio=radio, channel=raw):
                     self.assertEqual(self.setup_radio(radio, raw), [f"ap 0 channel {value}", "up"])
+
+    def test_missing_band_uses_physical_radio(self):
+        for ch in ("", "auto", "0", "36"):
+            with self.subTest(ch=ch):
+                self.assertEqual(self.setup_radio("radio1", ch, details="1")[1],
+                                 "a 76 4080 336 3")
+        self.assertEqual(self.setup_radio("radio0", "auto", details="1")[1],
+                         "g 11 4095 15 0")
 
     def test_unsupported_only(self):
         self.assertEqual(self.setup_radio("radio0", "6", "sta", expected=1),

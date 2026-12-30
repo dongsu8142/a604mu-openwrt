@@ -393,7 +393,7 @@ rtl_setup_vif() {
 drv_rtl8192cd_setup() {
 	local dev="$1"
 	local rtl_setup_failed=0 unsupported_vif=0 raw_channel
-	local dev_ifname raw_htmode band ampdu country country_str regdomain vif_idx=0
+	local hwmode="$hwmode" dev_ifname raw_htmode band ampdu country country_str regdomain vif_idx=0
 	local ht_bit vht_bit use40m choffset
 	local require_mode distance legacy_rates noscan ldpc rxldpc short_gi_20 short_gi_40 short_gi_80
 	local beacon_int rts frag cell_density txpower_percent powerpct
@@ -415,10 +415,11 @@ drv_rtl8192cd_setup() {
 
 	# LuCI rewrites the radio section on save and drops band/channel/
 	# htmode, which leaves the driver on channel 1/NOHT (5 GHz appears
-	# broken). Default by interface when they are missing.
+	# broken). Channel 0 also makes netifd infer g on a 5 GHz radio.
+	# Use the fixed radio identity while preserving explicit auto selection.
 	case "$dev_ifname" in
-		wlan0) [ -n "$hwmode" ] || hwmode=g; [ -n "$raw_htmode" ] || raw_htmode=HT20; [ -n "$raw_channel" ] || channel=1 ;;
-		wlan1) [ -n "$hwmode" ] || hwmode=ac; [ -n "$raw_htmode" ] || raw_htmode=VHT80; [ -n "$raw_channel" ] || channel=36 ;;
+		wlan0) [ "$hwmode" = b ] || hwmode=g; [ -n "$raw_htmode" ] || raw_htmode=HT20; [ -n "$raw_channel" ] || channel=1 ;;
+		wlan1) hwmode=a; [ -n "$raw_htmode" ] || raw_htmode=VHT80; [ -n "$raw_channel" ] || channel=36 ;;
 	esac
 
 	country_str="${country:-KR}"
