@@ -608,7 +608,7 @@ static void rtl_dsa_port_pvid_set(struct rtl_eth *p, int port, u16 vid)
 }
 
 static int rtl_dsa_port_vlan_set(struct dsa_switch *ds, int port,
-\t\t\t\t u16 vid, bool untagged, bool add)
+\t\t\t\t u16 vid, bool untagged, bool pvid, bool add)
 {
 \tstruct rtl_eth *p = ds->priv;
 \tu32 entry[3] = { 0 };
@@ -655,12 +655,12 @@ static int rtl_dsa_port_vlan_set(struct dsa_switch *ds, int port,
 \tmutex_unlock(&p->tbl_lock);
 
 \t/* Untagged ingress must be tagged with the port PVID, not just
-\t * listed as untagged in the VLAN table. On delete, restore the
+\t * listed as untagged in the VLAN table. On deletion or PVID removal, restore the
 \t * default PVID (WAN=2, LAN=1) only if this vid was the PVID. */
 \tif (!err && port < RTL_NPORTS) {
-\t\tif (add && untagged)
+\t\tif (add && pvid)
 \t\t\trtl_dsa_port_pvid_set(p, port, vid);
-\t\telse if (!add && rtl_dsa_port_pvid_get(p, port) == vid)
+\t\telse if (rtl_dsa_port_pvid_get(p, port) == vid)
 \t\t\trtl_dsa_port_pvid_set(p, port, port == 0 ? 2 : 1);
 \t}
 \treturn err;
@@ -672,13 +672,14 @@ static int rtl_dsa_port_vlan_add(struct dsa_switch *ds, int port,
 {
 \treturn rtl_dsa_port_vlan_set(ds, port, vlan->vid,
 \t\t\t\t     vlan->flags & BRIDGE_VLAN_INFO_UNTAGGED,
+\t\t\t\t     vlan->flags & BRIDGE_VLAN_INFO_PVID,
 \t\t\t\t     true);
 }
 
 static int rtl_dsa_port_vlan_del(struct dsa_switch *ds, int port,
 \t\t\t\t const struct switchdev_obj_port_vlan *vlan)
 {
-\treturn rtl_dsa_port_vlan_set(ds, port, vlan->vid, false, false);
+\treturn rtl_dsa_port_vlan_set(ds, port, vlan->vid, false, false, false);
 }
 
 static const struct dsa_switch_ops rtl_dsa_ops = {
