@@ -8,7 +8,7 @@ Third-party components retain their individual notices and terms.
 |---|---|---|
 | `rtl8192cd 4.0.8.5` Wi-Fi driver (2.4G + 5G) | `rtl8192cd/`, `files/rtl8192cd/`, `patches/rtl8192cd/` | Realtek WLAN 4.0.8.5 unified driver with flash nvmem calibration (2.4G/5G), DL MU-MIMO, 8822B 5G channels, 2.4G AMSDU guard |
 | `netifd` / `wifi` scripts & `rtlmib` | `files/target/linux/rtl819x/base-files/lib/`, `files/package/utils/rtlmib/` | Private MIB control and standard OpenWrt first-boot defaults |
-| `libiwinfo` WEXT patches (`200`–`206`) | `files/package/network/utils/iwinfo/patches/` | `/proc` & MIB support for LuCI wireless status |
+| `libiwinfo` WEXT patches (`200`–`207`) | `files/package/network/utils/iwinfo/patches/` | `/proc` & MIB support for LuCI wireless status |
 | LuCI `wireless.js` patch | `patches/luci/100-rtl8192cd-wireless.patch` | Encryption & `rtl8192cd` UI options |
 | `rtl819x` platform, Ethernet, PCIe, loader | `patches/openwrt/`, `apply_a604mu.py`, `files/target/linux/rtl819x/image/a604mu-factory.py` | Platform drivers, internal switch, and factory image wrapper built from source |
 | OpenWrt base, LuCI, packages | Cloned during build (`build.sh` `BASE_COMMIT` + `feeds.lock`) | Reproducibly pinned commits |

@@ -1,0 +1,192 @@
+Share a bounded station snapshot across WEXT queries for 100 ms.
+Keep the public list size and filter signal samples by association state.
+
+--- a/iwinfo_wext.c
++++ b/iwinfo_wext.c
+@@ -21,6 +21,7 @@
+ 
+ #include "iwinfo.h"
+ #include "iwinfo_wext.h"
++#include <time.h>
+ 
+ static double wext_freq2float(const struct iw_freq *in)
+ {
+@@ -229,42 +230,82 @@ static int wext_rtl_is_rtl(const char *ifname)
+  * the RSSI of every station is in /proc/<ifname>/sta_info as dBm + 100
+  * (patch 200).
+  */
+-static int wext_rtl_avg_signal(const char *ifname, int *buf)
++struct wext_rtl_snapshot {
++	char ifname[IFNAMSIZ];
++	int64_t stamp;
++	int len, sum, count;
++	char entries[8 * sizeof(struct iwinfo_assoclist_entry)];
++};
++
++static int wext_rtl_read_stations(const char *ifname, char *buf,
++                                  struct wext_rtl_snapshot *s);
++
++static void wext_rtl_append(struct wext_rtl_snapshot *s, char *buf,
++                            const struct iwinfo_assoclist_entry *e, int valid)
+ {
+-	FILE *f;
+-	char path[64], line[256];
+-	int sum = 0, n = 0;
++	if (valid)
++	{
++		s->sum += e->signal;
++		s->count++;
++	}
++	if (buf)
++		memcpy(buf + s->len, e, sizeof(*e));
++	if (s->len + sizeof(*e) <= sizeof(s->entries))
++		memcpy(s->entries + s->len, e, sizeof(*e));
++	s->len += sizeof(*e);
++}
+ 
+-	snprintf(path, sizeof(path), "/proc/%s/sta_info", wext_rtl_ifname(ifname));
++/* Reuse a single proc read across signal, quality and station queries.
++ * For larger lists retain the mean and refill the caller's full buffer
++ * on demand. Never return only the prefix stored here. */
++static struct wext_rtl_snapshot *wext_rtl_stations(const char *name, char *buf)
++{
++	static __thread struct wext_rtl_snapshot s;
++	const char *ifname = wext_rtl_ifname(name);
++	struct timespec ts;
++	int64_t now = -1;
+ 
+-	if (!(f = fopen(path, "r")))
+-		return -1;
++	if (!clock_gettime(CLOCK_MONOTONIC, &ts))
++		now = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+ 
+-	while (fgets(line, sizeof(line), f))
++	if (s.stamp >= 0 && now >= s.stamp && now - s.stamp < 100 &&
++	    s.ifname[0] && !strcmp(s.ifname, ifname) &&
++	    (!buf || (size_t)s.len <= sizeof(s.entries)))
+ 	{
+-		char *p = line;
++		if (buf)
++			memcpy(buf, s.entries, s.len);
++		return &s;
++	}
+ 
+-		while (*p == ' ' || *p == '\t')
+-			p++;
++	s.ifname[0] = 0;
++	s.len = s.sum = s.count = 0;
++	if (wext_rtl_read_stations(ifname, buf, &s))
++		return NULL;
+ 
+-		if (!strncmp(p, "rssi:", 5))
+-		{
+-			int rssi = atoi(p + 5);
++	snprintf(s.ifname, sizeof(s.ifname), "%s", ifname);
++	s.stamp = now;
++	return &s;
++}
+ 
+-			if (rssi > 0 && rssi <= 100)
+-			{
+-				sum += rssi - 100;
+-				n++;
+-			}
+-		}
+-	}
++static int wext_rtl_avg_signal(const char *ifname, int *buf)
++{
++	struct wext_rtl_snapshot *s = wext_rtl_stations(ifname, NULL);
+ 
+-	fclose(f);
++	if (!s || !s->count)
++		return -1;
++
++	*buf = s->sum / s->count;
++	return 0;
++}
+ 
+-	if (!n)
++static int wext_get_assoclist(const char *ifname, char *buf, int *len)
++{
++	struct wext_rtl_snapshot *s = wext_rtl_stations(ifname, buf);
++
++	if (!s)
+ 		return -1;
+ 
+-	*buf = sum / n;
++	*len = s->len;
+ 	return 0;
+ }
+ 
+@@ -843,13 +884,14 @@ static void wext_sta_parse_bw(const char *val, struct iwinfo_rate_entry *r)
+ 	r->is_40mhz = (mhz == 40);
+ }
+ 
+-static int wext_get_assoclist(const char *ifname, char *buf, int *len)
++static int wext_rtl_read_stations(const char *ifname, char *buf,
++                                  struct wext_rtl_snapshot *s)
+ {
+ 	FILE *f;
+ 	char path[64];
+ 	char line[512];
+ 	struct iwinfo_assoclist_entry e;
+-	int bl = 0;
++	int valid = 0;
+ 	int have = 0;
+ 	int snr = 0;
+ 	int sta_state = 0; /* latest "state:" line (precedes hwaddr) */
+@@ -893,15 +935,15 @@ static int wext_get_assoclist(const char *ifname, char *buf, int *len)
+ 		{
+ 			if (have && (cur_state == 0 || (cur_state & 0x401) == 0x401))
+ 			{
+-				if (bl + sizeof(struct iwinfo_assoclist_entry) > IWINFO_BUFSIZE)
++				if (s->len + sizeof(e) > IWINFO_BUFSIZE)
+ 					break;
+ 
+ 				e.noise = snr ? (int8_t)(e.signal - snr) : 0;
+-				memcpy(&buf[bl], &e, sizeof(struct iwinfo_assoclist_entry));
+-				bl += sizeof(struct iwinfo_assoclist_entry);
++				wext_rtl_append(s, buf, &e, valid);
+ 			}
+ 
+ 			memset(&e, 0, sizeof(e));
++			valid = 0;
+ 			snr = 0;
+ 			cur_state = sta_state;
+ 			sta_state = 0;
+@@ -936,7 +978,12 @@ static int wext_get_assoclist(const char *ifname, char *buf, int *len)
+ 			continue;
+ 
+ 		if (!strcmp(key, "rssi"))
+-			e.signal = e.signal_avg = (int8_t)(atoi(val) - 100);
++		{
++			int rssi = atoi(val);
++
++			valid = rssi > 0 && rssi <= 100;
++			e.signal = e.signal_avg = (int8_t)(rssi - 100);
++		}
+ 		else if (!strcmp(key, "snr"))
+ 			snr = atoi(val);
+ 		else if (!strcmp(key, "tx_pkts"))
+@@ -1004,17 +1051,15 @@ static int wext_get_assoclist(const char *ifname, char *buf, int *len)
+ 	}
+ 
+ 	if (have && (cur_state == 0 || (cur_state & 0x401) == 0x401) &&
+-	    (bl + sizeof(struct iwinfo_assoclist_entry) <= IWINFO_BUFSIZE))
++	    (s->len + sizeof(e) <= IWINFO_BUFSIZE))
+ 	{
+ 		e.noise = snr ? (int8_t)(e.signal - snr) : 0;
+-		memcpy(&buf[bl], &e, sizeof(struct iwinfo_assoclist_entry));
+-		bl += sizeof(struct iwinfo_assoclist_entry);
++		wext_rtl_append(s, buf, &e, valid);
+ 	}
+ 
++	int failed = ferror(f);
+ 	fclose(f);
+-
+-	*len = bl;
+-	return 0;
++	return failed ? -1 : 0;
+ }
+ 
+ static int wext_get_txpwrlist(const char *ifname, char *buf, int *len)

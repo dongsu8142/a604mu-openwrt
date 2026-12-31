@@ -8,7 +8,7 @@
 |---|---|---|
 | `rtl8192cd 4.0.8.5` Wi-Fi 드라이버 (2.4G + 5G) | `rtl8192cd/`, `files/rtl8192cd/`, `patches/rtl8192cd/` | Realtek WLAN 4.0.8.5 통합 드라이버 (2.4G/5G 플래시 nvmem 보정, DL MU-MIMO, 8822B 5G 채널, 2.4G AMSDU 가드) |
 | `netifd` / `wifi` 스크립트 및 `rtlmib` | `files/target/linux/rtl819x/base-files/lib/`, `files/package/utils/rtlmib/` | 프라이빗 MIB 제어 및 공식 OpenWrt 초기 기본값 |
-| `libiwinfo` WEXT 패치 (`200`–`206`) | `files/package/network/utils/iwinfo/patches/` | LuCI 무선 상태 표시용 `/proc` 및 MIB 연동 |
+| `libiwinfo` WEXT 패치 (`200`–`207`) | `files/package/network/utils/iwinfo/patches/` | LuCI 무선 상태 표시용 `/proc` 및 MIB 연동 |
 | LuCI `wireless.js` 패치 | `patches/luci/100-rtl8192cd-wireless.patch` | 암호화 및 `rtl8192cd` UI 옵션 지원 |
 | `rtl819x` 플랫폼, 이더넷, PCIe, 로더 | `patches/openwrt/`, `apply_a604mu.py`, `files/target/linux/rtl819x/image/a604mu-factory.py` | 플랫폼 드라이버, 내장 스위치, 소스 빌드 기반 factory 이미지 래퍼 |
 | OpenWrt 베이스, LuCI, packages | 빌드 시 클론 (`build.sh` `BASE_COMMIT` + `feeds.lock`) | 재현 빌드를 위한 커밋 고정 |

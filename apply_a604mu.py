@@ -102,7 +102,7 @@ shutil.copytree(
 
 # --- libiwinfo: enable WEXT backend + rtl8192cd /proc & MIB patches ----------
 # OpenWrt main builds libiwinfo with BACKENDS="nl80211" only. Without wext and
-# the rtl8192cd patches (200..206), ubus iwinfo fails
+# the rtl8192cd patches (200..207), ubus iwinfo fails
 # with "Not found" and LuCI shows "? GHz", "? Mbit/s", and "Wireless is not
 # associated".
 iwinfo_dir = tree / "package/network/utils/iwinfo"
