@@ -250,15 +250,21 @@ run_in_build '
 	set -e
 	cd "$WORK_DIR/openwrt"
 	mkdir -p tmp
+	# Feed installation scans kernel packages before the board overlay exists.
+	# Native cp -a preserves the older checkout time. Refresh the scan dependency.
+	touch target/linux/rtl819x/modules.mk
 	if ! make defconfig >/dev/null 2>tmp/a604mu-defconfig.err ||
 	   grep -qi "error:" tmp/a604mu-defconfig.err; then
 		cat tmp/a604mu-defconfig.err >&2
 		exit 1
 	fi
 	cat tmp/a604mu-defconfig.err >&2
-	grep -qx "CONFIG_PACKAGE_kmod-rtl8192cd=y" .config
-	grep -q "CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y" .config
-	grep -q "CONFIG_PACKAGE_luci-light=y" .config
+	for option in CONFIG_PACKAGE_kmod-rtl8192cd CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu CONFIG_PACKAGE_luci-light; do
+		grep -qx "$option=y" .config || {
+			echo "error: missing $option=y after defconfig" >&2
+			exit 1
+		}
+	done
 '
 echo "   device + luci-light selected in .config"
 

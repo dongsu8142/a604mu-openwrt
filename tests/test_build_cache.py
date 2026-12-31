@@ -1,4 +1,4 @@
-"""Exercise Docker argument assembly without running a build or touching Docker."""
+"""Exercise the native and Docker build cache paths without building firmware."""
 import os
 import subprocess
 import tempfile
@@ -6,6 +6,35 @@ import unittest
 from pathlib import Path
 
 BUILD = Path(__file__).resolve().parents[1] / "build.sh"
+
+
+class NativeCacheTest(unittest.TestCase):
+    def test_board_modules_refresh_kernel_package_index(self):
+        # Feed installation scans kernel packages before the board is present.
+        # Native cp -a preserves a modules.mk timestamp older than this scan.
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "openwrt"
+            modules = tree / "target/linux/rtl819x/modules.mk"
+            index = tree / "tmp/info/.packageinfo-kernel_linux"
+            for file in (modules, index):
+                file.parent.mkdir(parents=True)
+                file.touch()
+            os.utime(modules, (1, 1))
+            os.utime(index, (2, 2))
+            (tree / ".config").write_text(
+                "CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y\n"
+                "CONFIG_PACKAGE_luci-light=y\n")
+            (tree / "Makefile").write_text(
+                "defconfig: tmp/info/.packageinfo-kernel_linux\n"
+                "\tcat $< >> .config\n"
+                "tmp/info/.packageinfo-kernel_linux: target/linux/rtl819x/modules.mk\n"
+                "\techo CONFIG_PACKAGE_kmod-rtl8192cd=y > $@\n")
+            build = BUILD.read_text()
+            # Run just the defconfig command, independent of optional cache settings.
+            start = build.rindex("run_in_build '", 0, build.index("make defconfig"))
+            cmd = build[start + len("run_in_build '"):].split("\n'", 1)[0]
+            subprocess.run(["bash", "-c", cmd], env=dict(os.environ, WORK_DIR=tmp), check=True)
+            self.assertIn("CONFIG_PACKAGE_kmod-rtl8192cd=y", (tree / ".config").read_text())
 
 
 class DockerCacheTest(unittest.TestCase):
