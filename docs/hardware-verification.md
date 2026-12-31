@@ -2,7 +2,7 @@
 
 **English** | [한국어](hardware-verification.ko.md)
 
-> The Cudy GP3000 `rtl8192cd 4.0.8.5` port awaits testing on the A604MU. Previous hardware results below refer to builds with `rtl8192fe 3.8.0`.
+> On the A604MU, build `2542bcc` with the Cudy GP3000 `rtl8192cd 4.0.8.5` driver retained settings through sysupgrade and reboot. A 5 GHz client reached the internet. Testing on 2.4 GHz covered AP startup only. Subsequent changes to VLAN handling, TX queue sizing, optional NAPI and batched wireless setup still need hardware testing. Results marked as previous builds below refer to `rtl8192fe 3.8.0`.
 
 ## Hardware Specs
 

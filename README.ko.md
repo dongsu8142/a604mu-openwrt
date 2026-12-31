@@ -9,14 +9,14 @@ OpenWrt `main` (**Linux 6.18.68**, **LuCI `luci-light`**)과 Realtek 통합 무�
 
 ## 현재 상태
 
-> Cudy GP3000 원본에서 가져온 `rtl8192cd 4.0.8.5`는 A604MU 실기기 검증 전입니다. 아래의 기존 실기기 결과는 `rtl8192fe 3.8.0`을 사용한 이전 빌드에 해당합니다.
+> Cudy GP3000의 `rtl8192cd 4.0.8.5`를 적용한 `2542bcc`에서 설정 유지 업그레이드와 재부팅, 5 GHz 단말의 인터넷 접속을 확인했습니다. 2.4 GHz는 AP 기동까지 확인했습니다. 이후 변경한 VLAN 처리, TX 큐 크기, 선택형 NAPI 수신 경로와 무선 설정 일괄 적용은 실기기 검증이 남아 있습니다.
 
 | 기능 | 상태 | 세부 사항 |
 |---|---|---|
-| 부팅 / 플래시 / `sysupgrade` | 실기기 확인 필요 | 부트로더 보존, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB) |
+| 부팅 / 플래시 / `sysupgrade` | `2542bcc`에서 설정 유지 업그레이드 확인 | 부트로더 보존, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB) |
 | 유선 LAN / WAN (`lan1`–`lan4` / `wan`) | 이전 빌드에서 확인 | 내장 5포트 10/100 스위치를 Linux DSA로 구동 (`eth0` conduit, RTL8_4 태그), 하드웨어 IRQ |
-| 2.4 GHz Wi-Fi (`wlan0`) | 실기기 확인 필요 | RTL8197FN, 플래시 RF 보정(`RFE2`, 40 MHz XTAL), TX AMSDU 가드 |
-| 5 GHz Wi-Fi (`wlan1`) | 실기기 확인 필요 | RTL8822BE, 플래시 RF 보정(`RFE5`, `xCap`/`Ther`/TX 파워), **802.11ac Wave 2 DL MU-MIMO** |
+| 2.4 GHz Wi-Fi (`wlan0`) | `2542bcc`에서 AP 기동 확인 | RTL8197FN, 플래시 RF 보정(`RFE2`, 40 MHz XTAL), TX AMSDU 가드 |
+| 5 GHz Wi-Fi (`wlan1`) | `2542bcc`에서 단말 접속 확인 | RTL8822BE, 플래시 RF 보정(`RFE5`, `xCap`/`Ther`/TX 파워), **802.11ac Wave 2 DL MU-MIMO** |
 | LuCI / `libiwinfo` | 실기기 확인 필요 | `luci-light`, WEXT `libiwinfo` 백엔드(`rtl8192cd` 패치), PPPoE + IPv6 (`odhcpd-ipv6only`) |
 | LED 및 RESET 버튼 | 이전 빌드에서 확인 | `cpu`, `wlan2g`, `wlan5g` LED; RESET (GPIO 19): 짧게 재부팅, 5초 이상 공장초기화 |
 | WPS 버튼 | 미지원 | 물리 WPS 버튼이 SoC GPIO에 배선되지 않음 |
