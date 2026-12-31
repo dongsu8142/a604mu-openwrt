@@ -2,7 +2,7 @@
 
 **English** | [한국어](hardware-verification.ko.md)
 
-> On the A604MU, build `2542bcc` with the Cudy GP3000 `rtl8192cd 4.0.8.5` driver retained settings through sysupgrade and reboot. A 5 GHz client reached the internet. Testing on 2.4 GHz covered AP startup only. Subsequent changes to VLAN handling, TX queue sizing, optional NAPI and batched wireless setup still need hardware testing. Results marked as previous builds below refer to `rtl8192fe 3.8.0`.
+> A local v1.2.0 pre-release build retained settings across sysupgrade and reboot with Wi-Fi NAPI disabled. Both APs started and a 5 GHz client reached the internet over DNS and HTTPS. Client traffic on 2.4 GHz, custom VLANs and MU-MIMO still need testing. Results marked as previous builds below refer to `rtl8192fe 3.8.0`.
 
 ## Hardware Specs
 
@@ -28,4 +28,4 @@
 ## Future Work
 
 - **DSA FDB/MDB offload**: Static forwarding-database and multicast-database programming is not implemented yet; hardware learning covers the default setup.
-- **Wi-Fi RX NAPI (2.4 GHz + 5 GHz)**: The previous `rtl8192fe` Wi-Fi RX path was tasklet-based (`RX_TASKLET` forced on in `8192cd_cfg.h`), so upload saturates the single MIPS core in softirq (measured `sirq 61%`, upload capped at ~25 Mbps on 2.4 GHz, ping 552 ms under upload load on 5 GHz). Convert the Wi-Fi RX path to NAPI polling with GRO, mirroring the wired `rtl8197f_eth.c` driver (`netif_napi_add` + `napi_gro_receive`). The wired Ethernet path already uses NAPI/GRO.
+- **Wi-Fi RX NAPI stability** — Tests with `napi=1` showed an unexpected reboot and loss of connectivity during upload warm-up. The cause is unresolved. Keep the default tasklet path. Ethernet NAPI/GRO is independent.

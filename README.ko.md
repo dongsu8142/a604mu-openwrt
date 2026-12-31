@@ -9,14 +9,18 @@ OpenWrt `main` (**Linux 6.18.68**, **LuCI `luci-light`**)과 Realtek 통합 무�
 
 ## 현재 상태
 
-> Cudy GP3000의 `rtl8192cd 4.0.8.5`를 적용한 `2542bcc`에서 설정 유지 업그레이드와 재부팅, 5 GHz 단말의 인터넷 접속을 확인했습니다. 2.4 GHz는 AP 기동까지 확인했습니다. 이후 변경한 VLAN 처리, TX 큐 크기, 선택형 NAPI 수신 경로와 무선 설정 일괄 적용은 실기기 검증이 남아 있습니다.
+> **Wi-Fi NAPI는 기본값인 꺼짐으로 유지하세요.** `napi=1` 시험 중 무선 연결 끊김과 예기치 않은 재부팅이 발생했습니다.
+>
+> **업그레이드 전** WEP 또는 TKIP 단독 설정을 WPA2-PSK와 CCMP(AES)로 변경하세요. [v1.2.0 변경 사항과 주의사항](docs/releases/v1.2.0.md)
+
+v1.2.0 배포 전 로컬 빌드에서 Wi-Fi NAPI를 끈 상태로 설정 유지 업그레이드와 재부팅을 확인했습니다. 두 대역 모두 AP가 기동했고, 5 GHz 단말에서 DNS와 HTTPS 연결을 확인했습니다. 2.4 GHz 단말 통신, 사용자 지정 VLAN, MU-MIMO는 추가 검증이 필요합니다.
 
 | 기능 | 상태 | 세부 사항 |
 |---|---|---|
-| 부팅 / 플래시 / `sysupgrade` | `2542bcc`에서 설정 유지 업그레이드 확인 | 부트로더 보존, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB) |
-| 유선 LAN / WAN (`lan1`–`lan4` / `wan`) | 이전 빌드에서 확인 | 내장 5포트 10/100 스위치를 Linux DSA로 구동 (`eth0` conduit, RTL8_4 태그), 하드웨어 IRQ |
-| 2.4 GHz Wi-Fi (`wlan0`) | `2542bcc`에서 AP 기동 확인 | RTL8197FN, 플래시 RF 보정(`RFE2`, 40 MHz XTAL), TX AMSDU 가드 |
-| 5 GHz Wi-Fi (`wlan1`) | `2542bcc`에서 단말 접속 확인 | RTL8822BE, 플래시 RF 보정(`RFE5`, `xCap`/`Ther`/TX 파워), **802.11ac Wave 2 DL MU-MIMO** |
+| 부팅 / 플래시 / `sysupgrade` | 설정 유지 업그레이드 확인 | 부트로더 보존, `mtd1` firmware (2.75 MiB) + `mtd2` rootfs (5.00 MiB) |
+| 유선 LAN / WAN (`lan1`–`lan4` / `wan`) | WAN 연결 확인, LAN 포트는 이전 빌드에서 확인 | 내장 5포트 10/100 스위치를 Linux DSA로 구동 (`eth0` conduit, RTL8_4 태그), 하드웨어 IRQ |
+| 2.4 GHz Wi-Fi (`wlan0`) | AP 기동 확인 | RTL8197FN, 플래시 RF 보정(`RFE2`, 40 MHz XTAL), TX AMSDU 가드 |
+| 5 GHz Wi-Fi (`wlan1`) | 단말 연결 및 인터넷 확인 | RTL8822BE, 플래시 RF 보정(`RFE5`, `xCap`/`Ther`/TX 파워), **802.11ac Wave 2 DL MU-MIMO** |
 | LuCI / `libiwinfo` | 실기기 확인 필요 | `luci-light`, WEXT `libiwinfo` 백엔드(`rtl8192cd` 패치), PPPoE + IPv6 (`odhcpd-ipv6only`) |
 | LED 및 RESET 버튼 | 이전 빌드에서 확인 | `cpu`, `wlan2g`, `wlan5g` LED; RESET (GPIO 19): 짧게 재부팅, 5초 이상 공장초기화 |
 | WPS 버튼 | 미지원 | 물리 WPS 버튼이 SoC GPIO에 배선되지 않음 |

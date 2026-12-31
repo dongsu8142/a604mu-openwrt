@@ -66,7 +66,7 @@ int main(void) {
     struct rtl8192cd_priv p={0};
     struct net_device dev={&p};
     struct napi_struct *n=&p.rx_napi;
-    use_napi=false;
+    assert(!use_napi);
     assert(!rtl_napi_init(&dev) && !n->added && !rtl_napi_irq(&p));
     use_napi=true; p.vap=1;
     assert(!rtl_napi_init(&dev) && !n->added && !rtl_napi_irq(&p));

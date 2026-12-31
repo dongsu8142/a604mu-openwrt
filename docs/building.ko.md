@@ -35,11 +35,11 @@
 2. 원본과 비교한 뒤 출처와 `tests/test_rtl8192cd.py`의 원본 해시를 갱신합니다. 무선 펌웨어 해시는 해당 칩의 펌웨어 변경을 확인한 경우에만 갱신합니다.
 3. `python3 -m unittest discover -s tests -p test_rtl8192cd.py`로 임시 복사본에서 검증합니다. 충돌한 패치만 수정하고 `./build.sh --fast`로 상위 커널의 Makefile과 Kconfig에 적용되는 737번 패치까지 확인합니다.
 
-## 선택 사항인 NAPI 수신 경로
+## Wi-Fi NAPI 주의사항
 
-기본값은 기존 tasklet입니다. 커널 모듈을 처음 로드할 때 `napi=1`을 지정하면 RTL8197F와 RTL8822BE의 수신 링을 한 번에 최대 32개씩 처리합니다. 물리 인터페이스로 전달하는 패킷만 잠금 해제 후 GRO로 보냅니다. 가상 AP는 기존 전달 경로를 유지합니다.
+**v1.2.0에서는 기본 tasklet 수신 경로를 유지하세요.** 실험용 NAPI/GRO 경로를 시험하는 동안 무선 연결 끊김과 예기치 않은 재부팅이 발생했습니다. 원인은 확인되지 않았습니다.
 
-실기기 비교 시 유선 복구 경로를 갖춘 상태에서 `/etc/modules.d/60-rtl8192cd`의 모듈 항목을 `rtl8192cd napi=1`로 바꾸고 재부팅합니다. `/sys/module/rtl8192cd/parameters/napi`가 `Y`인지 확인합니다. 기본값으로 복귀하려면 옵션을 지우고 재부팅합니다. 동작 중인 드라이버를 언로드하지 마세요.
+`cat /sys/module/rtl8192cd/parameters/napi`의 기본 출력은 `N`입니다. 이전에 `napi=1`을 직접 추가했다면 유선으로 접속해 `/etc/modules.d/60-rtl8192cd`에서 해당 옵션을 제거하고 재부팅하세요. 실행 중인 드라이버를 언로드하지 마세요.
 
 ## 빌드 산출물 (`images/`)
 
@@ -56,6 +56,8 @@
 - **Pull Request**: PR 제출/업데이트 시 정적 검사(`test` 잡)만 즉시 실행하고, PR이 **승인(Approved)** 되었을 때만 펌웨어 빌드 및 아티팩트 업로드(`build` 잡)를 실행합니다.
 - **`main` 푸시 (또는 수동 실행)**: `test` → `build` 실행 후 `openwrt-a604mu-factory.bin`, `openwrt-a604mu-sysupgrade.bin`, `SHA256SUMS`를 아티팩트로 업로드합니다.
 - **태그 푸시 (`v*`)**: 빌드·검증 통과 후 자동 생성 변경사항, 펌웨어 파일, `SHA256SUMS`와 함께 **GitHub Release**를 자동 발행합니다.
+
+릴리즈별 안내는 `docs/releases/<태그>.md`에 작성합니다. 첫 줄의 1단계 제목을 GitHub 릴리즈 제목으로 사용하며 본문은 자동 생성 변경사항 앞에 표시됩니다.
 
 ```sh
 git tag v1.0.0

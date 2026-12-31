@@ -49,6 +49,7 @@ jobs:
       - name: Shell syntax checks
         run: |
           bash -n build.sh
+          bash -n tools/setup_feeds.sh
           sh -n tools/profile_wifi.sh
           sh -n files/target/linux/rtl819x/base-files/lib/netifd/wireless/rtl8192cd.sh
           sh -n files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
@@ -101,6 +102,7 @@ jobs:
         run: |
           grep -q '^CONFIG_TARGET_rtl819x_rtl8197f_DEVICE_iptime_a604mu=y$' configs/a604mu.config
           grep -q '^CONFIG_PACKAGE_kmod-rtl8192cd=y$' configs/a604mu.config
+          grep -Fq '$(call AutoLoad,60,rtl8192cd)' files/target/linux/rtl819x/modules.mk
           grep -q '^CONFIG_PACKAGE_luci-light=y$' configs/a604mu.config
           ! grep -q '^CONFIG_PACKAGE_kmod-netconsole=y$' configs/a604mu.config
           grep -q 'ssid=OpenWrt' files/target/linux/rtl819x/base-files/lib/wifi/rtl8192cd.sh
@@ -202,11 +204,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          (cd images && sha256sum -c SHA256SUMS)
+          TITLE="ipTIME A604MU OpenWrt ${TAG}"
+          NOTES="docs/releases/${TAG}.md"
+          if [ -f "$NOTES" ]; then
+            TITLE=$(sed -n '1s/^# //p' "$NOTES")
+            test -n "$TITLE"
+          fi
           OPENWRT_COMMIT=$(sed -n 's/^BASE_COMMIT=//p' build.sh | head -n1)
           LUCI_COMMIT=$(awk '$1=="luci"{print $2}' feeds.lock)
           GEN_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f tag_name="$TAG" --jq '.body' 2>/dev/null || true)
           {
+            if [ -f "$NOTES" ]; then
+              tail -n +2 "$NOTES"
+              echo ""
+            fi
             if [ -n "$GEN_NOTES" ]; then
               printf '%s\n\n---\n\n' "$GEN_NOTES"
             fi
@@ -228,10 +241,10 @@ jobs:
               images/openwrt-a604mu-factory.bin \
               images/openwrt-a604mu-sysupgrade.bin \
               images/SHA256SUMS
-            gh release edit "$TAG" --notes-file /tmp/release-notes.md
+            gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/release-notes.md
           else
             gh release create "$TAG" \
-              --title "ipTIME A604MU OpenWrt ${TAG}" \
+              --verify-tag --title "$TITLE" \
               --notes-file /tmp/release-notes.md \
               images/openwrt-a604mu-factory.bin \
               images/openwrt-a604mu-sysupgrade.bin \

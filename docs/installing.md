@@ -13,6 +13,8 @@
 
 ## 2. OpenWrt Upgrade (`sysupgrade`)
 
+Back up your settings and connect over Ethernet. In v1.2.0, Wi-Fi networks configured for WEP or TKIP alone will fail to start. Switch to WPA2-PSK with CCMP (AES) and verify client connectivity before upgrading. Keep Wi-Fi NAPI disabled.
+
 ### Recommended (SSH)
 
 ```sh
@@ -24,7 +26,7 @@ ssh root@192.168.1.1 "sysupgrade -v /tmp/sysupgrade.bin"      # keep settings
 
 ### LuCI Web UI Note
 
-Because `mtd1` (`firmware`, 2.75 MiB) and `mtd2` (`rootfs`, 5.00 MiB) are split partitions, LuCI may show a false `"image does not fit into the flash memory"` warning. If the `SHA256SUMS` matches, checking **Force upgrade** is safe (`platform.sh` splits kernel and rootfs automatically).
+If LuCI reports a size warning, leave **Force upgrade** unchecked. Verify the A604MU sysupgrade image against the release’s `SHA256SUMS`, then use the SSH procedure above. Stop if `sysupgrade --test` fails.
 
 ## 3. Buttons & LEDs
 

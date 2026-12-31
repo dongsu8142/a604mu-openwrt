@@ -35,11 +35,11 @@ Keep `rtl8192cd/` identical to the archive in [SOURCES.md](../SOURCES.md). `tool
 2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192cd.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
 3. Run `python3 -m unittest discover -s tests -p test_rtl8192cd.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
 
-## Optional NAPI receive path
+## Wi-Fi NAPI warning
 
-The vendor tasklet remains the default. Loading the module with `napi=1` polls each RTL8197F and RTL8822BE RX ring in batches of up to 32 descriptors. The driver submits physical interface packets to GRO after releasing its RX lock. Virtual APs retain their existing delivery path.
+**Keep the default tasklet receive path in v1.2.0.** The experimental NAPI/GRO path showed Wi-Fi loss and an unexpected reboot during testing. The cause is unresolved.
 
-For hardware comparisons, arrange wired recovery access, change the module entry in `/etc/modules.d/60-rtl8192cd` to `rtl8192cd napi=1`, then reboot. Check for `Y` in `/sys/module/rtl8192cd/parameters/napi`. Remove the option and reboot to restore the default. Avoid unloading the driver on a running router.
+`cat /sys/module/rtl8192cd/parameters/napi` should print `N`. If you previously added `napi=1`, connect over Ethernet, remove that option from `/etc/modules.d/60-rtl8192cd` and reboot. Avoid unloading the running driver.
 
 ## Outputs (`images/`)
 
@@ -56,6 +56,8 @@ For hardware comparisons, arrange wired recovery access, change the module entry
 - **Pull Request**: runs static checks (`test` job) on every PR; firmware build & artifact upload (`build` job) runs only after the PR is **approved**.
 - **Push to `main` (or manual dispatch)**: runs `test` and `build`, uploading `openwrt-a604mu-factory.bin`, `openwrt-a604mu-sysupgrade.bin`, and `SHA256SUMS` as workflow artifacts.
 - **Tag push (`v*`)**: builds, verifies, and publishes a **GitHub Release** with auto-generated changelog, firmware binaries, and `SHA256SUMS`.
+
+For custom release notes, add `docs/releases/<tag>.md`. The first line must be a level-one heading. It becomes the release title, and the body appears before the generated changelog.
 
 ```sh
 git tag v1.0.0
