@@ -1,14 +1,13 @@
-Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
+Poll the RTL88xx RX ring in bounded batches without changing skb delivery.
 
 --- a/drivers/net/wireless/rtl8192cd/8192cd.h
 +++ b/drivers/net/wireless/rtl8192cd/8192cd.h
-@@ -7374,6 +7374,9 @@ typedef struct rtl8192cd_priv {
+@@ -7374,6 +7374,8 @@ typedef struct rtl8192cd_priv {
  #endif
  	int						drv_state;		// bit0 - init, bit1 - open/close
  	struct net_device		*dev;
 +	/* Persistent across the vendor's internal radio resets. */
 +	struct napi_struct rx_napi;
-+	struct sk_buff_head *rx_batch;
  	
  #ifdef RTK_NL80211
  	//struct wiphy 			*wiphy;
@@ -54,32 +53,18 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
  #include "../8192cd_rx.h"
  #include "./8192cd_core_rx.h"
  
-@@ -1900,7 +1901,12 @@ void rtl_netif_rx(struct rtl8192cd_priv *priv, struct sk_buff *pskb, struct stat
- 		if (rtk_tasklet_set_triggered(&(priv->pshare->rxq_tasklet)))
- 			smp_call_function_single_async(SMP_RX_LB_OFFLOAD_CPU, &(priv->pshare->rxq_tasklet_csd));
- #else
--		netif_rx(pskb);
-+		/* A VAP has its own device lifetime. Only feed this NAPI
-+		 * instance packets addressed to its physical interface. */
-+		if (priv->rx_batch && pskb->dev == priv->dev)
-+			__skb_queue_tail(priv->rx_batch, pskb);
-+		else
-+			netif_rx(pskb);
- #endif
-     #endif
- 	}
-@@ -8658,8 +8664,9 @@ __MIPS16
+@@ -8658,8 +8659,9 @@ __MIPS16
  #endif
  __IRAM_IN_865X
  #endif
 -void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
-+int rtl_rx_drain(struct rtl8192cd_priv *priv, int budget, struct sk_buff_head *batch)
++int rtl_rx_drain(struct rtl8192cd_priv *priv, int budget)
  {
 +	int done = 0;
  	struct rtl8192cd_hw     *phw;
  	struct sk_buff          *pskb, *new_skb;
  	struct rx_frinfo        *pfrinfo;
-@@ -8713,7 +8720,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+@@ -8713,7 +8715,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
      int cur_host_idx, hw_idx;
  
  	if (!(priv->drv_state & DRV_STATE_OPEN))
@@ -88,15 +73,7 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
  
      SMP_LOCK_RECV(y);
  
-@@ -8729,6 +8736,7 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
- 		max_cnt = (NUM_RX_DESC_IF(priv) *2/3);
-     
-     RTL_WLAN_RX_ATOMIC_PROTECT_ENTER;
-+	priv->rx_batch = batch;
- 
-     // Currently, only one queue for rx...    
-     q_num   = 0;
-@@ -8751,6 +8759,8 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
+@@ -8751,6 +8753,8 @@ void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
  
  	while (cur_host_idx != hw_idx)
  	{
@@ -105,7 +82,7 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
  		n++;
  		if (n > max_cnt)
  		{
-@@ -9525,13 +9535,17 @@ rx_done:
+@@ -9525,13 +9529,16 @@ rx_done:
      GET_HAL_INTERFACE(priv)->UpdateRXBDHostIdxHandler(priv, q_num, rxbdOkCnt);
  #endif
  
@@ -113,7 +90,6 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
 +	 * polling in that case, even if no new interrupt will arrive. */
 +	done = cur_host_idx == hw_idx ? n : budget;
  out_unlock:
-+	priv->rx_batch = NULL;
      RTL_WLAN_RX_ATOMIC_PROTECT_EXIT;
  
      SMP_UNLOCK_RECV(y);
@@ -124,7 +100,7 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
  
  #if defined(RTL8190_ISR_RX) && defined(RTL8190_DIRECT_RX)
  	if (OPMODE & WIFI_AP_STATE) {
-@@ -9564,6 +9578,12 @@ out_unlock:
+@@ -9564,6 +9571,25 @@ out_unlock:
  
  	if(priv->pshare->skip_mic_chk)
  		--priv->pshare->skip_mic_chk;
@@ -133,7 +109,20 @@ Poll the RTL88xx RX ring in bounded batches and run GRO outside the IRQ lock.
 +
 +void rtl88XX_rx_isr(struct rtl8192cd_priv *priv)
 +{
-+	rtl_rx_drain(priv, 0, NULL);
++	rtl_rx_drain(priv, 0);
++}
++
++/* Called with RX IRQs rearmed and the driver lock held. */
++bool rtl_rx_pending(struct rtl8192cd_priv *priv)
++{
++	PHCI_RX_DMA_MANAGER_88XX dma = _GET_HAL_DATA(priv)->PRxDMA88XX;
++	PHCI_RX_DMA_QUEUE_STRUCT_88XX q = &dma->rx_queue[0];
++
++	GET_HAL_INTERFACE(priv)->UpdateRXBDHWIdxHandler(priv, 0);
++	return q->total_rxbd_num <= NUM_RX_DESC &&
++	       q->cur_host_idx < q->total_rxbd_num &&
++	       q->hw_idx < q->total_rxbd_num &&
++	       q->cur_host_idx != q->hw_idx;
  }
  
  

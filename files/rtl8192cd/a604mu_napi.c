@@ -9,7 +9,7 @@
 
 static bool use_napi;
 module_param_named(napi, use_napi, bool, 0444);
-MODULE_PARM_DESC(napi, "Use bounded RX polling and GRO on A604MU radios");
+MODULE_PARM_DESC(napi, "Use bounded RX polling on A604MU radios");
 
 static bool rtl_napi_radio(struct rtl8192cd_priv *priv)
 {
@@ -19,25 +19,24 @@ static bool rtl_napi_radio(struct rtl8192cd_priv *priv)
 static int rtl_napi_poll(struct napi_struct *napi, int budget)
 {
 	struct rtl8192cd_priv *priv = container_of(napi, struct rtl8192cd_priv, rx_napi);
-	struct sk_buff_head batch;
-	struct sk_buff *skb;
 	unsigned long flags;
 	int done;
 
 	if (!budget)
 		return 0;
 
-	/* rtl_rx_drain owns the RX lock. Deliver only after it drops the
-	 * lock, as the networking stack can transmit back into this radio. */
-	__skb_queue_head_init(&batch);
-	done = rtl_rx_drain(priv, budget, &batch);
-	while ((skb = __skb_dequeue(&batch)))
-		napi_gro_receive(napi, skb);
-
-	if (done < budget && napi_complete_done(napi, done)) {
+	done = rtl_rx_drain(priv, budget);
+	if (done < budget) {
+		/* No GRO packets to flush: serialize completion and IRQ rearm
+		 * just like the tasklet clears its trigger before rearming. */
 		SAVE_INT_AND_CLI(flags);
-		if (IS_DRV_OPEN(priv))
+		if (napi_complete_done(napi, done) && IS_DRV_OPEN(priv)) {
 			GET_HAL_INTERFACE(priv)->EnableRxRelatedInterruptHandler(priv);
+			/* The HAL can acknowledge RX status during a different
+			 * interrupt. Check the ring again after unmasking. */
+			if (rtl_rx_pending(priv))
+				rtl_napi_irq(priv);
+		}
 		RESTORE_INT(flags);
 	}
 	return done;
@@ -88,7 +87,7 @@ bool rtl_napi_irq(struct rtl8192cd_priv *priv)
 	if (!rtl_napi_radio(priv))
 		return false;
 
-	if (napi_schedule_prep(&priv->rx_napi)) {
+	if (IS_DRV_OPEN(priv) && napi_schedule_prep(&priv->rx_napi)) {
 		GET_HAL_INTERFACE(priv)->DisableRxRelatedInterruptHandler(priv);
 		__napi_schedule_irqoff(&priv->rx_napi);
 	}

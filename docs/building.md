@@ -35,11 +35,13 @@ Keep `rtl8192cd/` identical to the archive in [SOURCES.md](../SOURCES.md). `tool
 2. After verifying the import, update the source record and the snapshot digest in `tests/test_rtl8192cd.py`. Change the radio firmware hashes only after reviewing an intentional firmware change.
 3. Run `python3 -m unittest discover -s tests -p test_rtl8192cd.py` on a temporary copy. Refresh conflicting patches and run `./build.sh --fast` to check patch 737 against the parent kernel Makefile and Kconfig as well.
 
-## Wi-Fi NAPI warning
+## Wi-Fi NAPI
 
-**Keep the default tasklet receive path in v1.2.0.** The experimental NAPI/GRO path showed Wi-Fi loss and an unexpected reboot during testing. The cause is unresolved.
+**Keep the default tasklet receive path on v1.2.0.** The experimental NAPI/GRO path showed Wi-Fi loss during upload warm-up and an unexpected reboot. Development builds with the NAPI IRQ fix still require hardware validation. They keep `napi=1` as an opt-in for bounded polling, use the same `netif_rx()` delivery as tasklet mode, and do not enable Wi-Fi GRO.
 
 `cat /sys/module/rtl8192cd/parameters/napi` should print `N`. If you previously added `napi=1`, connect over Ethernet, remove that option from `/etc/modules.d/60-rtl8192cd` and reboot. Avoid unloading the running driver.
+
+For hardware validation on a development build, keep a separate wired management connection and a settings backup. Add `napi=1` to the `rtl8192cd` line in that file and reboot; verify the parameter reads `Y`. With the test client associated to each band in turn, run sustained TCP uploads and downloads, then reconnect and repeat. Check that management stays reachable, the boot ID does not change, and the kernel log has no oops, watchdog, or OOM events. Restore tasklet mode over Ethernet if either band fails.
 
 ## Outputs (`images/`)
 
