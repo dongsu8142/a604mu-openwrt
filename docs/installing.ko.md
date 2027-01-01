@@ -13,7 +13,7 @@
 
 ## 2. OpenWrt 업그레이드 (`sysupgrade`)
 
-설정을 백업한 뒤 유선 LAN으로 연결하세요. v1.2.0에서는 WEP 또는 TKIP만 사용하는 무선 네트워크가 시작되지 않습니다. 업그레이드 전에 WPA2-PSK와 CCMP(AES)로 변경하고 단말 재접속을 확인하세요. Wi-Fi NAPI는 기본값인 꺼짐으로 유지하세요.
+설정을 백업한 뒤 유선 LAN으로 연결하세요. v1.2.0에서는 WEP 또는 TKIP만 사용하는 무선 네트워크가 시작되지 않습니다. 업그레이드 전에 WPA2-PSK와 CCMP(AES)로 변경하고 단말 재접속을 확인하세요. 새 빌드에서는 Wi-Fi NAPI가 기본으로 켜집니다. tasklet 복귀 방법과 v1.2.0 주의사항은 [Wi-Fi NAPI 설정](building.ko.md#wi-fi-napi)을 참고하세요.
 
 ### 권장 방법 (SSH)
 

@@ -13,7 +13,7 @@
 
 ## 2. OpenWrt Upgrade (`sysupgrade`)
 
-Back up your settings and connect over Ethernet. In v1.2.0, Wi-Fi networks configured for WEP or TKIP alone will fail to start. Switch to WPA2-PSK with CCMP (AES) and verify client connectivity before upgrading. Keep Wi-Fi NAPI disabled.
+Back up your settings and connect over Ethernet. In v1.2.0, Wi-Fi networks configured for WEP or TKIP alone will fail to start. Switch to WPA2-PSK with CCMP (AES) and verify client connectivity before upgrading. New builds enable Wi-Fi NAPI by default; see [Wi-Fi NAPI settings](building.md#wi-fi-napi) for the tasklet fallback and the v1.2.0 warning.
 
 ### Recommended (SSH)
 

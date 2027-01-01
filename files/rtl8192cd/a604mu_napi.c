@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/* Opt-in RX polling for the A604MU's two HAL radios. */
+/* Bounded RX polling for the A604MU's two HAL radios. */
 #include <linux/module.h>
 #include "8192cd_cfg.h"
 #include "8192cd.h"
@@ -7,9 +7,9 @@
 #include "8192cd_headers.h"
 #include "a604mu_napi.h"
 
-static bool use_napi;
+static bool use_napi = true;
 module_param_named(napi, use_napi, bool, 0444);
-MODULE_PARM_DESC(napi, "Use bounded RX polling on A604MU radios");
+MODULE_PARM_DESC(napi, "Use bounded RX polling on A604MU radios (default: 1)");
 
 static bool rtl_napi_radio(struct rtl8192cd_priv *priv)
 {

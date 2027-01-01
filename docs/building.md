@@ -37,11 +37,9 @@ Keep `rtl8192cd/` identical to the archive in [SOURCES.md](../SOURCES.md). `tool
 
 ## Wi-Fi NAPI
 
-**Keep the default tasklet receive path on v1.2.0.** The experimental NAPI/GRO path showed Wi-Fi loss during upload warm-up and an unexpected reboot. Development builds with the NAPI IRQ fix still require hardware validation. They keep `napi=1` as an opt-in for bounded polling, use the same `netif_rx()` delivery as tasklet mode, and do not enable Wi-Fi GRO.
+**New builds enable Wi-Fi NAPI by default.** The fixed driver uses bounded RX polling and the same `netif_rx()` delivery as tasklet mode, without Wi-Fi GRO. Hardware testing covered both bands in the same NAPI boot. Keep the default tasklet path on the original v1.2.0 release, where the experimental NAPI/GRO path showed Wi-Fi loss and an unexpected reboot.
 
-`cat /sys/module/rtl8192cd/parameters/napi` should print `N`. If you previously added `napi=1`, connect over Ethernet, remove that option from `/etc/modules.d/60-rtl8192cd` and reboot. Avoid unloading the running driver.
-
-For hardware validation on a development build, keep a separate wired management connection and a settings backup. Add `napi=1` to the `rtl8192cd` line in that file and reboot; verify the parameter reads `Y`. With the test client associated to each band in turn, run sustained TCP uploads and downloads, then reconnect and repeat. Check that management stays reachable, the boot ID does not change, and the kernel log has no oops, watchdog, or OOM events. Restore tasklet mode over Ethernet if either band fails.
+`cat /sys/module/rtl8192cd/parameters/napi` should print `Y` after booting a new build with no override. To use tasklet mode, connect over Ethernet, set the line in `/etc/modules.d/60-rtl8192cd` to `rtl8192cd napi=0`, and reboot. Confirm the parameter reads `N`. Remove the override and reboot to restore the build's default. Do not unload the running driver.
 
 ## Outputs (`images/`)
 

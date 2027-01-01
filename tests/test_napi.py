@@ -72,9 +72,7 @@ int main(void) {
     struct net_device dev={&p};
     struct net_device other_dev={&other};
     struct napi_struct *n=&p.rx_napi;
-    assert(!use_napi);
-    assert(!rtl_napi_init(&dev) && !n->added && !rtl_napi_irq(&p));
-    use_napi=true; p.vap=1;
+    p.vap=1;
     assert(!rtl_napi_init(&dev) && !n->added && !rtl_napi_irq(&p));
     p.vap=0;
     assert(!rtl_napi_init(&dev) && n->added && limit==32);
@@ -112,6 +110,12 @@ int main(void) {
     assert(rtl_napi_poll(&other.rx_napi,32)==3 && received==74 && !other.masked);
     assert(!rtl_napi_stop(&other_dev));
     rtl_napi_uninit(&other_dev);
+    use_napi=false;
+    assert(!rtl_napi_init(&dev) && !n->added);
+    assert(!rtl_napi_open(&dev) && !n->enabled);
+    assert(!rtl_napi_irq(&p) && !n->scheduled);
+    assert(!rtl_napi_stop(&dev));
+    rtl_napi_uninit(&dev);
 }
 """
         with tempfile.TemporaryDirectory() as tmp:

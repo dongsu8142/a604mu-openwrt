@@ -9,7 +9,7 @@ OpenWrt `main` (**Linux 6.18.68**, **LuCI `luci-light`**)과 Realtek 통합 무�
 
 ## 현재 상태
 
-> **Wi-Fi NAPI는 기본값인 꺼짐으로 유지하세요.** `napi=1` 시험 중 무선 연결 끊김과 예기치 않은 재부팅이 발생했습니다.
+> **새 빌드에서는 Wi-Fi NAPI가 기본으로 켜집니다.** 수정된 드라이버로 두 대역을 시험했습니다. tasklet 모드로 돌아가려면 `napi=0`을 사용하세요. 기존 v1.2.0 릴리즈에서는 NAPI를 끈 상태로 유지하세요. [Wi-Fi NAPI 설정](docs/building.ko.md#wi-fi-napi)
 >
 > **업그레이드 전** WEP 또는 TKIP 단독 설정을 WPA2-PSK와 CCMP(AES)로 변경하세요. [v1.2.0 변경 사항과 주의사항](docs/releases/v1.2.0.md)
 

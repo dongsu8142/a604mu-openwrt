@@ -8,7 +8,7 @@ Unofficial OpenWrt port for the **ipTIME A604MU** (Realtek RTL8197FN SoC + RTL88
 
 ## Status
 
-> **Keep Wi-Fi NAPI disabled (the default).** Testing with `napi=1` showed Wi-Fi loss and an unexpected reboot.
+> **New builds enable Wi-Fi NAPI by default** after testing both bands on the fixed driver. Use `napi=0` to return to tasklet mode. Keep NAPI disabled on the original v1.2.0 release. See [Wi-Fi NAPI settings](docs/building.md#wi-fi-napi).
 >
 > **Before upgrading**, replace WEP or TKIP-only settings with WPA2-PSK and CCMP (AES). [v1.2.0 release notes](docs/releases/v1.2.0.md)
 

@@ -28,4 +28,6 @@
 ## Future Work
 
 - **DSA FDB/MDB offload**: Static forwarding-database and multicast-database programming is not implemented yet; hardware learning covers the default setup.
-- **Wi-Fi RX NAPI stability** — Tests with `napi=1` showed an unexpected reboot and loss of connectivity during upload warm-up. The cause is unresolved. Keep the default tasklet path. Ethernet NAPI/GRO is independent.
+## Wi-Fi RX NAPI
+
+The original v1.2.0 NAPI/GRO trial showed an unexpected reboot and connectivity loss during upload warm-up. With the RX interrupt fix and Wi-Fi GRO removed, one A604MU boot with `napi=1` passed six TCP uploads and downloads in a 5 GHz → 2.4 GHz → 5 GHz sequence without a boot ID change, kernel fault or OOM in the captured logs. The trial restored tasklet mode afterward. New builds enable NAPI by default; see the [tasklet fallback](building.md#wi-fi-napi). Ethernet NAPI/GRO is independent.
